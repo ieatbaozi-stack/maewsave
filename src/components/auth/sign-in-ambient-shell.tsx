@@ -1,8 +1,11 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { ReactNode } from "react";
-import { AnimatedGradientBackground } from "@/components/ui/animated-gradient-background";
+import {
+  AnimatedGradientBackground,
+  usePrefersReducedMotion,
+} from "@/components/ui/animated-gradient-background";
 
 interface SignInAmbientShellProps {
   brandMark: ReactNode;
@@ -21,10 +24,10 @@ export function SignInAmbientShell({
   actions,
   preferences,
 }: SignInAmbientShellProps) {
-  const prefersReducedMotion = Boolean(useReducedMotion());
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   return (
-    <main className="relative flex min-h-dvh flex-col justify-center overflow-hidden bg-canvas px-4 pt-safe pb-safe">
+    <main className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden bg-canvas px-4 pt-safe pb-safe">
       <AnimatedGradientBackground
         Breathing={true}
         startingGap={125}

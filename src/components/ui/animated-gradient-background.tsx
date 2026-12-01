@@ -1,8 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   useEffect,
+  useMemo,
   useRef,
   useSyncExternalStore,
   type CSSProperties,
@@ -77,26 +78,50 @@ export interface AnimatedGradientBackgroundProps {
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-function subscribeReducedMotion(onStoreChange: () => void): () => void {
+export function subscribeReducedMotion(onStoreChange: () => void): () => void {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return () => {};
   }
   const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  if (typeof mediaQuery.addEventListener !== "function") {
+    return () => {};
+  }
   mediaQuery.addEventListener("change", onStoreChange);
   return () => {
     mediaQuery.removeEventListener("change", onStoreChange);
   };
 }
 
-function getReducedMotionSnapshot(): boolean {
+export function getReducedMotionSnapshot(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
-function getReducedMotionServerSnapshot(): boolean {
+export function getReducedMotionServerSnapshot(): boolean {
   return false;
+}
+
+/**
+ * Hydration-safe reduced motion hook backed solely by `useSyncExternalStore`.
+ * Returns `false` during SSR and initial client hydration, then updates synchronously
+ * post-hydration and reacts live to OS `prefers-reduced-motion` changes.
+ */
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot,
+  );
+}
+
+function assertFiniteNumber(name: string, value: number): void {
+  if (!Number.isFinite(value)) {
+    throw new Error(
+      `AnimatedGradientBackground requires a finite number for ${name}. Received ${String(value)}.`,
+    );
+  }
 }
 
 export function validateGradientConfig(
@@ -125,19 +150,37 @@ export function validateGradientConfig(
   }
 }
 
+function formatGradientStops(
+  gradientColors: readonly string[],
+  gradientStops: readonly number[],
+): string {
+  return gradientStops
+    .map((stop, index) => `${gradientColors[index]} ${stop}%`)
+    .join(", ");
+}
+
+function formatRadialGradientCss(
+  width: number,
+  topOffset: number,
+  stopsCss: string,
+): string {
+  const safeWidth = Math.max(0, width);
+  const safeHeight = Math.max(0, width + topOffset);
+  return `radial-gradient(${safeWidth}% ${safeHeight}% at 50% 20%, ${stopsCss})`;
+}
+
 export function buildRadialGradient(
   width: number,
   topOffset: number,
   gradientColors: readonly string[],
   gradientStops: readonly number[],
 ): string {
+  assertFiniteNumber("width", width);
+  assertFiniteNumber("topOffset", topOffset);
   validateGradientConfig(gradientColors, gradientStops);
 
-  const stops = gradientStops
-    .map((stop, index) => `${gradientColors[index]} ${stop}%`)
-    .join(", ");
-
-  return `radial-gradient(${width}% ${width + topOffset}% at 50% 20%, ${stops})`;
+  const stopsCss = formatGradientStops(gradientColors, gradientStops);
+  return formatRadialGradientCss(width, topOffset, stopsCss);
 }
 
 export function stepBreathingWidth(
@@ -147,19 +190,27 @@ export function stepBreathingWidth(
   breathingRange: number,
   animationSpeed: number,
 ): BreathingStepResult {
+  assertFiniteNumber("startingGap", startingGap);
+
+  const clampedStartingGap = Math.max(0, startingGap);
+
   if (
     !Number.isFinite(breathingRange) ||
     !Number.isFinite(animationSpeed) ||
     breathingRange <= 0 ||
     animationSpeed <= 0
   ) {
-    return { width: startingGap, direction };
+    return { width: clampedStartingGap, direction };
   }
 
-  const upperBound = startingGap + breathingRange;
-  const lowerBound = startingGap - breathingRange;
+  const safeCurrentWidth = Number.isFinite(currentWidth)
+    ? Math.max(0, currentWidth)
+    : clampedStartingGap;
+  const upperBound = Math.max(0, clampedStartingGap + breathingRange);
+  const lowerBound = Math.max(0, clampedStartingGap - breathingRange);
+
   let nextDirection: BreathingDirection = direction;
-  let nextWidth = currentWidth + nextDirection * animationSpeed;
+  let nextWidth = safeCurrentWidth + nextDirection * animationSpeed;
 
   if (nextWidth >= upperBound) {
     nextWidth = upperBound;
@@ -169,7 +220,7 @@ export function stepBreathingWidth(
     nextDirection = 1;
   }
 
-  return { width: nextWidth, direction: nextDirection };
+  return { width: Math.max(0, nextWidth), direction: nextDirection };
 }
 
 export function startGradientBreathingLoop(
@@ -189,12 +240,15 @@ export function startGradientBreathingLoop(
     cancelFrame,
   } = options;
 
+  assertFiniteNumber("startingGap", startingGap);
+  assertFiniteNumber("topOffset", topOffset);
   validateGradientConfig(gradientColors, gradientStops);
 
+  // Pre-format stops once so the rAF loop never re-validates or allocates arrays per frame.
+  const stopsCss = formatGradientStops(gradientColors, gradientStops);
+
   // Paint the static radial gradient once immediately on mount/update.
-  applyBackground(
-    buildRadialGradient(startingGap, topOffset, gradientColors, gradientStops),
-  );
+  applyBackground(formatRadialGradientCss(startingGap, topOffset, stopsCss));
 
   // Avoid spinning requestAnimationFrame when breathing is disabled or reduced motion is active.
   if (
@@ -208,7 +262,7 @@ export function startGradientBreathingLoop(
     return () => {};
   }
 
-  let width = startingGap;
+  let width = Math.max(0, startingGap);
   let direction: BreathingDirection = 1;
   let frameId: number | null = null;
   let isDisposed = false;
@@ -228,9 +282,7 @@ export function startGradientBreathingLoop(
     width = next.width;
     direction = next.direction;
 
-    applyBackground(
-      buildRadialGradient(width, topOffset, gradientColors, gradientStops),
-    );
+    applyBackground(formatRadialGradientCss(width, topOffset, stopsCss));
     frameId = scheduleFrame(tick);
   };
 
@@ -256,23 +308,19 @@ export function AnimatedGradientBackground({
   containerClassName = "",
   topOffset = 0,
 }: AnimatedGradientBackgroundProps) {
-  validateGradientConfig(gradientColors, gradientStops);
+  const initialBackground = useMemo(
+    () =>
+      buildRadialGradient(
+        startingGap,
+        topOffset,
+        gradientColors,
+        gradientStops,
+      ),
+    [startingGap, topOffset, gradientColors, gradientStops],
+  );
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const framerReducedMotion = useReducedMotion();
-  const mediaReducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot,
-  );
-  const prefersReducedMotion = Boolean(framerReducedMotion) || mediaReducedMotion;
-
-  const initialBackground = buildRadialGradient(
-    startingGap,
-    topOffset,
-    gradientColors,
-    gradientStops,
-  );
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const node = containerRef.current;
@@ -290,7 +338,7 @@ export function AnimatedGradientBackground({
       animationSpeed,
       breathingRange,
       applyBackground: (gradientCss) => {
-        node.style.background = gradientCss;
+        node.style.backgroundImage = gradientCss;
       },
       scheduleFrame: (callback) => window.requestAnimationFrame(callback),
       cancelFrame: (frameId) => window.cancelAnimationFrame(frameId),
@@ -309,7 +357,9 @@ export function AnimatedGradientBackground({
   return (
     <motion.div
       aria-hidden="true"
-      initial={prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.08 }}
+      initial={
+        prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.08 }
+      }
       animate={{ opacity: 1, scale: 1 }}
       transition={
         prefersReducedMotion
@@ -320,7 +370,7 @@ export function AnimatedGradientBackground({
     >
       <div
         ref={containerRef}
-        style={{ background: initialBackground, ...containerStyle }}
+        style={{ backgroundImage: initialBackground, ...containerStyle }}
         className="h-full w-full"
       />
     </motion.div>

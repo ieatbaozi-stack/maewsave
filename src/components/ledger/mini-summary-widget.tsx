@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ChevronDown,
   ChevronLeft,
@@ -16,6 +16,7 @@ import {
   AnimatedGradientBackground,
   HERO_CARD_GRADIENT_COLORS,
   HERO_CARD_GRADIENT_STOPS,
+  usePrefersReducedMotion,
 } from "@/components/ui/animated-gradient-background";
 import {
   formatMonthYearLabel,
@@ -62,7 +63,7 @@ export function MiniSummaryWidget({
 }: MiniSummaryWidgetProps) {
   const t = useTranslations("ledger");
   const [expanded, setExpanded] = useState(false);
-  const prefersReducedMotion = Boolean(useReducedMotion());
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const activeAssetWallets = wallets.filter(
     (wallet) => wallet.isActive && wallet.type !== "CREDIT_CARD",
@@ -84,7 +85,7 @@ export function MiniSummaryWidget({
             ? { duration: 0 }
             : { duration: 0.35, ease: [0.22, 1, 0.36, 1] }
         }
-        className="relative overflow-hidden rounded-2xl border border-border-subtle bg-surface p-4"
+        className="relative isolate overflow-hidden rounded-2xl border border-border-subtle bg-surface p-4"
       >
         <AnimatedGradientBackground
           Breathing={true}

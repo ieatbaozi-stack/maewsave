@@ -1,18 +1,28 @@
-import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  AnimatedGradientBackground,
   buildRadialGradient,
   DEFAULT_BRAND_GRADIENT_COLORS,
   DEFAULT_BRAND_GRADIENT_STOPS,
+  getReducedMotionServerSnapshot,
+  getReducedMotionSnapshot,
   HERO_CARD_GRADIENT_COLORS,
   HERO_CARD_GRADIENT_STOPS,
   startGradientBreathingLoop,
   stepBreathingWidth,
+  subscribeReducedMotion,
   validateGradientConfig,
 } from "../animated-gradient-background";
 
 const SEMANTIC_CSS_VAR_PATTERN = /^var\(--[a-z0-9-]+\)$/;
 
 describe("src/components/ui/animated-gradient-background", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   describe("default brand and hero gradient tokens", () => {
     it("uses semantic CSS custom properties with matching stops for Sign-In ambient defaults", () => {
       expect(DEFAULT_BRAND_GRADIENT_COLORS.length).toBeGreaterThan(0);
@@ -70,6 +80,70 @@ describe("src/components/ui/animated-gradient-background", () => {
           }
         }
       }
+    });
+  });
+
+  describe("hydration-safe reduced motion store & SSR stability", () => {
+    it("always returns false from getReducedMotionServerSnapshot", () => {
+      expect(getReducedMotionServerSnapshot()).toBe(false);
+    });
+
+    it("safely returns false in Node (no window) and reflects matchMedia when window is available", () => {
+      expect(getReducedMotionSnapshot()).toBe(false);
+
+      const addEventListener = vi.fn();
+      const removeEventListener = vi.fn();
+      vi.stubGlobal("window", {
+        matchMedia: vi.fn(() => ({
+          matches: true,
+          addEventListener,
+          removeEventListener,
+        })),
+      });
+
+      expect(getReducedMotionSnapshot()).toBe(true);
+
+      const listener = vi.fn();
+      const unsubscribe = subscribeReducedMotion(listener);
+      expect(addEventListener).toHaveBeenCalledWith("change", listener);
+
+      unsubscribe();
+      expect(removeEventListener).toHaveBeenCalledWith("change", listener);
+    });
+
+    it("renders deterministic SSR HTML using backgroundImage and preserves containerStyle.backgroundColor", () => {
+      const serverHtmlDefault = renderToString(
+        createElement(AnimatedGradientBackground, {
+          Breathing: true,
+          containerStyle: { backgroundColor: "var(--bg-canvas)" },
+        }),
+      );
+
+      expect(serverHtmlDefault).toContain('aria-hidden="true"');
+      expect(serverHtmlDefault).toContain("pointer-events-none");
+      expect(serverHtmlDefault).toContain("background-image:radial-gradient(");
+      expect(serverHtmlDefault).toContain("background-color:var(--bg-canvas)");
+
+      // Even if matchMedia reports prefers-reduced-motion: reduce, renderToString uses
+      // getReducedMotionServerSnapshot() === false so SSR HTML stays 100% deterministic.
+      vi.stubGlobal("window", {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        matchMedia: vi.fn(() => ({
+          matches: true,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      });
+
+      const serverHtmlWithMatchMedia = renderToString(
+        createElement(AnimatedGradientBackground, {
+          Breathing: true,
+          containerStyle: { backgroundColor: "var(--bg-canvas)" },
+        }),
+      );
+
+      expect(serverHtmlWithMatchMedia).toBe(serverHtmlDefault);
     });
   });
 
@@ -162,6 +236,46 @@ describe("src/components/ui/animated-gradient-background", () => {
       );
     });
 
+    it("clamps negative radial dimensions to >= 0 and rejects non-finite width/topOffset", () => {
+      const clamped = buildRadialGradient(
+        -20,
+        -50,
+        ["var(--bg-canvas)", "var(--brand-accent)"],
+        [0, 100],
+      );
+      expect(clamped).toBe(
+        "radial-gradient(0% 0% at 50% 20%, var(--bg-canvas) 0%, var(--brand-accent) 100%)",
+      );
+
+      const clampedHeightOnly = buildRadialGradient(
+        10,
+        -25,
+        ["var(--bg-canvas)", "var(--brand-accent)"],
+        [0, 100],
+      );
+      expect(clampedHeightOnly).toBe(
+        "radial-gradient(10% 0% at 50% 20%, var(--bg-canvas) 0%, var(--brand-accent) 100%)",
+      );
+
+      expect(() =>
+        buildRadialGradient(
+          Number.NaN,
+          0,
+          ["var(--bg-canvas)", "var(--brand-accent)"],
+          [0, 100],
+        ),
+      ).toThrowError(/finite number for width/i);
+
+      expect(() =>
+        buildRadialGradient(
+          125,
+          Number.POSITIVE_INFINITY,
+          ["var(--bg-canvas)", "var(--brand-accent)"],
+          [0, 100],
+        ),
+      ).toThrowError(/finite number for topOffset/i);
+    });
+
     it("throws when custom gradientColors and gradientStops mismatch", () => {
       expect(() =>
         buildRadialGradient(125, 0, ["var(--bg-canvas)"], [0, 100]),
@@ -188,6 +302,18 @@ describe("src/components/ui/animated-gradient-background", () => {
       expect(step4).toEqual({ width: 123, direction: 1 });
     });
 
+    it("clamps dimensions to >= 0 and rejects non-finite startingGap", () => {
+      const clampedLower = stepBreathingWidth(1, -1, 2, 5, 3);
+      expect(clampedLower).toEqual({ width: 0, direction: 1 });
+
+      const clampedNegativeGap = stepBreathingWidth(-10, 1, -5, 0, 1);
+      expect(clampedNegativeGap).toEqual({ width: 0, direction: 1 });
+
+      expect(() =>
+        stepBreathingWidth(125, 1, Number.NaN, 5, 0.02),
+      ).toThrowError(/finite number for startingGap/i);
+    });
+
     it("stays static at startingGap when breathingRange or animationSpeed is non-positive", () => {
       expect(stepBreathingWidth(125, 1, 125, 0, 0.02)).toEqual({
         width: 125,
@@ -201,6 +327,40 @@ describe("src/components/ui/animated-gradient-background", () => {
   });
 
   describe("startGradientBreathingLoop", () => {
+    it("throws on non-finite startingGap or topOffset", () => {
+      expect(() =>
+        startGradientBreathingLoop({
+          startingGap: Number.POSITIVE_INFINITY,
+          topOffset: 0,
+          gradientColors: DEFAULT_BRAND_GRADIENT_COLORS,
+          gradientStops: DEFAULT_BRAND_GRADIENT_STOPS,
+          breathing: true,
+          reducedMotion: false,
+          animationSpeed: 0.02,
+          breathingRange: 5,
+          applyBackground: vi.fn(),
+          scheduleFrame: vi.fn(() => 1),
+          cancelFrame: vi.fn(),
+        }),
+      ).toThrowError(/finite number for startingGap/i);
+
+      expect(() =>
+        startGradientBreathingLoop({
+          startingGap: 125,
+          topOffset: Number.NaN,
+          gradientColors: DEFAULT_BRAND_GRADIENT_COLORS,
+          gradientStops: DEFAULT_BRAND_GRADIENT_STOPS,
+          breathing: true,
+          reducedMotion: false,
+          animationSpeed: 0.02,
+          breathingRange: 5,
+          applyBackground: vi.fn(),
+          scheduleFrame: vi.fn(() => 1),
+          cancelFrame: vi.fn(),
+        }),
+      ).toThrowError(/finite number for topOffset/i);
+    });
+
     it("paints static gradient once and never schedules requestAnimationFrame when breathing is false", () => {
       const applyBackground = vi.fn();
       const scheduleFrame = vi.fn(() => 1);
