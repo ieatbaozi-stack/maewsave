@@ -40,24 +40,30 @@
 | `--status-warning` | `#D97706` | `#FBBF24` | Possible match, Upcoming manual bill due |
 | `--status-transfer` | `#2563EB` | `#60A5FA` | Credit card bill payments / Wallet transfers |
 
-### Ambient Brand Gradient Surfaces (Controlled Hero Allowance)
-To elevate brand warmth without sacrificing iOS WebKit scrolling performance or financial legibility, a subtle **Emerald Jade Ambient Radial Gradient** (`AnimatedGradientBackground`) is permitted **exclusively** on two designated brand hero surfaces:
-1. **Sign-In Backdrop (`--ambient-*`):** Full-viewport atmospheric backdrop behind the solid opaque `bg-surface` Sign-In card.
+### Ambient Brand Gradient Surfaces & Motion Continuity
+To elevate brand warmth consistently across every screen without sacrificing iOS WebKit scrolling performance or financial legibility, a subtle **Deep Emerald Jade Ambient Radial Gradient** (`AnimatedGradientBackground`) is paired with cohesive, calm motion primitives:
+1. **App-Wide Ambient Canvas (`AppShell` + `/sign-in`, using `--ambient-*`):**
+   * One persistent, non-restarting fixed `<AnimatedGradientBackground>` layer (`fixed inset-0 -z-10 pointer-events-none`) lives inside `AppShell`'s `isolate` root behind `<main>` (without creating a stacking-context trap on `<main>`), so every authenticated route (`/`, `/bills`, `/settings`, `/admin/invites`) shares the continuous breathing Deep Emerald Jade atmosphere in both Light and Dark modes while toasts and portaled `BottomSheet`s layer cleanly above `<header>`/`<nav>`.
+   * `/sign-in` (`SignInAmbientShell`) and `/sign-in/loading.tsx` mount the same `--ambient-*` canvas so unauthenticated and loading states feel seamless.
 2. **Ledger Hero Summary Card (`--hero-ambient-*`):** Subtle top radial Emerald Jade lift clipped inside the primary Hero Summary card (`overflow-hidden`), preserving WCAG AA+ contrast for `--text-primary`, `--text-secondary`, and all financial status tokens (`--status-income`, `--status-expense`, `--status-transfer`) in both Light and Dark modes.
+3. **Animated Fat Cat Progress Loader (`FatCatLoader`):** Centered plump Fat Cat emblem (`MaewsaveMark`) inside a solid `bg-surface` medallion with a soft breathing Emerald Jade halo ring, playful gentle bounce/wiggle (`1.6s easeInOut` loop), smooth indeterminate Emerald Jade progress bar, and localized `common.loading` copy. Enters and exits cleanly with `AnimatePresence` (`240ms cubic-bezier(0.22, 1, 0.36, 1)`). Used across route loading boundaries (`(protected)/loading.tsx`, `sign-in/loading.tsx`, `admin/invites/loading.tsx`), delayed in-flight route switches in `AppShell` (`140ms` delay to prevent flicker on instant cached routes, with a `4000ms` safety cleanup timeout), and Ledger month switching (`AnimatePresence mode="wait"`).
+4. **Smooth Page & Interaction Transitions (`PageTransition`, Bottom Nav, Expandable Panels):**
+   * `PageTransition` wraps `AppShell` route content keyed by `usePathname()` with a calm `240ms cubic-bezier(0.22, 1, 0.36, 1)` fade + vertical settle (`opacity: 0, y: 8` → `opacity: 1, y: 0`).
+   * Bottom Nav active tabs display a smooth `layoutId` Emerald Jade indicator bar (`bg-brand-accent`), and `MiniSummaryWidget`'s expandable wallet/category breakdown animates smoothly with `AnimatePresence`.
 
 **Strict Guardrails:**
-* **Lists & Sheets Stay Solid:** Scrolling transaction lists, credit card lists, secondary cards, and bottom sheets MUST remain solid opaque (`--bg-surface` / `--bg-elevated`) — no glassmorphism or layered `backdrop-blur`.
-* **Semantic Tokens Only:** All gradient color stops MUST reference `--ambient-*` or `--hero-ambient-*` CSS custom properties in `src/app/globals.css` (zero raw hex or Tailwind palette colors in React components) so Light/Dark theme switching is instant with zero flicker.
-* **Motion & Battery Safety:** Components MUST respect `prefers-reduced-motion: reduce` (rendering the static radial gradient once with instant entrance) and MUST NOT run a `requestAnimationFrame` loop when breathing motion is disabled (`Breathing={false}`).
+* **Lists, Chrome & Sheets Stay Solid:** Top header, fixed bottom nav bar, scrolling transaction lists, credit card lists, content cards, and mobile bottom sheets MUST remain solid opaque (`--bg-surface` / `--bg-elevated`) — no glassmorphism or layered `backdrop-blur`.
+* **Semantic Tokens & Strict Allowlist Only:** All gradient color stops MUST reference `--ambient-*` or `--hero-ambient-*` CSS custom properties in `src/app/globals.css` (zero raw hex or Tailwind palette colors in React components) and pass `validateGradientConfig`'s strict CSS color allowlist (`var(--token)`, hex, `transparent`, `currentColor`).
+* **Hydration-Safe Motion & Battery Safety:** All animated components MUST use the shared hydration-safe `usePrefersReducedMotion()` hook (`useSyncExternalStore` with `getServerSnapshot = () => false`, NEVER `framer-motion`'s `useReducedMotion()`). When `prefers-reduced-motion: reduce` is active, transitions resolve instantaneously (`duration: 0`), continuous mascot/progress animations stay static, and `AnimatedGradientBackground` NEVER schedules a `requestAnimationFrame` loop.
 
 | Semantic Ambient Token | Light Mode (Warm Crisp) | Dark Mode (Deep Obsidian) | Usage |
 | :--- | :--- | :--- | :--- |
-| `--ambient-base` | `#F8F9FA` | `#0D0F12` | Sign-In top canvas anchor (blends seamlessly with iOS status bar) |
-| `--ambient-glow-1` | `#EFFAF6` | `#0F1E1C` | Sign-In inner emerald whisper |
-| `--ambient-glow-2` | `#D8F5EA` | `#10332C` | Sign-In mid jade mist |
-| `--ambient-glow-3` | `#A7E8D1` | `#0F5C4D` | Sign-In Emerald Jade aura crest |
-| `--ambient-glow-4` | `#6ED4B5` | `#167964` | Sign-In luminous jade-teal horizon |
-| `--ambient-edge` | `#0F5C4D` | `#34D399` | Sign-In outer Emerald Jade rim |
+| `--ambient-base` | `#F8F9FA` | `#0D0F12` | App-wide & Sign-In top canvas anchor (blends seamlessly with iOS status bar) |
+| `--ambient-glow-1` | `#EFFAF6` | `#0F1E1C` | App-wide & Sign-In inner emerald whisper |
+| `--ambient-glow-2` | `#D8F5EA` | `#10332C` | App-wide & Sign-In mid jade mist |
+| `--ambient-glow-3` | `#A7E8D1` | `#0F5C4D` | App-wide & Sign-In Emerald Jade aura crest |
+| `--ambient-glow-4` | `#6ED4B5` | `#167964` | App-wide & Sign-In luminous jade-teal horizon |
+| `--ambient-edge` | `#0F5C4D` | `#34D399` | App-wide & Sign-In outer Emerald Jade rim |
 | `--hero-ambient-base` | `#E8F7F2` | `#122B26` | Ledger Hero top-center subtle Emerald Jade glow |
 | `--hero-ambient-glow-1` | `#F1FBF7` | `#132523` | Ledger Hero inner glow falloff |
 | `--hero-ambient-glow-2` | `#F7FCFA` | `#151F21` | Ledger Hero mid-card gentle tint |

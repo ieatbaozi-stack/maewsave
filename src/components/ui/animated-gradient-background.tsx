@@ -116,6 +116,20 @@ export function usePrefersReducedMotion(): boolean {
   );
 }
 
+const CSS_CUSTOM_PROPERTY_COLOR_PATTERN = /^var\(--[a-z0-9-]+\)$/;
+const HEX_COLOR_PATTERN =
+  /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+export function isAllowedGradientColor(color: string): boolean {
+  if (color === "transparent" || color === "currentColor") {
+    return true;
+  }
+  return (
+    CSS_CUSTOM_PROPERTY_COLOR_PATTERN.test(color) ||
+    HEX_COLOR_PATTERN.test(color)
+  );
+}
+
 function assertFiniteNumber(name: string, value: number): void {
   if (!Number.isFinite(value)) {
     throw new Error(
@@ -138,6 +152,15 @@ export function validateGradientConfig(
     throw new Error(
       `gradientColors and gradientStops must have the same length. Received ${gradientColors.length} colors and ${gradientStops.length} stops.`,
     );
+  }
+
+  for (let index = 0; index < gradientColors.length; index += 1) {
+    const color = gradientColors[index];
+    if (typeof color !== "string" || !isAllowedGradientColor(color)) {
+      throw new Error(
+        `gradientColors must contain only allowlisted CSS color tokens (var(--token), hex, transparent, or currentColor). Invalid value at index ${index}.`,
+      );
+    }
   }
 
   for (let index = 0; index < gradientStops.length; index += 1) {

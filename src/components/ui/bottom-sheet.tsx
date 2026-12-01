@@ -2,16 +2,44 @@
 
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 
 interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 const DISMISS_THRESHOLD_PX = 84;
+
+function subscribeHydration(): () => void {
+  return () => {};
+}
+
+export function getClientHydratedSnapshot(): boolean {
+  return true;
+}
+
+export function getServerHydratedSnapshot(): boolean {
+  return false;
+}
+
+export function useIsHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeHydration,
+    getClientHydratedSnapshot,
+    getServerHydratedSnapshot,
+  );
+}
 
 export function BottomSheet({
   open,
@@ -21,6 +49,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const tCommon = useTranslations("common");
   const titleId = useId();
+  const isHydrated = useIsHydrated();
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -35,7 +64,7 @@ export function BottomSheet({
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !isHydrated) {
       return;
     }
 
@@ -64,9 +93,9 @@ export function BottomSheet({
         opener.focus();
       }
     };
-  }, [open]);
+  }, [open, isHydrated]);
 
-  if (!open) {
+  if (!open || !isHydrated) {
     return null;
   }
 
@@ -113,7 +142,7 @@ export function BottomSheet({
     setIsDragging(false);
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
@@ -168,6 +197,7 @@ export function BottomSheet({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
