@@ -1,10 +1,13 @@
 version: 2
+# Policy: Disable automated version-update PRs (open-pull-requests-limit: 0)
+# to prevent PR noise while keeping GitHub Dependabot Security Updates active for CVEs.
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    # Silence routine version PRs; security alerts/updates remain enabled in repo settings.
+    open-pull-requests-limit: 0
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
@@ -17,4 +20,5 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    # Silence routine GitHub Actions version PRs; security updates remain enabled.
+    open-pull-requests-limit: 0
