@@ -7,7 +7,9 @@ const NO_STORE_HEADERS = {
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {
-    const session = await getAuthorizedSession(request.headers);
+    const session = await getAuthorizedSession(request.headers, {
+      disableCookieCache: true,
+    });
 
     if (!session) {
       return NextResponse.json(
