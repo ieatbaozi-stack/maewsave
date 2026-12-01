@@ -1,37 +1,40 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน branch `main` ณ commit `c94264f`
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `2fd036a` (PR #6 merged) และ branch `feat/p1-5-ambient-ui-polish`
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
 | Phase | เป้าหมาย | สถานะโค้ด | PR / Commit | หมายเหตุ |
 |---|---|---|---|---|
-| **Phase 0** | Foundation, Passwordless Invite-Only Auth, Design Tokens, iOS PWA Shell, CI/CD | **Code Merged** *(รอ External Env Setup)* | PR #4 (`f366bdd`) | โค้ดครบ + CI/CodeQL/Gitleaks/Branch Ruleset เขียว + Dependabot 0 open; รอผู้ใช้ตั้งค่า Neon, Gmail SMTP App Password, Google OAuth, Vercel และรัน `npm run db:migrate` + `npm run invite` |
+| **Phase 0** | Foundation, Passwordless Invite-Only Auth, Design Tokens, iOS PWA Shell, CI/CD | **Merged** | PR #4 (`f366bdd`) | โค้ดครบ + CI/CodeQL/Gitleaks/Branch Ruleset เขียว; External Env & Production setup ตรวจสอบโดยผู้ใช้ทางฝั่งเว็บแล้ว |
 | **Phase 1** | Core Ledger & Virtual Wallets (Tab 1 - Basic) | **Merged** | PR #5 (`c94264f`) | Domain math (`money.ts`, `billing-cycle.ts`, `ledger-optimistic.ts`), CRUD APIs + DB rate limits, Settings UI, Tab 1 Mini Summary + Bottom Sheet + Optimistic UI, 27 test files / 138 tests ผ่านครบ |
-| **Phase 2** | Smart Reminder & Recurring (Tab 2) | **Not Started** | — | รอบถัดไป: `recurring_rules` CRUD (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`, non-retroactive price updates), `/api/cron/recurring`, iOS Web Push (`push_subscriptions`), `[Mark as Paid]` *(ต้องขออนุมัติ `boss` ก่อนติดตั้ง `web-push` หรือ package ใหม่)* |
+| **Team Governance** | Antigravity-Native Multi-Agent Setup & Pre-PR Governance | **Merged** | PR #6 (`2fd036a`) | ตั้งค่า `TEAM.md`, `.agents/`, contracts/reviews workflow และ `pre-pr-gate` เรียบร้อย |
+| **Phase 1.5 (`P1_5`)** | Ambient Emerald Jade UI Polish & Dependabot Hygiene | **Ready for PR / Pending `boss` Merge** | `feat/p1-5-ambient-ui-polish` (`ea67738`) | Dependabot `open-pull-requests-limit: 0`, CodeQL `v4.39.5`, รวมอัปเดต PR #9–#13 + `framer-motion`, `AnimatedGradientBackground` (Light/Dark + `prefers-reduced-motion`) บน Sign-In & Ledger Hero Summary |
+| **Phase 2** | Smart Reminder & Recurring (Tab 2) | **Not Started** | — | รอบถัดไป (`P2_CONTRACT.md`): `recurring_rules` CRUD (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`, non-retroactive price updates), `/api/cron/recurring`, iOS Web Push (`push_subscriptions`), `[Mark as Paid]` *(ต้องขออนุมัติ `boss` ก่อนติดตั้ง `web-push` หรือ package ใหม่)* |
 | **Phase 3** | AI Quick Input & Statement Reconciliation | **Not Started** | — | Gemini Structured Output + RAM-only slip/PDF/CSV + Magic Bytes + `src/domain/reconciliation.ts` |
 | **Phase 4** | Hardening, Passkey, E2E & Pen-Test | **Not Started** | — | Passkey (Face ID), Playwright iPhone Viewport E2E, DAST & Manual Pen-Test |
 
 ---
 
-## 2. Verification Baseline ล่าสุดบน `main` (`c94264f`)
+## 2. Verification Baseline ล่าสุด (`feat/p1-5-ambient-ui-polish` บนฐาน `main` `2fd036a`)
 - `npm run typecheck`: PASS (0 errors)
 - `npm run lint`: PASS (0 errors, 0 warnings)
-- `npm run test`: PASS (27 test files, 138 tests)
+- `npm run test`: PASS (28 test files, 158 tests)
 - `npm run build`: PASS (Next.js 16 Turbopack clean build without runtime secrets)
-- `npx drizzle-kit check`: PASS
-- `npm audit`: 0 vulnerabilities (Dependabot open alerts: 0)
-- GitHub Security: Branch Ruleset `Protect main` Active · Secret Scanning + Push Protection ON · CodeQL ON
+- `npm audit`: PASS (0 vulnerabilities)
+- `tech-lead` Review (`docs/reviews/P1_5-review.md`): `APPROVE WITH NOTES` (Round 1 `REQUEST CHANGES` → Round 2 `APPROVE WITH NOTES`, 0 CRITICAL/HIGH/MEDIUM)
+- `qa-reviewer` Audit (`docs/reports/qa-P1_5.md`): `PASS` (0 CRITICAL/HIGH/MEDIUM)
+- `security-auditor` Audit: `PASS` (0 CRITICAL/HIGH/MEDIUM)
+- GitHub Security: Branch Ruleset `Protect main` Active · Secret Scanning + Push Protection ON · CodeQL ON (pinned `v4.39.5` in `P1_5`) · Dependabot version PRs silenced (`open-pull-requests-limit: 0`, Security Updates ON)
 
 ---
 
-## 3. สิ่งที่รอฝั่งผู้ใช้ (External Manual Setup — ยังไม่ต้องทำก่อนเริ่ม Phase 2)
-1. ตั้งค่า Neon PostgreSQL (`DATABASE_URL`), Gmail App Password (`SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`), Google Cloud OAuth (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), และ Vercel env vars
-2. รัน `npm run db:migrate` และ `npm run invite -- --days 7 --max-uses 1 --note "Founder"`
-3. เพิ่ม `user_id` ของบัญชีผู้ก่อตั้งลงตาราง `super_admins` ผ่าน Neon SQL Editor หลังล็อกอินครั้งแรก
+## 3. สิ่งที่รอฝั่งผู้ใช้ (External / Production Notes)
+- การตั้งค่า Neon PostgreSQL, Google OAuth, Email SMTP และ Vercel Environment สำหรับ Phase 0 ตรวจสอบโดยผู้ใช้ทางฝั่งเว็บเรียบร้อยแล้ว
+- สำหรับ **Phase 2** ในรอบถัดไป อาจต้องเพิ่ม environment variables เช่น `CRON_SECRET` และ Web Push VAPID keys ตามที่ระบุใน `P2_CONTRACT.md`
 
 ---
 
 ## 4. Next Step
-- **Governance Setup:** รวม PR Setup ทีม Antigravity-Native (`TEAM.md`, `.agents/`, `docs/` governance)
-- **Next Feature Contract:** เมื่อพร้อมเริ่มพัฒนาต่อ ให้ Main ร่าง `docs/contracts/P2_CONTRACT.md` (Phase 2: Smart Reminder & Recurring) พร้อมขออนุมัติ npm package (ถ้าจำเป็น) และส่งให้ `boss` พิจารณา `Approve` ก่อนเริ่มเขียนโค้ด
+- **Current Round (`P1_5`):** เปิด PR จาก `feat/p1-5-ambient-ui-polish` เพื่อรอ `boss` review และ merge เข้า `main`
+- **Next Planned Feature Round (`Phase 2`):** ร่าง `docs/contracts/P2_CONTRACT.md` (Phase 2: Smart Reminder & Recurring) พร้อมขออนุมัติ npm package ที่จำเป็น และส่งให้ `boss` พิจารณา `Approve` ก่อนเริ่มเขียนโค้ด

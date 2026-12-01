@@ -7,23 +7,31 @@
 
 ## Phase 0: Foundation, Security, Design Tokens & CI/CD
 **Goal:** วางโครงสร้าง Repo, ระบบ Better Auth ที่ล็อกคนเดียว, Design System (Dark/Light + TH/EN), iOS PWA Shell และ CI/CD Pipeline
-- [ ] Init Next.js (App Router, Strict TS, Tailwind) + Drizzle ORM + Neon PostgreSQL (ไม่เขียนทับ `docs/`, `AGENTS.md`, `.github/`, `public/`)
-- [ ] สร้าง Database Schema ทั้งหมดตาม `docs/ARCHITECTURE.md` + ตาราง Better Auth และรัน Initial Migration
-- [ ] ตั้งค่า **Better Auth (`better-auth`)** + `drizzleAdapter` + Google OAuth (`select_account`, ไม่เก็บ token) + Email OTP 6 หลัก (Decoupled SMTP/Log Transport) + Invite-only Atomic Gate + Super Admin (`/admin/invites`) + DB Rate Limiting + Middleware Protection
-- [ ] ตั้งค่า Design Tokens (`docs/DESIGN.md`), ฟอนต์ `Inter` + `Anuphan`, `next-themes` (Dark/Light/System) และ `next-intl` (`messages/th.json`, `messages/en.json`)
-- [ ] ตั้งค่า Security Headers (`CSP`, `HSTS`, `X-Frame-Options`, `nosniff`) ใน `next.config.ts`
-- [ ] ตั้งค่า iOS PWA (`manifest.json`, Export `public/icon.svg` เป็น `apple-touch-icon.png` 180x180 & `icon-512.png`, `viewport-fit=cover`, Safe Area CSS, Dynamic `theme-color`)
-- [ ] ติดตั้ง Vitest, ESLint และตรวจสอบ `.github/workflows/ci.yml` ให้รันผ่านเขียว
-- **DoD:** Deploy ขึ้น Vercel Preview, Add to Home Screen บน iPhone ได้เหมือนแอปจริงด้วยไอคอน `maewsave`, ล็อกอินได้เฉพาะเมลที่ Whitelist, สลับ Dark/Light และ TH/EN ได้, CI ผ่านเขียวทั้งหมด
+- [x] Init Next.js (App Router, Strict TS, Tailwind) + Drizzle ORM + Neon PostgreSQL (ไม่เขียนทับ `docs/`, `AGENTS.md`, `.github/`, `public/`)
+- [x] สร้าง Database Schema ทั้งหมดตาม `docs/ARCHITECTURE.md` + ตาราง Better Auth และรัน Initial Migration
+- [x] ตั้งค่า **Better Auth (`better-auth`)** + `drizzleAdapter` + Google OAuth (`select_account`, ไม่เก็บ token) + Email OTP 6 หลัก (Decoupled SMTP/Log Transport) + Invite-only Atomic Gate + Super Admin (`/admin/invites`) + DB Rate Limiting + Middleware Protection
+- [x] ตั้งค่า Design Tokens (`docs/DESIGN.md`), ฟอนต์ `Inter` + `Anuphan`, `next-themes` (Dark/Light/System) และ `next-intl` (`messages/th.json`, `messages/en.json`)
+- [x] ตั้งค่า Security Headers (`CSP`, `HSTS`, `X-Frame-Options`, `nosniff`) ใน `next.config.ts`
+- [x] ตั้งค่า iOS PWA (`manifest.json`, Export `public/icon.svg` เป็น `apple-touch-icon.png` 180x180 & `icon-512.png`, `viewport-fit=cover`, Safe Area CSS, Dynamic `theme-color`)
+- [x] ติดตั้ง Vitest, ESLint และตรวจสอบ `.github/workflows/ci.yml` ให้รันผ่านเขียว
+- **DoD (Merged: PR #4 `f366bdd`):** โค้ดครบ + CI ผ่านเขียวทั้งหมด; External Env / Production setup และ Add to Home Screen / Auth บนเว็บตรวจสอบโดยผู้ใช้เรียบร้อยแล้ว
 
 ## Phase 1: Core Ledger & Virtual Wallets (Tab 1 - Basic)
 **Goal:** ใช้งานจดรายรับ-รายจ่ายแบบ Manual และจัดการกระเป๋า/บัตรได้จริงโดยไม่นับยอดซ้ำ
-- [ ] หน้า Settings: CRUD Virtual Wallets (`BANK_CASH`, `CREDIT_CARD` พร้อมวันสรุปยอด/วันครบกำหนด, `EWALLET`), Categories, สลับธีม และสลับภาษา TH/EN
-- [ ] `src/domain/money.ts` & `src/domain/billing-cycle.ts` + Unit Tests 100%
-- [ ] หน้า Tab 1: Mini Summary Widget (ยอดใช้เดือนนี้ + ยอดค้างบัตรแต่ละใบตามรอบบิล)
-- [ ] ระบบบันทึกรายการ (`INCOME`, `EXPENSE`, `TRANSFER`) ผ่าน Mobile Bottom Sheet พร้อม Optimistic UI
-- [ ] รายการ Transaction Ledger ย้อนหลัง (ครบทั้ง Loading Skeleton, Empty State แมวอ้วนเฮง, Error State)
-- **DoD:** บันทึกรูดบัตร A และโอนเงินจาก Bank A จ่ายบัตร A แล้ว ยอดรายจ่ายรวมไม่นับซ้ำ
+- [x] หน้า Settings: CRUD Virtual Wallets (`BANK_CASH`, `CREDIT_CARD` พร้อมวันสรุปยอด/วันครบกำหนด, `EWALLET`), Categories, สลับธีม และสลับภาษา TH/EN
+- [x] `src/domain/money.ts` & `src/domain/billing-cycle.ts` + Unit Tests 100%
+- [x] หน้า Tab 1: Mini Summary Widget (ยอดใช้เดือนนี้ + ยอดค้างบัตรแต่ละใบตามรอบบิล)
+- [x] ระบบบันทึกรายการ (`INCOME`, `EXPENSE`, `TRANSFER`) ผ่าน Mobile Bottom Sheet พร้อม Optimistic UI
+- [x] รายการ Transaction Ledger ย้อนหลัง (ครบทั้ง Loading Skeleton, Empty State แมวอ้วนเฮง, Error State)
+- **DoD (Merged: PR #5 `c94264f`):** บันทึกรูดบัตร A และโอนเงินจาก Bank A จ่ายบัตร A แล้ว ยอดรายจ่ายรวมไม่นับซ้ำ
+
+## Phase 1.5: Ambient Brand UI Polish & Dependabot Hygiene
+**Goal:** ยกระดับความสวยงามด้วย Ambient Emerald Jade Gradient บนหน้า Sign-In และ Ledger Hero Summary Card (รองรับทั้ง Light/Dark และ `prefers-reduced-motion`) พร้อมปิดการเปิด version PR อัตโนมัติจาก Dependabot และรวมอัปเดตแพ็กเกจค้าง (อ้างอิง `docs/contracts/P1_5_CONTRACT.md`)
+- [x] ปรับ `.github/dependabot.yml` (`open-pull-requests-limit: 0` สำหรับ `npm` และ `github-actions`) เพื่อหยุด version PR spam โดยยังเปิด Dependabot Security Updates ไว้
+- [x] Pin `github/codeql-action/init` และ `analyze` ที่ `v4.39.5` พร้อมกันใน `.github/workflows/codeql.yml` รวมอัปเดต npm จาก Dependabot PR #9–#13 (`better-auth`, `lucide-react`, `vitest`, `@types/react`, `@types/node`) และติดตั้ง `framer-motion` (อนุมัติโดย `boss`, `npm audit` = 0 vulnerabilities)
+- [x] บันทึก Ambient Brand Gradient policy ใน `docs/DESIGN.md`, เพิ่ม semantic tokens ใน `src/app/globals.css` (Light/Dark), และสร้าง `AnimatedGradientBackground` พร้อม guard `prefers-reduced-motion` และ Vitest unit tests
+- [x] อัปเกรดหน้า `/sign-in` (`SignInAmbientShell`) และ Ledger Hero Summary Card (`MiniSummaryWidget`) ด้วย Ambient Emerald Jade Gradient โดยคง Strict CSP, `tabular-nums`, solid opaque cards และ iOS PWA ergonomics
+- **DoD (Branch `feat/p1-5-ambient-ui-polish` — Ready for PR):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 28 files / 158 tests, `build`, `npm audit` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES`), `qa-reviewer` (`PASS`), `security-auditor` (`PASS`)
 
 ## Phase 2: Smart Reminder & Recurring (Tab 2)
 **Goal:** จัดการบิลรายเดือน/รายปี แยก Auto-Charge กับ Manual Pay พร้อมแจ้งเตือนบน iPhone
