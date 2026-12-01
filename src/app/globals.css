@@ -17,7 +17,7 @@
   --status-warning: #D97706;
   --status-transfer: #2563EB;
 
-  /* Ambient brand gradient tokens (Sign-In backdrop) */
+  /* Ambient brand gradient tokens (App-wide & Sign-In backdrop) */
   --ambient-base: #F8F9FA;
   --ambient-glow-1: #EFFAF6;
   --ambient-glow-2: #D8F5EA;
@@ -48,7 +48,7 @@
   --status-warning: #FBBF24;
   --status-transfer: #60A5FA;
 
-  /* Ambient brand gradient tokens (Sign-In backdrop) */
+  /* Ambient brand gradient tokens (App-wide & Sign-In backdrop) */
   --ambient-base: #0D0F12;
   --ambient-glow-1: #0F1E1C;
   --ambient-glow-2: #10332C;

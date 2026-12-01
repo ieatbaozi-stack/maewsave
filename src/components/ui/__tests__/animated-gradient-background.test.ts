@@ -10,6 +10,7 @@ import {
   getReducedMotionSnapshot,
   HERO_CARD_GRADIENT_COLORS,
   HERO_CARD_GRADIENT_STOPS,
+  isAllowedGradientColor,
   startGradientBreathingLoop,
   stepBreathingWidth,
   subscribeReducedMotion,
@@ -197,6 +198,68 @@ describe("src/components/ui/animated-gradient-background", () => {
           [Number.POSITIVE_INFINITY, 100],
         ),
       ).toThrowError(/finite numbers.*index 0/i);
+    });
+
+    it("accepts allowlisted CSS custom properties, hex formats, transparent, and currentColor", () => {
+      const validColors = [
+        "var(--ambient-base)",
+        "var(--hero-ambient-glow-1)",
+        "#0f5",
+        "#0f5a",
+        "#0F5C4D",
+        "#34D399CC",
+        "transparent",
+        "currentColor",
+      ];
+
+      for (const color of validColors) {
+        expect(isAllowedGradientColor(color)).toBe(true);
+      }
+
+      expect(() =>
+        validateGradientConfig(
+          validColors,
+          [0, 14, 28, 42, 56, 70, 85, 100],
+        ),
+      ).not.toThrow();
+    });
+
+    it("rejects CSS injection strings and unsupported color syntax", () => {
+      const invalidColors = [
+        "url(https://example.com/pixel.png)",
+        "var(--ambient-base); background: url(javascript:alert(1))",
+        "var(--ambient-base, #fff)",
+        "var(--Ambient-Base)",
+        "var(--)",
+        "#12",
+        "#12345",
+        "#1234567",
+        "#123456789",
+        "#GGGGGG",
+        "rgb(15, 92, 77)",
+        "rgba(0, 0, 0, 0.5)",
+        'var(--ambient-base)"',
+        "var(--ambient-base)'",
+        " var(--ambient-base) ",
+        "red",
+        "",
+      ];
+
+      for (const color of invalidColors) {
+        expect(isAllowedGradientColor(color)).toBe(false);
+        expect(() =>
+          validateGradientConfig(["var(--ambient-base)", color], [0, 100]),
+        ).toThrowError(/allowlisted CSS color tokens.*index 1/i);
+      }
+
+      expect(() =>
+        buildRadialGradient(
+          125,
+          0,
+          ["var(--ambient-base)", "url(https://example.com/x.svg)"],
+          [0, 100],
+        ),
+      ).toThrowError(/allowlisted CSS color tokens.*index 1/i);
     });
   });
 

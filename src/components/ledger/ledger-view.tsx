@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -14,7 +15,9 @@ import { MaewsaveMark } from "@/components/brand/maewsave-mark";
 import { QUICK_ADD_EVENT } from "@/components/layout/app-shell";
 import { MiniSummaryWidget } from "@/components/ledger/mini-summary-widget";
 import { TransactionSheet } from "@/components/ledger/transaction-sheet";
+import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-background";
 import { CategoryIcon } from "@/components/ui/category-icon";
+import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 import type { TransactionType } from "@/db/finance-schema";
 import {
   formatShortTransactionDate,
@@ -57,6 +60,7 @@ export function LedgerView({
   const router = useRouter();
   const t = useTranslations("ledger");
   const tCommon = useTranslations("common");
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const [overview, setOverview] = useState<LedgerOverview>(initialOverview);
   const [isLoadingMonth, setIsLoadingMonth] = useState(false);
@@ -758,182 +762,185 @@ export function LedgerView({
         </section>
       )}
 
-      {isLoadingMonth ? (
-        <div
-          role="status"
-          aria-busy="true"
-          className="space-y-3 animate-pulse"
-        >
-          <span className="sr-only">{tCommon("loading")}</span>
-          {[0, 1, 2].map((idx) => (
-            <div
-              key={idx}
-              className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3"
-            >
-              <div className="h-4 w-28 rounded bg-elevated" />
-              <div className="h-12 w-full rounded-xl bg-elevated" />
-              <div className="h-12 w-full rounded-xl bg-elevated" />
-            </div>
-          ))}
-        </div>
-      ) : activeWalletsCount === 0 && overview.transactions.length === 0 ? (
-        <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated text-text-secondary">
-            <MaewsaveMark size={36} decorative />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-[18px] font-semibold text-text-primary">
-              {t("emptyNoWalletsTitle")}
-            </h2>
-            <p className="text-[14px] text-text-secondary">
-              {t("emptyNoWalletsDescription")}
-            </p>
-          </div>
-          <Link
-            href="/settings"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-accent px-5 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85"
+      <AnimatePresence mode="wait" initial={false}>
+        {isLoadingMonth ? (
+          <FatCatLoader
+            key="ledger-month-loading"
+            label={tCommon("loading")}
+          />
+        ) : (
+          <motion.div
+            key={`ledger-month-${overview.month}`}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
           >
-            {t("goToSettings")}
-          </Link>
-        </section>
-      ) : groupedByDate.length === 0 ? (
-        <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated text-text-secondary">
-            <MaewsaveMark size={36} decorative />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-[18px] font-semibold text-text-primary">
-              {hasActiveFilters
-                ? t("emptyFilteredTitle")
-                : t("emptyMonthTitle")}
-            </h2>
-            <p className="text-[14px] text-text-secondary">
-              {hasActiveFilters
-                ? t("emptyFilteredDescription")
-                : t("emptyMonthDescription")}
-            </p>
-          </div>
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={() => {
-                setTypeFilter("ALL");
-                setWalletFilter("ALL");
-              }}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-elevated px-5 text-[14px] font-semibold text-text-primary"
-            >
-              {t("clearFilters")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openCreateSheet}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-accent px-5 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85"
-            >
-              {t("addFirstTransaction")}
-            </button>
-          )}
-        </section>
-      ) : (
-        <div className="space-y-3">
-          {groupedByDate.map((group) => (
-            <section
-              key={group.date}
-              className="rounded-2xl border border-border-subtle bg-surface overflow-hidden"
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-elevated px-4 py-3">
-                <h2 className="text-[13px] font-semibold tabular-nums text-text-secondary">
-                  {formatShortTransactionDate(group.date, locale)}
-                </h2>
-                {group.dailyExpenseSatang > 0 && (
-                  <span className="text-[13px] font-medium tabular-nums text-text-secondary">
-                    -{formatSatang(group.dailyExpenseSatang)}
-                  </span>
+            {activeWalletsCount === 0 && overview.transactions.length === 0 ? (
+              <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center space-y-4">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated text-text-secondary">
+                  <MaewsaveMark size={36} decorative />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-[18px] font-semibold text-text-primary">
+                    {t("emptyNoWalletsTitle")}
+                  </h2>
+                  <p className="text-[14px] text-text-secondary">
+                    {t("emptyNoWalletsDescription")}
+                  </p>
+                </div>
+                <Link
+                  href="/settings"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-accent px-5 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85"
+                >
+                  {t("goToSettings")}
+                </Link>
+              </section>
+            ) : groupedByDate.length === 0 ? (
+              <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center space-y-4">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated text-text-secondary">
+                  <MaewsaveMark size={36} decorative />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-[18px] font-semibold text-text-primary">
+                    {hasActiveFilters
+                      ? t("emptyFilteredTitle")
+                      : t("emptyMonthTitle")}
+                  </h2>
+                  <p className="text-[14px] text-text-secondary">
+                    {hasActiveFilters
+                      ? t("emptyFilteredDescription")
+                      : t("emptyMonthDescription")}
+                  </p>
+                </div>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeFilter("ALL");
+                      setWalletFilter("ALL");
+                    }}
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-elevated px-5 text-[14px] font-semibold text-text-primary"
+                  >
+                    {t("clearFilters")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openCreateSheet}
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-accent px-5 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85"
+                  >
+                    {t("addFirstTransaction")}
+                  </button>
                 )}
-              </div>
-
-              <ul className="divide-y divide-border-subtle">
-                {group.items.map((tx) => {
-                  const wallet = walletMap.get(tx.walletId);
-                  const toWallet = tx.toWalletId
-                    ? walletMap.get(tx.toWalletId)
-                    : undefined;
-                  const category = tx.categoryId
-                    ? categoryMap.get(tx.categoryId)
-                    : undefined;
-
-                  const subtitle =
-                    tx.type === "TRANSFER"
-                      ? t("transferPair", {
-                          from: wallet?.alias ?? "—",
-                          to: toWallet?.alias ?? "—",
-                        })
-                      : [wallet?.alias, category?.name]
-                          .filter(Boolean)
-                          .join(" · ");
-
-                  const amountColorClass =
-                    tx.type === "INCOME"
-                      ? "text-status-income"
-                      : tx.type === "EXPENSE"
-                        ? "text-status-expense"
-                        : "text-status-transfer";
-
-                  const formattedAmount =
-                    tx.type === "INCOME"
-                      ? `+${formatSatang(tx.amountSatang)}`
-                      : tx.type === "EXPENSE"
-                        ? `-${formatSatang(tx.amountSatang)}`
-                        : formatSatang(tx.amountSatang);
-
-                  return (
-                    <li key={tx.id}>
-                      <button
-                        type="button"
-                        onClick={() => openEditSheet(tx)}
-                        className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated ${amountColorClass}`}
-                          >
-                            {tx.type === "TRANSFER" ? (
-                              <ArrowLeftRight
-                                className="h-5 w-5"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <CategoryIcon
-                                icon={category?.icon}
-                                className="h-5 w-5"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0 space-y-1">
-                            <p className="truncate text-[15px] font-medium text-text-primary">
-                              {tx.merchant}
-                            </p>
-                            <p className="truncate text-[13px] text-text-secondary">
-                              {subtitle}
-                              {tx.note ? ` · ${tx.note}` : ""}
-                            </p>
-                          </div>
-                        </div>
-
-                        <span
-                          className={`shrink-0 text-[15px] font-semibold tabular-nums ${amountColorClass}`}
-                        >
-                          {formattedAmount}
+              </section>
+            ) : (
+              <div className="space-y-3">
+                {groupedByDate.map((group) => (
+                  <section
+                    key={group.date}
+                    className="rounded-2xl border border-border-subtle bg-surface overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-elevated px-4 py-3">
+                      <h2 className="text-[13px] font-semibold tabular-nums text-text-secondary">
+                        {formatShortTransactionDate(group.date, locale)}
+                      </h2>
+                      {group.dailyExpenseSatang > 0 && (
+                        <span className="text-[13px] font-medium tabular-nums text-text-secondary">
+                          -{formatSatang(group.dailyExpenseSatang)}
                         </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+                      )}
+                    </div>
+
+                    <ul className="divide-y divide-border-subtle">
+                      {group.items.map((tx) => {
+                        const wallet = walletMap.get(tx.walletId);
+                        const toWallet = tx.toWalletId
+                          ? walletMap.get(tx.toWalletId)
+                          : undefined;
+                        const category = tx.categoryId
+                          ? categoryMap.get(tx.categoryId)
+                          : undefined;
+
+                        const subtitle =
+                          tx.type === "TRANSFER"
+                            ? t("transferPair", {
+                                from: wallet?.alias ?? "—",
+                                to: toWallet?.alias ?? "—",
+                              })
+                            : [wallet?.alias, category?.name]
+                                .filter(Boolean)
+                                .join(" · ");
+
+                        const amountColorClass =
+                          tx.type === "INCOME"
+                            ? "text-status-income"
+                            : tx.type === "EXPENSE"
+                              ? "text-status-expense"
+                              : "text-status-transfer";
+
+                        const formattedAmount =
+                          tx.type === "INCOME"
+                            ? `+${formatSatang(tx.amountSatang)}`
+                            : tx.type === "EXPENSE"
+                              ? `-${formatSatang(tx.amountSatang)}`
+                              : formatSatang(tx.amountSatang);
+
+                        return (
+                          <li key={tx.id}>
+                            <button
+                              type="button"
+                              onClick={() => openEditSheet(tx)}
+                              className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div
+                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated ${amountColorClass}`}
+                                >
+                                  {tx.type === "TRANSFER" ? (
+                                    <ArrowLeftRight
+                                      className="h-5 w-5"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <CategoryIcon
+                                      icon={category?.icon}
+                                      className="h-5 w-5"
+                                    />
+                                  )}
+                                </div>
+                                <div className="min-w-0 space-y-1">
+                                  <p className="truncate text-[15px] font-medium text-text-primary">
+                                    {tx.merchant}
+                                  </p>
+                                  <p className="truncate text-[13px] text-text-secondary">
+                                    {subtitle}
+                                    {tx.note ? ` · ${tx.note}` : ""}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`shrink-0 text-[15px] font-semibold tabular-nums ${amountColorClass}`}
+                              >
+                                {formattedAmount}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {toast && (
         <div

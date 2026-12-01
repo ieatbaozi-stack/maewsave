@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
   ChevronLeft,
@@ -203,90 +203,113 @@ export function MiniSummaryWidget({
               )}
             </button>
 
-            {expanded && (
-              <div className="mt-2 space-y-4 border-t border-border-subtle pt-3">
-                {activeAssetWallets.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
-                      {t("walletsOverviewTitle")}
-                    </p>
-                    <ul className="space-y-2">
-                      {activeAssetWallets.map((wallet) => {
-                        const balance =
-                          walletBalances[wallet.id] ?? wallet.initialBalanceSatang;
-                        return (
-                          <li
-                            key={wallet.id}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-elevated px-3 py-2"
-                          >
-                            <div className="flex min-w-0 items-center gap-2 text-text-primary">
-                              {wallet.type === "EWALLET" ? (
-                                <Smartphone
-                                  className="h-4 w-4 shrink-0 text-brand-accent"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Landmark
-                                  className="h-4 w-4 shrink-0 text-brand-accent"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              <span className="truncate text-[14px] font-medium">
-                                {wallet.alias}
-                              </span>
-                            </div>
-                            <span
-                              className={`shrink-0 text-[14px] font-semibold tabular-nums ${
-                                balance < 0
-                                  ? "text-status-expense"
-                                  : "text-text-primary"
-                              }`}
-                            >
-                              {formatSatang(balance)}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
+            <AnimatePresence initial={false}>
+              {expanded && (
+                <motion.div
+                  key="summary-expanded-details"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1, height: "auto" }
+                      : { opacity: 0, height: 0 }
+                  }
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0, height: "auto" }
+                      : { opacity: 0, height: 0 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="overflow-hidden"
+                >
+                  <div className="mt-2 space-y-4 border-t border-border-subtle pt-3">
+                    {activeAssetWallets.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
+                          {t("walletsOverviewTitle")}
+                        </p>
+                        <ul className="space-y-2">
+                          {activeAssetWallets.map((wallet) => {
+                            const balance =
+                              walletBalances[wallet.id] ?? wallet.initialBalanceSatang;
+                            return (
+                              <li
+                                key={wallet.id}
+                                className="flex items-center justify-between gap-2 rounded-xl bg-elevated px-3 py-2"
+                              >
+                                <div className="flex min-w-0 items-center gap-2 text-text-primary">
+                                  {wallet.type === "EWALLET" ? (
+                                    <Smartphone
+                                      className="h-4 w-4 shrink-0 text-brand-accent"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Landmark
+                                      className="h-4 w-4 shrink-0 text-brand-accent"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span className="truncate text-[14px] font-medium">
+                                    {wallet.alias}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`shrink-0 text-[14px] font-semibold tabular-nums ${
+                                    balance < 0
+                                      ? "text-status-expense"
+                                      : "text-text-primary"
+                                  }`}
+                                >
+                                  {formatSatang(balance)}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
 
-                {expenseBreakdown.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
-                      {t("categoryBreakdownTitle")}
-                    </p>
-                    <ul className="space-y-3">
-                      {expenseBreakdown.slice(0, 6).map((entry) => {
-                        const label = entry.categoryId
-                          ? (categoryMap.get(entry.categoryId) ?? t("uncategorized"))
-                          : t("uncategorized");
-                        return (
-                          <li key={entry.categoryId ?? "none"} className="space-y-1">
-                            <div className="flex items-center justify-between gap-2 text-[13px]">
-                              <span className="truncate font-medium text-text-primary">
-                                {label}
-                              </span>
-                              <span className="shrink-0 tabular-nums text-text-secondary">
-                                {formatSatang(entry.totalSatang)} ({entry.sharePercent}%)
-                              </span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
-                              <div
-                                className="h-full rounded-full bg-brand-accent"
-                                style={{
-                                  width: `${Math.max(4, Math.min(100, entry.sharePercent))}%`,
-                                }}
-                              />
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    {expenseBreakdown.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
+                          {t("categoryBreakdownTitle")}
+                        </p>
+                        <ul className="space-y-3">
+                          {expenseBreakdown.slice(0, 6).map((entry) => {
+                            const label = entry.categoryId
+                              ? (categoryMap.get(entry.categoryId) ?? t("uncategorized"))
+                              : t("uncategorized");
+                            return (
+                              <li key={entry.categoryId ?? "none"} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-[13px]">
+                                  <span className="truncate font-medium text-text-primary">
+                                    {label}
+                                  </span>
+                                  <span className="shrink-0 tabular-nums text-text-secondary">
+                                    {formatSatang(entry.totalSatang)} ({entry.sharePercent}%)
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
+                                  <div
+                                    className="h-full rounded-full bg-brand-accent"
+                                    style={{
+                                      width: `${Math.max(4, Math.min(100, entry.sharePercent))}%`,
+                                    }}
+                                  />
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
         </div>
