@@ -1,6 +1,6 @@
 # Contract: `P1_7` — Fast Tab Navigation & Neon HTTP Batch Optimization
 
-- **Status:** `DRAFT` *(prepared for `boss` approval in the next resumed session before any code edits)*
+- **Status:** `APPROVED` *(approved by `boss` on 2026-12-02)*
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase 1.7 (Navigation Latency Polish prior to Phase 2)
 - **Branch:** `perf/p1-7-fast-navigation`
 - **Owner (Orchestrator):** Main
