@@ -9,7 +9,7 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
@@ -39,6 +39,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
   const t = useTranslations("adminInvites");
   const tBrand = useTranslations("brand");
   const locale = useLocale();
+  const router = useRouter();
 
   const [invites, setInvites] = useState<InvitationSummary[]>(initialInvites);
   const [label, setLabel] = useState("");
@@ -108,6 +109,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
         ...prev,
       ]);
       setLabel("");
+      router.refresh();
     } catch {
       setErrorKey("actionError");
     } finally {
@@ -170,6 +172,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
       );
       setCreatedOnce((prev) => (prev?.id === id ? null : prev));
       setPendingRevokeId(null);
+      router.refresh();
     } catch {
       setErrorKey("actionError");
     } finally {
@@ -207,13 +210,13 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-semibold text-text-primary">{t("pageTitle")}</h1>
-        <Link
+        <a
           href="/settings"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] font-medium text-text-secondary hover:bg-elevated hover:text-text-primary"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("backToSettings")}</span>
-        </Link>
+        </a>
       </div>
 
       {errorKey && (

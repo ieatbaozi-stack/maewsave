@@ -1,5 +1,4 @@
 import { ChevronRight, KeyRound, ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CategoriesManager } from "@/components/settings/categories-manager";
 import { PreferencesControls } from "@/components/settings/preferences-controls";
@@ -49,7 +48,7 @@ export default async function SettingsPage() {
           <h2 className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">
             {t("adminSection")}
           </h2>
-          <Link
+          <a
             href="/admin/invites"
             className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-elevated px-4 py-3 text-text-primary transition-opacity active:opacity-85"
           >
@@ -65,7 +64,7 @@ export default async function SettingsPage() {
               </div>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-          </Link>
+          </a>
         </section>
       )}
 
