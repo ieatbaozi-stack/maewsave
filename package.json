@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "invite": "tsx scripts/create-invite.ts",
     "icons:generate": "tsx scripts/generate-icons.ts"

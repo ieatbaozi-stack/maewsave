@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Typecheck, Lint & Unit Tests
@@ -25,8 +29,11 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (ignore lifecycle scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Run Dependency Security Audit
+        run: npm audit --audit-level=high
 
       - name: Run TypeScript Typecheck
         run: npm run typecheck
@@ -36,6 +43,12 @@ jobs:
 
       - name: Run Unit Tests (Vitest)
         run: npm run test
+
+      - name: Run Drizzle Migration Check
+        run: npm run db:check
+
+      - name: Run Production Build
+        run: npm run build
 
   secret-scan:
     name: Gitleaks Secret Scanning
