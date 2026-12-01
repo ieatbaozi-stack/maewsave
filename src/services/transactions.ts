@@ -21,11 +21,12 @@ import type {
   LedgerQueryInput,
   TransactionPayloadInput,
 } from "@/lib/validation/finance";
-import { listCategories } from "./categories";
+import { buildListCategoriesQuery, serializeCategory } from "./categories";
 import {
+  buildListWalletsQuery,
   extractPgErrorCode,
   FinanceServiceError,
-  listWallets,
+  serializeWallet,
 } from "./wallets";
 
 export type { LedgerOverview, SerializedTransaction };
@@ -110,11 +111,12 @@ async function assertUserOwnsCategoryForType(
   }
 }
 
-export async function listTransactions(
+// Non-awaited query builder so callers can compose it into a Neon HTTP db.batch([...])
+export function buildListTransactionsQuery(
   db: Database,
   userId: string,
   query: Partial<LedgerQueryInput> = {},
-): Promise<SerializedTransaction[]> {
+) {
   const conditions = [eq(transactions.userId, userId)];
 
   if (query.month) {
@@ -141,13 +143,20 @@ export async function listTransactions(
   }
 
   const limit = query.limit ?? 100;
-  const rows = await db
+  return db
     .select()
     .from(transactions)
     .where(and(...conditions))
     .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
     .limit(limit);
+}
 
+export async function listTransactions(
+  db: Database,
+  userId: string,
+  query: Partial<LedgerQueryInput> = {},
+): Promise<SerializedTransaction[]> {
+  const rows = await buildListTransactionsQuery(db, userId, query);
   return rows.map(serializeTransaction);
 }
 
@@ -163,18 +172,19 @@ export async function getLedgerOverview(
     throw new FinanceServiceError("VALIDATION_ERROR", "Invalid month format", 400);
   }
 
-  // SQL GROUP BY aggregates avoid loading unbounded historical transactions into serverless RAM
+  // SQL GROUP BY aggregates avoid loading unbounded historical transactions into serverless RAM.
+  // One Neon HTTP db.batch([...]) = one HTTPS round-trip (non-interactive, read-consistent snapshot).
   const [
-    userWallets,
-    userCategories,
-    monthTransactions,
+    walletRows,
+    categoryRows,
+    monthTransactionRows,
     monthAggRows,
     walletDirectAggRows,
     walletIncomingTransferAggRows,
-  ] = await Promise.all([
-    listWallets(db, userId, { includeInactive: true }),
-    listCategories(db, userId),
-    listTransactions(db, userId, { month, limit: 500 }),
+  ] = await db.batch([
+    buildListWalletsQuery(db, userId, { includeInactive: true }),
+    buildListCategoriesQuery(db, userId),
+    buildListTransactionsQuery(db, userId, { month, limit: 500 }),
     db
       .select({
         type: transactions.type,
@@ -213,6 +223,10 @@ export async function getLedgerOverview(
       )
       .groupBy(transactions.toWalletId),
   ]);
+
+  const userWallets = walletRows.map(serializeWallet);
+  const userCategories = categoryRows.map(serializeCategory);
+  const monthTransactions = monthTransactionRows.map(serializeTransaction);
 
   let incomeSatang = 0;
   let expenseSatang = 0;
@@ -283,7 +297,9 @@ export async function getLedgerOverview(
     walletBalances[walletId] = num;
   }
 
-  // Query bounded billing-cycle window only for active credit cards (max ~62 days)
+  // Query bounded billing-cycle window only for active credit cards (max ~62 days).
+  // Kept as a conditional 2nd round-trip: the window is derived in TS (domain billing-cycle math)
+  // from each card's statement/due day, which is only known after the batched wallet read.
   const activeCreditCards = userWallets.filter(
     (wallet): wallet is typeof wallet & { type: "CREDIT_CARD" } =>
       wallet.type === "CREDIT_CARD" && wallet.isActive,

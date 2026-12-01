@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { getDb } from "@/db";
 import { getAuth } from "@/lib/auth";
 import { isSuperAdmin } from "@/services/invitations";
@@ -11,6 +12,11 @@ export interface AuthorizedSession {
   image: string | null;
 }
 
+export interface SessionLookupOptions {
+  /** Force a live PostgreSQL session read, ignoring the signed session cookie cache. */
+  disableCookieCache?: boolean;
+}
+
 export class UnauthorizedError extends Error {
   constructor(message = "Unauthorized") {
     super(message);
@@ -18,13 +24,15 @@ export class UnauthorizedError extends Error {
   }
 }
 
-export async function getAuthorizedSession(
-  requestHeaders?: Headers,
+async function lookupAuthorizedSession(
+  requestHeaders: Headers,
+  disableCookieCache: boolean,
 ): Promise<AuthorizedSession | null> {
-  const hdrs = requestHeaders ?? (await headers());
-  const sessionResult = await getAuth().api.getSession({
-    headers: hdrs,
-  });
+  const sessionResult = await getAuth().api.getSession(
+    disableCookieCache
+      ? { headers: requestHeaders, query: { disableCookieCache: true } }
+      : { headers: requestHeaders },
+  );
 
   if (!sessionResult?.user) {
     return null;
@@ -42,10 +50,32 @@ export async function getAuthorizedSession(
   };
 }
 
+// React cache() is request-scoped in RSC: layout + page share one session lookup per request
+const getRequestScopedSession = cache(
+  async (): Promise<AuthorizedSession | null> =>
+    lookupAuthorizedSession(await headers(), false),
+);
+
+export async function getAuthorizedSession(
+  requestHeaders?: Headers,
+  options: SessionLookupOptions = {},
+): Promise<AuthorizedSession | null> {
+  const disableCookieCache = options.disableCookieCache === true;
+  if (!requestHeaders && !disableCookieCache) {
+    return getRequestScopedSession();
+  }
+  const hdrs = requestHeaders ?? (await headers());
+  return lookupAuthorizedSession(hdrs, disableCookieCache);
+}
+
+// Live by default: API routes (incl. all mutations) must never trust a revoked-but-cached session
 export async function requireAuthorizedSession(
   requestHeaders?: Headers,
+  options: SessionLookupOptions = {},
 ): Promise<AuthorizedSession> {
-  const authorized = await getAuthorizedSession(requestHeaders);
+  const authorized = await getAuthorizedSession(requestHeaders, {
+    disableCookieCache: options.disableCookieCache ?? true,
+  });
   if (!authorized) {
     throw new UnauthorizedError();
   }
@@ -69,12 +99,14 @@ export async function requireAuthorizedSessionOrRedirect(
   return authorized;
 }
 
-// Always queries super_admins directly in PostgreSQL (zero client/cookie caching)
+// Always bypasses the cookie cache and request cache, then queries super_admins live in PostgreSQL
 export async function getSuperAdminSession(
   requestHeaders?: Headers,
 ): Promise<AuthorizedSession | null> {
   try {
-    const authorized = await getAuthorizedSession(requestHeaders);
+    const authorized = await getAuthorizedSession(requestHeaders, {
+      disableCookieCache: true,
+    });
     if (!authorized) {
       return null;
     }
