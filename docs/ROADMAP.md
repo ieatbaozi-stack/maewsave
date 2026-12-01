@@ -31,7 +31,15 @@
 - [x] Pin `github/codeql-action/init` และ `analyze` ที่ `v4.39.5` พร้อมกันใน `.github/workflows/codeql.yml` รวมอัปเดต npm จาก Dependabot PR #9–#13 (`better-auth`, `lucide-react`, `vitest`, `@types/react`, `@types/node`) และติดตั้ง `framer-motion` (อนุมัติโดย `boss`, `npm audit` = 0 vulnerabilities)
 - [x] บันทึก Ambient Brand Gradient policy ใน `docs/DESIGN.md`, เพิ่ม semantic tokens ใน `src/app/globals.css` (Light/Dark), และสร้าง `AnimatedGradientBackground` พร้อม guard `prefers-reduced-motion` และ Vitest unit tests
 - [x] อัปเกรดหน้า `/sign-in` (`SignInAmbientShell`) และ Ledger Hero Summary Card (`MiniSummaryWidget`) ด้วย Ambient Emerald Jade Gradient โดยคง Strict CSP, `tabular-nums`, solid opaque cards และ iOS PWA ergonomics
-- **DoD (Branch `feat/p1-5-ambient-ui-polish` — Ready for PR):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 28 files / 158 tests, `build`, `npm audit` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES`), `qa-reviewer` (`PASS`), `security-auditor` (`PASS`)
+- **DoD (Merged: PR #14 `0212635`):** Merge เข้า `main` เรียบร้อย (Dependabot PRs #7–#13 ถูกปิด/supersede ตามนโยบายใหม่); Mechanical gates (`typecheck`, `lint`, `test` 28 files / 158 tests, `build`, `npm audit` = 0) และ `tech-lead`, `qa-reviewer`, `security-auditor` ผ่านครบ
+
+## Phase 1.6: App-Wide Ambient Theme, Animated Fat Cat Loader & Smooth Transitions
+**Goal:** ขยายบรรยากาศ Deep Emerald Jade Ambient Theme ให้สอดคล้องกันทั้งแอป พร้อม Animated Fat Cat Loader ที่มี fade-in/fade-out และ Page/Data Transitions ที่ลื่นไหล (อ้างอิง `docs/contracts/P1_6_CONTRACT.md`)
+- [x] **App-Wide Emerald Jade Ambient Canvas:** ติดตั้ง persistent fixed `<AnimatedGradientBackground>` ใน `AppShell` (`relative isolate`, `-z-10`) สำหรับทุก route ภายใต้ session (`/`, `/bills`, `/settings`, `/admin/invites`) ทั้ง Light/Dark mode โดยไม่กระพริบ/รีเซ็ตตอนสลับแท็บ พร้อมคงความทึบแสง (`bg-surface`) บน header, bottom nav, cards และ Bottom Sheet และอัปเดต `docs/DESIGN.md` + `src/app/globals.css`
+- [x] **Playful Animated `FatCatLoader`:** สร้าง `src/components/ui/fat-cat-loader.tsx` (`MaewsaveMark` + bounce/wiggle + indeterminate Emerald Jade progress bar + localized `common.loading` + `AnimatePresence` fade-in/fade-out + `usePrefersReducedMotion()`) และเชื่อมต่อใน `(protected)/loading.tsx`, `sign-in/loading.tsx`, `admin/invites/loading.tsx` และ `LedgerView` month switching
+- [x] **Smooth Page & Interaction Transitions:** สร้าง `PageTransition` (keyed by `usePathname()`), delayed non-flickering route navigation overlay ใน `AppShell`, `layoutId` active indicator pill บน Bottom Nav, smooth `AnimatePresence` ใน `MiniSummaryWidget` และ hydration-safe `BottomSheet` body portal
+- [x] **Defense-in-Depth & Unit Tests:** เพิ่ม strict CSS color allowlist validation (`isAllowedGradientColor` / `validateGradientConfig`) และ Vitest unit tests สำหรับ `AnimatedGradientBackground`, `FatCatLoader`, `PageTransition` และ `BottomSheet`
+- **DoD (Branch `feat/p1-6-app-wide-theme-transitions` — Ready for PR):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 31 files / 172 tests, `build`, `npm audit` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES`), `qa-reviewer` (`PASS`), `security-auditor` (`PASS` — 0 findings)
 
 ## Phase 2: Smart Reminder & Recurring (Tab 2)
 **Goal:** จัดการบิลรายเดือน/รายปี แยก Auto-Charge กับ Manual Pay พร้อมแจ้งเตือนบน iPhone
