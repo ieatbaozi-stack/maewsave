@@ -10,6 +10,9 @@ This project follows [Semantic Versioning](https://semver.org/) starting from `v
 - Cross-harness dual-agent governance (`CLAUDE.md`, `.claude/agents/`, Antigravity thin wrappers, and `docs/team/HANDOFF.md`).
 
 ### Changed
+- **Phase 1.7 Navigation & Query Performance:** Added per-request session deduplication and a 60-second signed session cookie cache while preserving live PostgreSQL checks for Super Admin access and sensitive mutations.
+- Batched Ledger overview and Settings queries into single Neon HTTP round-trips via `db.batch([...])`.
+- Enabled a 30-second Next.js client router cache (`experimental.staleTimes.dynamic`) for dynamic routes with post-mutation router refreshes, and pinned Vercel serverless deployment region to Singapore (`sin1`).
 - Hardened CI quality gates in `.github/workflows/ci.yml` and `.github/workflows/codeql.yml` with `npm ci --ignore-scripts`, `npm audit --audit-level=high`, `npm run db:check` (`drizzle-kit check`), `npm run build`, and PR concurrency cancellation.
 - Configured `.github/dependabot.yml` with `open-pull-requests-limit: 0` to silence routine version-update PRs while keeping Dependabot Security Updates enabled.
 - Pinned `github/codeql-action/init` and `analyze` together to `v4.39.5` and updated core dependencies with zero audit vulnerabilities.
