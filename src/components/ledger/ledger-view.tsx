@@ -321,18 +321,23 @@ export function LedgerView({
           }
           setMutationError(t("actionError"));
           setToast(null);
+          router.refresh();
+          return;
         }
+        router.refresh();
         return;
       }
 
       // Do not overwrite a newer edit that superseded this temp transaction
       if (wasSuperseded) {
         supersededTempIdsRef.current.delete(tempId);
+        router.refresh();
         return;
       }
 
       if (overviewEpochRef.current !== startedEpoch) {
         void fetchMonthOverview(currentMonthRef.current);
+        router.refresh();
         return;
       }
 
@@ -344,6 +349,7 @@ export function LedgerView({
           ? { ...prev, transaction: created }
           : prev,
       );
+      router.refresh();
       return;
     }
 
@@ -471,6 +477,7 @@ export function LedgerView({
 
       if (isSuperseded) {
         void fetchMonthOverview(currentMonthRef.current);
+        router.refresh();
         return;
       }
 
@@ -489,6 +496,7 @@ export function LedgerView({
           ? { ...prev, transaction: data.transaction }
           : prev,
       );
+      router.refresh();
     } catch {
       if (
         deletedIdsRef.current.has(editingId) ||
@@ -572,7 +580,9 @@ export function LedgerView({
         }
         setMutationError(t("actionError"));
         setToast(null);
+        return;
       }
+      router.refresh();
     } catch {
       deletedIdsRef.current.delete(tx.id);
       deletedIdsRef.current.delete(resolvedId);
