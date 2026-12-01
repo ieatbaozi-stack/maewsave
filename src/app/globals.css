@@ -16,6 +16,21 @@
   --status-expense: #DC2626;
   --status-warning: #D97706;
   --status-transfer: #2563EB;
+
+  /* Ambient brand gradient tokens (Sign-In backdrop) */
+  --ambient-base: #F8F9FA;
+  --ambient-glow-1: #EFFAF6;
+  --ambient-glow-2: #D8F5EA;
+  --ambient-glow-3: #A7E8D1;
+  --ambient-glow-4: #6ED4B5;
+  --ambient-edge: #0F5C4D;
+
+  /* Ledger Hero Summary Card ambient tokens */
+  --hero-ambient-base: #E8F7F2;
+  --hero-ambient-glow-1: #F1FBF7;
+  --hero-ambient-glow-2: #F7FCFA;
+  --hero-ambient-glow-3: #FCFDFD;
+  --hero-ambient-edge: #FFFFFF;
 }
 
 .dark {
@@ -32,6 +47,21 @@
   --status-expense: #F87171;
   --status-warning: #FBBF24;
   --status-transfer: #60A5FA;
+
+  /* Ambient brand gradient tokens (Sign-In backdrop) */
+  --ambient-base: #0D0F12;
+  --ambient-glow-1: #0F1E1C;
+  --ambient-glow-2: #10332C;
+  --ambient-glow-3: #0F5C4D;
+  --ambient-glow-4: #167964;
+  --ambient-edge: #34D399;
+
+  /* Ledger Hero Summary Card ambient tokens */
+  --hero-ambient-base: #122B26;
+  --hero-ambient-glow-1: #132523;
+  --hero-ambient-glow-2: #151F21;
+  --hero-ambient-glow-3: #161B20;
+  --hero-ambient-edge: #16191F;
 }
 
 @theme inline {

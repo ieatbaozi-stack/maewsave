@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ChevronDown,
   ChevronLeft,
@@ -11,6 +12,11 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import {
+  AnimatedGradientBackground,
+  HERO_CARD_GRADIENT_COLORS,
+  HERO_CARD_GRADIENT_STOPS,
+} from "@/components/ui/animated-gradient-background";
 import {
   formatMonthYearLabel,
   formatShortDayMonth,
@@ -56,6 +62,7 @@ export function MiniSummaryWidget({
 }: MiniSummaryWidgetProps) {
   const t = useTranslations("ledger");
   const [expanded, setExpanded] = useState(false);
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   const activeAssetWallets = wallets.filter(
     (wallet) => wallet.isActive && wallet.type !== "CREDIT_CARD",
@@ -68,11 +75,29 @@ export function MiniSummaryWidget({
 
   return (
     <div className="space-y-3">
-      <section
+      <motion.section
         aria-busy={isLoadingMonth}
-        className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-4"
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : { duration: 0.35, ease: [0.22, 1, 0.36, 1] }
+        }
+        className="relative overflow-hidden rounded-2xl border border-border-subtle bg-surface p-4"
       >
-        <div className="flex items-center justify-between gap-2">
+        <AnimatedGradientBackground
+          Breathing={true}
+          gradientColors={HERO_CARD_GRADIENT_COLORS}
+          gradientStops={HERO_CARD_GRADIENT_STOPS}
+          startingGap={135}
+          topOffset={15}
+          breathingRange={4}
+          animationSpeed={0.012}
+        />
+
+        <div className="relative z-10 space-y-4">
+          <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             disabled={isLoadingMonth}
@@ -263,7 +288,8 @@ export function MiniSummaryWidget({
             )}
           </div>
         )}
-      </section>
+        </div>
+      </motion.section>
 
       {creditCardSummaries.length > 0 && (
         <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">

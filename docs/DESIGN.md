@@ -40,6 +40,30 @@
 | `--status-warning` | `#D97706` | `#FBBF24` | Possible match, Upcoming manual bill due |
 | `--status-transfer` | `#2563EB` | `#60A5FA` | Credit card bill payments / Wallet transfers |
 
+### Ambient Brand Gradient Surfaces (Controlled Hero Allowance)
+To elevate brand warmth without sacrificing iOS WebKit scrolling performance or financial legibility, a subtle **Emerald Jade Ambient Radial Gradient** (`AnimatedGradientBackground`) is permitted **exclusively** on two designated brand hero surfaces:
+1. **Sign-In Backdrop (`--ambient-*`):** Full-viewport atmospheric backdrop behind the solid opaque `bg-surface` Sign-In card.
+2. **Ledger Hero Summary Card (`--hero-ambient-*`):** Subtle top radial Emerald Jade lift clipped inside the primary Hero Summary card (`overflow-hidden`), preserving WCAG AA+ contrast for `--text-primary`, `--text-secondary`, and all financial status tokens (`--status-income`, `--status-expense`, `--status-transfer`) in both Light and Dark modes.
+
+**Strict Guardrails:**
+* **Lists & Sheets Stay Solid:** Scrolling transaction lists, credit card lists, secondary cards, and bottom sheets MUST remain solid opaque (`--bg-surface` / `--bg-elevated`) — no glassmorphism or layered `backdrop-blur`.
+* **Semantic Tokens Only:** All gradient color stops MUST reference `--ambient-*` or `--hero-ambient-*` CSS custom properties in `src/app/globals.css` (zero raw hex or Tailwind palette colors in React components) so Light/Dark theme switching is instant with zero flicker.
+* **Motion & Battery Safety:** Components MUST respect `prefers-reduced-motion: reduce` (rendering the static radial gradient once with instant entrance) and MUST NOT run a `requestAnimationFrame` loop when breathing motion is disabled (`Breathing={false}`).
+
+| Semantic Ambient Token | Light Mode (Warm Crisp) | Dark Mode (Deep Obsidian) | Usage |
+| :--- | :--- | :--- | :--- |
+| `--ambient-base` | `#F8F9FA` | `#0D0F12` | Sign-In top canvas anchor (blends seamlessly with iOS status bar) |
+| `--ambient-glow-1` | `#EFFAF6` | `#0F1E1C` | Sign-In inner emerald whisper |
+| `--ambient-glow-2` | `#D8F5EA` | `#10332C` | Sign-In mid jade mist |
+| `--ambient-glow-3` | `#A7E8D1` | `#0F5C4D` | Sign-In Emerald Jade aura crest |
+| `--ambient-glow-4` | `#6ED4B5` | `#167964` | Sign-In luminous jade-teal horizon |
+| `--ambient-edge` | `#0F5C4D` | `#34D399` | Sign-In outer Emerald Jade rim |
+| `--hero-ambient-base` | `#E8F7F2` | `#122B26` | Ledger Hero top-center subtle Emerald Jade glow |
+| `--hero-ambient-glow-1` | `#F1FBF7` | `#132523` | Ledger Hero inner glow falloff |
+| `--hero-ambient-glow-2` | `#F7FCFA` | `#151F21` | Ledger Hero mid-card gentle tint |
+| `--hero-ambient-glow-3` | `#FCFDFD` | `#161B20` | Ledger Hero lower metrics transition |
+| `--hero-ambient-edge` | `#FFFFFF` | `#16191F` | Ledger Hero edge blending into `--bg-surface` |
+
 ### Theme Switching Behavior
 * Managed via `next-themes` (`attribute="class"`, default `"system"`).
 * Support 3 states in Settings: `System` / `Light` / `Dark`.
