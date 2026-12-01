@@ -147,7 +147,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col bg-canvas text-text-primary">
       <div
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
         aria-hidden="true"
       >
         <AnimatedGradientBackground
@@ -191,7 +191,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-[480px] flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <main className="relative mx-auto w-full max-w-[480px] flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
         <PageTransition>{children}</PageTransition>
       </main>
 

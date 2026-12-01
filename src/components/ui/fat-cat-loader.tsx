@@ -105,31 +105,69 @@ export function getFatCatLoaderMotion(
   };
 }
 
+export type FatCatLoaderSize = "default" | "tall";
+
 export interface FatCatLoaderProps {
   /** Localized loading status text (e.g., `t("loading")` from `next-intl`). */
   label: string;
   /** Centers vertically within the full viewport (`min-h-dvh`) instead of in-flow container. */
   fullscreen?: boolean;
+  /** In-flow container height preset (`default`: `min-h-[240px]`, `tall`: `min-h-[55dvh]`). Ignored when `fullscreen`, `compact`, or a custom `min-h-*` class is provided. */
+  size?: FatCatLoaderSize;
   /** Compact solid medallion card suitable for non-blocking route transition overlays. */
   compact?: boolean;
   /** Additional classes merged onto the outer wrapper. */
   className?: string;
 }
 
+const CUSTOM_MIN_HEIGHT_PATTERN = /\bmin-h-/;
+
+export function getFatCatLoaderContainerClass({
+  fullscreen = false,
+  size = "default",
+  compact = false,
+  className = "",
+}: Pick<
+  FatCatLoaderProps,
+  "fullscreen" | "size" | "compact" | "className"
+>): string {
+  const hasCustomMinHeight = CUSTOM_MIN_HEIGHT_PATTERN.test(className);
+
+  let baseLayoutClass: string;
+  if (compact) {
+    baseLayoutClass = "flex items-center justify-center";
+  } else if (fullscreen) {
+    baseLayoutClass = hasCustomMinHeight
+      ? "flex w-full items-center justify-center px-4 pt-safe pb-safe"
+      : "flex min-h-dvh w-full items-center justify-center px-4 pt-safe pb-safe";
+  } else {
+    const heightClass = hasCustomMinHeight
+      ? ""
+      : size === "tall"
+        ? "min-h-[55dvh] "
+        : "min-h-[240px] ";
+    baseLayoutClass = `flex ${heightClass}w-full items-center justify-center px-4 py-8`;
+  }
+
+  return `${baseLayoutClass} ${className}`.trim();
+}
+
 export function FatCatLoader({
   label,
   fullscreen = false,
+  size = "default",
   compact = false,
   className = "",
 }: FatCatLoaderProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const motionConfig = getFatCatLoaderMotion(prefersReducedMotion);
 
-  const outerLayoutClass = compact
-    ? "flex items-center justify-center"
-    : fullscreen
-      ? "flex min-h-dvh w-full items-center justify-center px-4 pt-safe pb-safe"
-      : "flex min-h-[240px] w-full items-center justify-center px-4 py-8";
+  const outerLayoutClass = getFatCatLoaderContainerClass({
+    fullscreen,
+    size,
+    compact,
+    className,
+  });
 
   const markSize = compact ? 40 : 48;
 
@@ -194,7 +232,7 @@ export function FatCatLoader({
       animate={motionConfig.container.animate}
       exit={motionConfig.container.exit}
       transition={motionConfig.container.transition}
-      className={`${outerLayoutClass} ${className}`.trim()}
+      className={outerLayoutClass}
     >
       {compact ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-border-subtle bg-surface px-6 py-4">

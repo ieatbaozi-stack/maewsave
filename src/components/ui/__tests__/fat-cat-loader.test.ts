@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FAT_CAT_FADE_EASE,
   FatCatLoader,
+  getFatCatLoaderContainerClass,
   getFatCatLoaderMotion,
 } from "../fat-cat-loader";
 
@@ -124,6 +125,35 @@ describe("src/components/ui/fat-cat-loader", () => {
       expect(compactHtml).toContain("h-16 w-16");
       expect(compactHtml).toContain("bg-surface");
       expect(compactHtml).not.toContain("min-h-dvh");
+
+      const tallHtml = renderToString(
+        createElement(FatCatLoader, {
+          label: "Loading...",
+          size: "tall",
+        }),
+      );
+      expect(tallHtml).toContain("min-h-[55dvh]");
+      expect(tallHtml).not.toContain("min-h-[240px]");
+    });
+
+    it("omits default min-h class when custom min-h-* className is passed (zero cascade collision)", () => {
+      const customClass = getFatCatLoaderContainerClass({
+        className: "min-h-[320px] rounded-2xl",
+      });
+      expect(customClass).toContain("min-h-[320px]");
+      expect(customClass).not.toContain("min-h-[240px]");
+      expect(customClass).not.toContain("min-h-[55dvh]");
+
+      const tallClass = getFatCatLoaderContainerClass({ size: "tall" });
+      expect(tallClass).toContain("min-h-[55dvh]");
+      expect(tallClass).not.toContain("min-h-[240px]");
+
+      const fullscreenCustom = getFatCatLoaderContainerClass({
+        fullscreen: true,
+        className: "relative z-10",
+      });
+      expect(fullscreenCustom).toContain("min-h-dvh");
+      expect(fullscreenCustom).toContain("relative z-10");
     });
   });
 });

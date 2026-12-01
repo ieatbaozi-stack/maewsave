@@ -6,15 +6,17 @@ export default async function SignInLoading() {
   const t = await getTranslations("common");
 
   return (
-    <main className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden bg-canvas px-4 pt-safe pb-safe">
+    <main className="relative isolate overflow-hidden bg-canvas">
       <AnimatedGradientBackground
         Breathing={false}
         startingGap={125}
         topOffset={0}
       />
-      <div className="relative z-10">
-        <FatCatLoader label={t("loading")} fullscreen />
-      </div>
+      <FatCatLoader
+        label={t("loading")}
+        fullscreen
+        className="relative z-10"
+      />
     </main>
   );
 }
