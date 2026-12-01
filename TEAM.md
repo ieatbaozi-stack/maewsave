@@ -1,8 +1,8 @@
 # TEAM.md — คู่มือทีม Multi-Agent (`maewsave` / แมวอ้วนเฮง)
 
-เอกสารฉบับนี้คือ Single Source of Truth สำหรับกระบวนการทำงานของทีมวิศวกรรม Antigravity-Native บนโปรเจกต์ **maewsave (แมวอ้วนเฮง)** โดยใช้หลัก **Scrum-lite Engineering Discipline**:
+เอกสารฉบับนี้คือ Single Source of Truth สำหรับกระบวนการทำงานของทีมวิศวกรรมแบบ **Dual-Harness (Claude Code Primary ↔ Antigravity Thin Wrapper)** บนโปรเจกต์ **maewsave (แมวอ้วนเฮง)** โดยใช้หลัก **Scrum-lite Engineering Discipline**:
 
-> **No Contract, No Code · Maker ≠ Checker · Real Command Evidence (Handoff Certificate) · 1 Contract = 1 Branch = 1 PR · Boss Merges & Releases**
+> **No Contract, No Code · Maker ≠ Checker · Real Command Evidence (Handoff Certificate) · 1 Contract = 1 Branch = 1 PR · Shared `HANDOFF.md` · Boss Merges & Releases**
 
 ---
 
@@ -15,27 +15,29 @@
 | **Repository Visibility** | **Public FinTech Repository** — ห้ามมี Secrets, PII, local paths, อีเมลส่วนตัว, ชื่อจริง, ชื่อแบรนด์ธนาคาร/ประกันจริง หรือ Production URLs ใน repo และ git history |
 | **Default Branch** | `main` (ป้องกันด้วย GitHub Branch Ruleset — ห้าม push ตรงเข้า `main`) |
 | **Git Commit Email** | ต้องใช้ `@users.noreply.github.com` ที่ตั้งไว้ใน repo เสมอ |
-| **Core Tech Stack** | Next.js 16 (App Router) · React 19 · TypeScript (`strict: true`) · Tailwind CSS v4 (Semantic Tokens) · `next-themes` · `next-intl` · Drizzle ORM + Neon Serverless HTTP (`drizzle-orm/neon-http`) · Better Auth (Google OAuth + 6-digit Email OTP + Invite-Only + Super Admin `404`) · Zod · Vitest · Playwright (Phase 4) |
+| **Dual-Harness Entrypoints** | **Claude Code (Primary):** `CLAUDE.md` + `.claude/agents/*.md` · **Antigravity (Thin Wrapper):** `AGENTS.md` + `.agents/agents/*.md` + `.agents/MODEL_ROUTING.md` · **Shared Handoff:** `docs/team/HANDOFF.md` + `docs/team/PROGRESS.md` |
+| **Core Tech Stack** | Next.js 16 (App Router) · React 19 · TypeScript (`strict: true`) · Tailwind CSS v4 (Semantic Tokens) · `framer-motion` · `next-themes` · `next-intl` · Drizzle ORM + Neon Serverless HTTP (`drizzle-orm/neon-http`) · Better Auth (Google OAuth + 6-digit Email OTP + Invite-Only + Super Admin `404`) · Zod · Vitest · Playwright (Phase 4) |
 | **Mandatory Quality Gates** | `npm run typecheck` · `npm run lint` · `npm run test` · `npm run build` · *(และ `npx drizzle-kit check` เมื่อแก้ schema/migrations; เพิ่ม `e2e` เมื่อเข้า Phase 4)* |
 | **Core Specs (ห้ามเขียนทับโดยไม่ผ่าน Contract)** | `docs/PRD.md` · `docs/ARCHITECTURE.md` · `docs/DESIGN.md` · `docs/ROADMAP.md` |
 
 ---
 
-## 1. Team Roster & Gemini 4 Model Routing
+## 1. Team Roster & Dual-Harness Model Routing (Claude Code Primary ↔ Antigravity Thin Wrapper)
 
+> **Single Source of Truth:** สเปคหลักของทุกบทบาทอยู่ที่ `.claude/agents/<role>.md` ส่วน `.agents/agents/<role>.md` เป็น **Thin Wrapper** ของฝั่ง Antigravity ที่ชี้กลับไปยังสเปคหลักเดียวกัน เพื่อไม่ให้กติการะหว่าง 2 ฝั่งดริฟต์กัน
 > **หลักการเรียกใช้งานแบบ Lean & Productive:** ไม่จำเป็นต้องเรียกครบทุกตัวในทุกรอบ — ให้ **Main** เลือกเรียกเฉพาะบทบาทที่จำเป็นต่อ Contract นั้นๆ (ดูตาราง Dispatch Matrix เพิ่มเติมใน `.agents/MODEL_ROUTING.md`)
 
-| # | บทบาท | ไฟล์นิยาม | Target Gemini 4 & Effort | YAML `model` | `mainAgent` | สิทธิ์เครื่องมือ / การแก้ไฟล์ | ขอบเขตความเป็นเจ้าของไฟล์ (File Ownership) |
+| # | บทบาท | Primary (`.claude/agents/`) | Claude Model | Antigravity Wrapper (`.agents/agents/`) | Antigravity Target & YAML | สิทธิ์เครื่องมือ / การแก้ไฟล์ | ขอบเขตความเป็นเจ้าของไฟล์ (File Ownership) |
 |---|---|---|---|---|---|---|---|
-| 0 | **Main / Lead (Orchestrator)** | *(Main Window)* | Gemini 4 Neon (`high`–`xhigh`) | *(UI)* | — | **ไม่เขียน feature code เอง** | `docs/contracts/**`, `docs/reviews/**` (archive), `TEAM.md`, `AGENTS.md` |
-| 1 | **Backend Dev** *(Core)* | `.agents/agents/dev-backend.md` | Gemini 4 Neon (`high`; `xhigh` งานซับซ้อน) | `inherit` | `false` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/db/**`, `drizzle/**`, `src/domain/**`, `src/services/**`, `src/lib/**`, `src/app/api/**`, `scripts/**` + unit/integration tests |
-| 2 | **Frontend Dev** *(Core)* | `.agents/agents/dev-frontend.md` | Gemini 4 Neon (`high`) | `inherit` | `false` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/app/**` (non-API), `src/components/**`, `messages/{th,en}.json`, CSS tokens + UI tests |
-| 3 | **Tech Lead** *(Core Gate)* | `.agents/agents/tech-lead.md` | Gemini 4 Carbon (`medium`–`high`) | `pro` | `true` | **ห้ามมีเครื่องมือแก้ไฟล์** (read + search + รันคำสั่งตรวจเท่านั้น) | รีวิว diff เทียบ Contract/ADR ส่ง Review Report (`APPROVE` / `APPROVE WITH NOTES` / `REQUEST CHANGES`) ให้ Main เก็บใน `docs/reviews/` |
-| 4 | **QA & E2E** *(Core Gate)* | `.agents/agents/qa-reviewer.md` | Gemini 4 Hydrogen (`high`; `medium` PR เล็ก) | `flash` | `false` | อ่าน + รัน test + browser/E2E + แก้บั๊กเล็กที่ชัดเจน (`qa:`) | `tests/e2e/**`, `docs/reports/qa-*.md` (+ small clear bug/a11y fixes เฉพาะที่ชัดเจน) |
-| 5 | **Security Auditor** *(Core on sensitive PRs)* | `.agents/agents/security-auditor.md` | Gemini 4 Carbon (`medium` ปกติ; `high` critical/pen-test) | `pro` | `true` | **STRICT Read-Only** (`view_file`, `grep_search`, `find_by_name`, `list_dir`) | ตรวจ AppSec แบบ read-only และรายงานผลตรงให้ Main ในแชตเท่านั้น *(ห้ามเขียนช่องโหว่ที่ยังไม่แก้ลงไฟล์ที่ track บน public repo)* |
-| 6 | **Secretary** *(Support)* | `.agents/agents/secretary.md` | Gemini 4 Hydrogen (`medium`) | `flash` | `false` | แก้เอกสารเท่านั้น (`*.md`, `docs/**`) + รัน git/test แบบ read-only | `docs/team/PROGRESS.md`, `docs/reports/YYYY-MM-DD.md`, doc-sync audit |
-| 7 | **Architect** *(Specialist)* | `.agents/agents/architect.md` | Gemini 4 Carbon (`medium`) | `pro` | `false` | เอกสาร + ค้นคว้าเว็บเท่านั้น (ห้ามแก้ app code) | `docs/adr/**`, `docs/research/**`, `docs/ARCHITECTURE.md` |
-| 8 | **Ops & Release** *(Specialist)* | `.agents/agents/ops-release.md` | Gemini 4 Hydrogen (`high`) | `flash` | `false` | CI/config/docs *(ห้าม merge, tag, หรือ release เอง)* | `.github/**`, `next.config.ts`, `.env.example`, `vercel.json`, `CHANGELOG.md`, `docs/OPERATIONS.md` |
+| 0 | **Main / Lead (Orchestrator)** | `CLAUDE.md` *(Main session)* | `opus` | `AGENTS.md` *(Main window)* | Gemini 4 Neon (`high`–`xhigh`) | **ไม่เขียน feature code เอง** | `docs/contracts/**`, `docs/reviews/**` (archive), `docs/team/HANDOFF.md`, `TEAM.md`, `CLAUDE.md`, `AGENTS.md` |
+| 1 | **Backend Dev** *(Core)* | `.claude/agents/dev-backend.md` | `opus` | `.agents/agents/dev-backend.md` | Gemini 4 Neon (`high`–`xhigh`) · `inherit` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/db/**`, `drizzle/**`, `src/domain/**`, `src/services/**`, `src/lib/**`, `src/app/api/**`, `scripts/**` + unit/integration tests |
+| 2 | **Frontend Dev** *(Core)* | `.claude/agents/dev-frontend.md` | `sonnet` | `.agents/agents/dev-frontend.md` | Gemini 4 Neon (`high`) · `inherit` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/app/**` (non-API), `src/components/**`, `messages/{th,en}.json`, CSS tokens + UI tests |
+| 3 | **Tech Lead** *(Core Gate)* | `.claude/agents/tech-lead.md` | `opus` | `.agents/agents/tech-lead.md` | Gemini 4 Carbon (`medium`–`high`) · `pro` | **ห้ามมี Edit/Write** (`Read, Grep, Glob, Bash` เท่านั้น) | รีวิว diff เทียบ Contract/ADR ส่ง Review Report (`APPROVE` / `APPROVE WITH NOTES` / `REQUEST CHANGES`) ให้ Main archive ลง `docs/reviews/` |
+| 4 | **QA & E2E** *(Core Gate)* | `.claude/agents/qa-reviewer.md` | `sonnet` | `.agents/agents/qa-reviewer.md` | Gemini 4 Hydrogen (`high`) · `flash` | อ่าน + รัน test + E2E + แก้บั๊กเล็กที่ชัดเจน (`qa:`) | `tests/e2e/**`, `docs/reports/qa-*.md` (+ small clear bug/a11y fixes เฉพาะที่ชัดเจน) |
+| 5 | **Security Auditor** *(Core on sensitive PRs)* | `.claude/agents/security-auditor.md` | `opus` | `.agents/agents/security-auditor.md` | Gemini 4 Carbon (`medium`–`high`) · `pro` | **STRICT Read-Only** (`Read, Grep, Glob` เท่านั้น) | ตรวจ AppSec แบบ read-only และรายงานผลตรงให้ Main ในแชตเท่านั้น *(ห้ามเขียนช่องโหว่ที่ยังไม่แก้ลงไฟล์ที่ track บน public repo)* |
+| 6 | **Secretary** *(Support)* | `.claude/agents/secretary.md` | `haiku` | `.agents/agents/secretary.md` | Gemini 4 Hydrogen (`medium`) · `flash` | แก้เอกสารเท่านั้น (`*.md`, `docs/**`) + git/test read-only | `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, `docs/reports/YYYY-MM-DD.md`, doc-sync audit |
+| 7 | **Architect** *(Specialist)* | `.claude/agents/architect.md` | `opus` | `.agents/agents/architect.md` | Gemini 4 Carbon (`medium`) · `pro` | เอกสาร + ค้นคว้าเว็บเท่านั้น (ห้ามแก้ app code) | `docs/adr/**`, `docs/research/**`, `docs/ARCHITECTURE.md` |
+| 8 | **Ops & Release** *(Specialist)* | `.claude/agents/ops-release.md` | `sonnet` | `.agents/agents/ops-release.md` | Gemini 4 Hydrogen (`high`) · `flash` | CI/config/docs *(ห้าม merge, tag, หรือ release เอง)* | `.github/**`, `next.config.ts`, `.env.example`, `vercel.json`, `CHANGELOG.md`, `docs/OPERATIONS.md`, contracted deps |
 
 ---
 
@@ -187,5 +189,17 @@ Dev ทุกคนต้องแนบ Certificate นี้ทุกครั
 * **Versioning (SemVer):**
   * เริ่มนับจาก `v0.1.0` (`MAJOR.MINOR.PATCH`)
   * ชื่อรอบงาน/เฟส เช่น `P1`, `P2`, `R1` เป็นชื่อ Contract/Round **ไม่ใช่** เลข SemVer
-  * PR ที่แก้เฉพาะเอกสาร (`docs/`, `TEAM.md`, `.agents/`) ไม่ต้องออก release หรือ bump version
+  * PR ที่แก้เฉพาะเอกสาร (`docs/`, `TEAM.md`, `CLAUDE.md`, `.claude/`, `.agents/`) ไม่ต้องออก release หรือ bump version
   * การสร้าง Git Tag และ Release เป็นสิทธิ์ของ **`boss` เท่านั้น**
+
+---
+
+## 7. Cross-Harness Continuity (Claude Code ↔ Antigravity)
+
+เพื่อรองรับการทำงานสลับกันระหว่าง **Claude Code** และ **Antigravity** อย่างไร้รอยต่อ (เช่น เมื่อฝั่งใดฝั่งหนึ่งติด usage limit):
+
+1. **Single Source of Truth:** นิยามบทบาทหลักอยู่ที่ `.claude/agents/<role>.md` และกติการวมอยู่ที่ `TEAM.md` + `AGENTS.md` + `CLAUDE.md` โดย `.agents/agents/<role>.md` เป็นเพียง **Thin Wrapper** ของฝั่ง Antigravity ที่ชี้กลับไปยังสเปคหลัก
+2. **Shared Handoff Center (`docs/team/HANDOFF.md`):**
+   - ทุกครั้งที่เริ่ม session ใหม่หรือสลับเครื่องมือ ให้ Main อ่าน `docs/team/HANDOFF.md` + `docs/team/PROGRESS.md` แล้วตรวจ `git status -sb` และ `gh pr list --state open` ก่อนเสมอ
+   - ทุกครั้งที่จบงานรอบหนึ่ง เปิด PR หรือเตรียมสลับเครื่องมือ ให้ Main (หรือ `secretary`) อัปเดต `docs/team/HANDOFF.md` ด้วยสถานะจริง (branch, commit SHA, PR status, ผล Gate และขั้นตอนถัดไป) โดยห้ามมี secrets, PII, local paths หรือรายละเอียดช่องโหว่ที่ยังไม่แก้
+

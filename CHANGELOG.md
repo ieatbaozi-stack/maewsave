@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to **maewsave** are documented in this file.
+This project follows [Semantic Versioning](https://semver.org/) starting from `v0.1.0`.
+
+## [Unreleased]
+
+### Added
+- Phase 1.5 ambient Deep Emerald Jade radial gradient backdrop (`AnimatedGradientBackground`) with hydration-safe `prefers-reduced-motion` handling on `/sign-in` and the Ledger Hero Summary Card.
+- Cross-harness dual-agent governance (`CLAUDE.md`, `.claude/agents/`, Antigravity thin wrappers, and `docs/team/HANDOFF.md`).
+
+### Changed
+- Configured `.github/dependabot.yml` with `open-pull-requests-limit: 0` to silence routine version-update PRs while keeping Dependabot Security Updates enabled.
+- Pinned `github/codeql-action/init` and `analyze` together to `v4.39.5` and updated core dependencies with zero audit vulnerabilities.
+
+## [0.1.0] - 2026-11-25
+
+### Added
+- **Phase 0 Foundation & Security:** Next.js 16 App Router, strict TypeScript, Drizzle ORM + Neon Serverless HTTP schema & migrations, Better Auth passwordless invite-only authentication (Google OAuth + 6-digit Email OTP + bidirectional account linking + SQL-managed Super Admin `404` isolation + DB-backed rate limits), strict per-request nonce CSP & security headers, iOS Standalone PWA shell, TH/EN i18n, Light/Dark themes, and CI/CodeQL/Gitleaks workflows.
+- **Phase 1 Core Ledger & Virtual Wallets:** Pure satang monetary math (`src/domain/money.ts`), credit card billing-cycle engine (`src/domain/billing-cycle.ts`), multi-tenant CRUD APIs for wallets, categories, and transactions, Settings management UI, and Tab 1 Ledger with Mini Summary Widget, mobile Bottom Sheet entry, and Optimistic UI.
