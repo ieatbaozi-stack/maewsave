@@ -10,7 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/) starting from `v
 - Cross-harness dual-agent governance (`CLAUDE.md`, `.claude/agents/`, Antigravity thin wrappers, and `docs/team/HANDOFF.md`).
 
 ### Changed
-- Hardened CI quality gates in `.github/workflows/ci.yml` and `.github/workflows/codeql.yml` with `npm ci --ignore-scripts`, `npm audit --audit-level=high`, `npm run db:check` (`drizzle-kit check`), `npm run build`, and workflow `concurrency` cancellation.
+- Hardened CI quality gates in `.github/workflows/ci.yml` and `.github/workflows/codeql.yml` with `npm ci --ignore-scripts`, `npm audit --audit-level=high`, `npm run db:check` (`drizzle-kit check`), `npm run build`, and PR concurrency cancellation.
 - Configured `.github/dependabot.yml` with `open-pull-requests-limit: 0` to silence routine version-update PRs while keeping Dependabot Security Updates enabled.
 - Pinned `github/codeql-action/init` and `analyze` together to `v4.39.5` and updated core dependencies with zero audit vulnerabilities.
 
