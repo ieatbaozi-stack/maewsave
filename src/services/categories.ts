@@ -48,17 +48,21 @@ export function serializeCategory(row: Category): SerializedCategory {
   };
 }
 
-export async function listCategories(
-  db: Database,
-  userId: string,
-): Promise<SerializedCategory[]> {
-  const rows = await db
+// Non-awaited query builder so callers can compose it into a Neon HTTP db.batch([...])
+export function buildListCategoriesQuery(db: Database, userId: string) {
+  return db
     .select()
     .from(categories)
     .where(eq(categories.userId, userId))
     .orderBy(asc(categories.type), asc(categories.name))
     .limit(MAX_CATEGORIES_PER_USER);
+}
 
+export async function listCategories(
+  db: Database,
+  userId: string,
+): Promise<SerializedCategory[]> {
+  const rows = await buildListCategoriesQuery(db, userId);
   return rows.map(serializeCategory);
 }
 

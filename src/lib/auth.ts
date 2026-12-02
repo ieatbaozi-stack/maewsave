@@ -105,8 +105,12 @@ function createAuthInstance() {
     session: {
       expiresIn: sessionExpiresInSeconds,
       updateAge: 24 * 60 * 60,
+      // Short-lived encrypted (JWE) session cache for read-only RSC navigation; Super Admin and
+      // API guards bypass it via disableCookieCache (see src/lib/auth-guard.ts)
       cookieCache: {
-        enabled: false,
+        enabled: true,
+        maxAge: 60,
+        strategy: "jwe",
       },
     },
     advanced: {

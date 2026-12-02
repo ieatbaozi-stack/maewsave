@@ -23,6 +23,40 @@ interface PreferencesControlsProps {
   showSignOut?: boolean;
 }
 
+export async function runLocaleChange(
+  nextLocale: AppLocale,
+  setLocale: (locale: AppLocale) => Promise<{ ok: boolean }>,
+  refreshRouter: () => void,
+): Promise<boolean> {
+  try {
+    const result = await setLocale(nextLocale);
+    if (!result.ok) {
+      return false;
+    }
+    refreshRouter();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function runSignOut(
+  signOut: () => Promise<{ error?: unknown } | undefined | null>,
+  replaceLocation: (url: string) => void,
+): Promise<boolean> {
+  try {
+    const result = await signOut();
+    if (result?.error) {
+      return false;
+    }
+    // Full document navigation wipes Next.js staleTimes dynamic router cache & JS memory on sign-out
+    replaceLocation("/sign-in");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function PreferencesControls({ showSignOut = false }: PreferencesControlsProps) {
   const tSettings = useTranslations("settings");
   const tAuth = useTranslations("auth");
@@ -44,33 +78,30 @@ export function PreferencesControls({ showSignOut = false }: PreferencesControls
 
     setHasActionError(false);
     startLocaleTransition(async () => {
-      try {
-        const result = await setLocaleAction(nextLocale);
-        if (!result.ok) {
-          setHasActionError(true);
-          return;
-        }
+      const ok = await runLocaleChange(nextLocale, setLocaleAction, () => {
         router.refresh();
-      } catch {
+      });
+      if (!ok) {
         setHasActionError(true);
       }
     });
   }
 
   async function handleSignOut() {
+    if (isSigningOut) {
+      return;
+    }
+
     setIsSigningOut(true);
     setHasActionError(false);
-    try {
-      const result = await authClient.signOut();
-      if (result?.error) {
-        setHasActionError(true);
-        return;
-      }
-      router.replace("/sign-in");
-      router.refresh();
-    } catch {
+    const ok = await runSignOut(
+      () => authClient.signOut(),
+      (url) => {
+        window.location.replace(url);
+      },
+    );
+    if (!ok) {
       setHasActionError(true);
-    } finally {
       setIsSigningOut(false);
     }
   }

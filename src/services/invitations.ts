@@ -26,16 +26,20 @@ export interface CreatedInvitationResult extends InvitationSummary {
   inviteUrl: string;
 }
 
-export async function isSuperAdmin(db: Database, userId: string): Promise<boolean> {
-  if (!userId.trim()) {
-    return false;
-  }
-  const rows = await db
+// Non-awaited query builder so callers can compose the live super_admins check into db.batch([...])
+export function buildSuperAdminLookupQuery(db: Database, userId: string) {
+  return db
     .select({ userId: superAdmins.userId })
     .from(superAdmins)
     .where(eq(superAdmins.userId, userId))
     .limit(1);
+}
 
+export async function isSuperAdmin(db: Database, userId: string): Promise<boolean> {
+  if (!userId.trim()) {
+    return false;
+  }
+  const rows = await buildSuperAdminLookupQuery(db, userId);
   return rows.length > 0;
 }
 

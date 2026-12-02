@@ -52,23 +52,31 @@ export function serializeWallet(row: Wallet): SerializedWallet {
   };
 }
 
-export async function listWallets(
+// Non-awaited query builder so callers can compose it into a Neon HTTP db.batch([...])
+export function buildListWalletsQuery(
   db: Database,
   userId: string,
   options: { includeInactive?: boolean } = {},
-): Promise<SerializedWallet[]> {
+) {
   const { includeInactive = true } = options;
   const condition = includeInactive
     ? eq(wallets.userId, userId)
     : and(eq(wallets.userId, userId), eq(wallets.isActive, true));
 
-  const rows = await db
+  return db
     .select()
     .from(wallets)
     .where(condition)
     .orderBy(desc(wallets.isActive), asc(wallets.createdAt))
     .limit(MAX_WALLETS_PER_USER);
+}
 
+export async function listWallets(
+  db: Database,
+  userId: string,
+  options: { includeInactive?: boolean } = {},
+): Promise<SerializedWallet[]> {
+  const rows = await buildListWalletsQuery(db, userId, options);
   return rows.map(serializeWallet);
 }
 

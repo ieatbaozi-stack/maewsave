@@ -6,6 +6,7 @@ import {
   MAX_CATEGORIES_PER_USER,
   seedStarterCategories,
 } from "../categories";
+import { getSettingsOverview } from "../settings";
 import {
   createTransaction,
   deleteTransaction,
@@ -324,6 +325,7 @@ describe("finance services tenant isolation, caps & invariants", () => {
           },
         ],
       ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     } as unknown as Database;
 
     const overview = await getLedgerOverview(db, USER_1, {
@@ -341,6 +343,119 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(overview.walletBalances[WALLET_B]).toBe(0);
     expect(overview.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(50_000);
     expect(overview.creditCardSummaries[0]?.outstandingBalanceSatang).toBe(0);
+    expect(overview.wallets.map((w) => w.id)).toEqual([WALLET_A, WALLET_B]);
+    expect(overview.wallets[0]?.createdAt).toBe(now.toISOString());
+
+    // 6 parallel reads collapse into ONE Neon HTTP batch; only the dependent card-cycle read is separate
+    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(6);
+    expect(db.select).toHaveBeenCalledTimes(7);
+  });
+
+  it("skips the credit-card cycle round-trip when no active credit cards exist", async () => {
+    const now = new Date("2026-11-01T00:00:00.000Z");
+    const db = {
+      select: createSelectChain([
+        [
+          {
+            id: WALLET_A,
+            userId: USER_1,
+            alias: "Bank A",
+            type: "BANK_CASH",
+            statementDay: null,
+            dueDay: null,
+            initialBalanceSatang: 9_007_199_254_740_000,
+            isActive: true,
+            createdAt: now,
+          },
+        ],
+        [],
+        [],
+        [{ type: "INCOME", total: "991" }],
+        [{ walletId: WALLET_A, type: "INCOME", total: "991" }],
+        [],
+      ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+    } as unknown as Database;
+
+    const overview = await getLedgerOverview(db, USER_1, {
+      month: "2026-11",
+      referenceDateIso: "2026-11-25",
+    });
+
+    // BIGINT satang precision preserved near Number.MAX_SAFE_INTEGER
+    expect(overview.walletBalances[WALLET_A]).toBe(9_007_199_254_740_991);
+    expect(overview.monthlyTotals.incomeSatang).toBe(991);
+    expect(overview.creditCardSummaries).toEqual([]);
+    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(db.select).toHaveBeenCalledTimes(6);
+  });
+
+  it("getSettingsOverview batches super admin, wallets and categories into ONE round-trip", async () => {
+    const now = new Date("2026-11-01T00:00:00.000Z");
+    const walletRow = {
+      id: WALLET_A,
+      userId: USER_1,
+      alias: "Bank A",
+      type: "BANK_CASH",
+      statementDay: null,
+      dueDay: null,
+      initialBalanceSatang: 6550,
+      isActive: false,
+      createdAt: now,
+    };
+    const categoryRow = {
+      id: CAT_INCOME,
+      userId: USER_1,
+      name: "Salary",
+      type: "INCOME",
+      icon: "briefcase",
+      createdAt: now,
+    };
+
+    const adminDb = {
+      select: createSelectChain([[{ userId: USER_1 }], [walletRow], [categoryRow]]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+    } as unknown as Database;
+
+    await expect(getSettingsOverview(adminDb, USER_1)).resolves.toEqual({
+      isSuperAdmin: true,
+      wallets: [
+        {
+          id: WALLET_A,
+          alias: "Bank A",
+          type: "BANK_CASH",
+          statementDay: null,
+          dueDay: null,
+          initialBalanceSatang: 6550,
+          isActive: false,
+          createdAt: now.toISOString(),
+        },
+      ],
+      categories: [
+        {
+          id: CAT_INCOME,
+          name: "Salary",
+          type: "INCOME",
+          icon: "briefcase",
+          createdAt: now.toISOString(),
+        },
+      ],
+    });
+    expect(adminDb.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(adminDb.batch).mock.calls[0]?.[0]).toHaveLength(3);
+    expect(adminDb.select).toHaveBeenCalledTimes(3);
+
+    const memberDb = {
+      select: createSelectChain([[], [], []]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+    } as unknown as Database;
+
+    await expect(getSettingsOverview(memberDb, USER_1)).resolves.toEqual({
+      isSuperAdmin: false,
+      wallets: [],
+      categories: [],
+    });
   });
 
   it("returns 404 when deleting a non-existent or cross-tenant transaction", async () => {
