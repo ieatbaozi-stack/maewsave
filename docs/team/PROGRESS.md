@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `3656f4a` (PR #17 CI Hardening merged) และ branch `perf/p1-7-fast-navigation` (`fdc2b7e`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `b7cc350` (PR #18 Fast Navigation merged) และบันทึก feedback เร่งด่วนสำหรับ `P1_8`
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -13,14 +13,15 @@
 | **Dual-Harness Setup** | Dual-Harness Claude Code + Antigravity Team Setup | **Merged** | PR #15 (`19cad67`) | Merge เข้า `main` เรียบร้อย (Claude Code `.claude/` + Antigravity `.agents/` + `HANDOFF.md`) |
 | **Phase 1.6 (`P1_6`)** | App-Wide Emerald Jade Ambient Theme, Animated Fat Cat Loader & Smooth Transitions | **Merged** | PR #16 (`395cbf3`) | Merge เข้า `main` เรียบร้อย (Persistent `AnimatedGradientBackground`, `FatCatLoader` + `AnimatePresence`, `PageTransition`, `BottomSheet` body portal, strict CSS color allowlist) |
 | **CI Hardening** | Hardened CI Gates (`ci.yml`, `codeql.yml`, `db:check`) | **Merged** | PR #17 (`3656f4a`) | Merge เข้า `main` เรียบร้อย (`npm ci --ignore-scripts`, `npm audit --audit-level=high`, `npm run db:check`, `npm run build`, PR-only concurrency cancellation, รักษาชื่อ Branch Ruleset jobs ครบ) |
-| **Phase 1.7 (`P1_7`)** | Fast Tab Navigation & Neon HTTP Batch Optimization | **Ready for PR #18 / Pending `boss` Merge** | `perf/p1-7-fast-navigation` (`fdc2b7e`) | `React.cache()` RSC session dedup, encrypted JWE `cookieCache` (`maxAge: 60`), live PostgreSQL checks สำหรับ API/`/api/session`/Super Admin, Neon HTTP `db.batch([...])` ใน Ledger & Settings, `staleTimes.dynamic = 30`, `"regions": ["sin1"]`, post-mutation `router.refresh()`, sign-out cache clear, full-document `/admin/invites` boundary |
-| **Phase 2** | Smart Reminder & Recurring (Tab 2) | **Not Started** | — | รอบถัดไปทันทีหลัง PR #18 merge (`P2_CONTRACT.md`): `recurring_rules` CRUD (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`, non-retroactive price updates), `/api/cron/recurring`, iOS Web Push (`push_subscriptions`), `[Mark as Paid]` *(ต้องขออนุมัติ `boss` ก่อนติดตั้ง `web-push` หรือ package ใหม่)* |
+| **Phase 1.7 (`P1_7`)** | Fast Tab Navigation & Neon HTTP Batch Optimization | **Merged** | PR #18 (`b7cc350`) | Merge เข้า `main` เรียบร้อย (`React.cache()` RSC dedup, JWE `cookieCache`, live API/Super Admin checks, Neon HTTP `db.batch()`, `staleTimes.dynamic = 30`, `"regions": ["sin1"]`, post-mutation refresh, full-document `/admin/invites` & sign-out cache clear) |
+| **Phase 1.8 (`P1_8`)** | iOS PWA Numeric Input Layout Stability Fix *(Urgent UX Feedback)* | **Queued (Next)** | — | `boss` รายงานบั๊ก: เมื่อแตะช่องกรอกตัวเลขทุกจุดในแอป ตัว UI / sheet เด้งโยกไปมา/glitch — ต้องล็อกตำแหน่ง UI ให้นิ่งอยู่กับที่และแสดงแป้นตัวเลขขึ้นมาเฉยๆ ในทุกจุดก่อนเริ่ม Phase 2 |
+| **Phase 2** | Smart Reminder & Recurring (Tab 2) | **Not Started** | — | ต่อจาก `P1_8` (`P2_CONTRACT.md`): `recurring_rules` CRUD (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`, non-retroactive price updates), `/api/cron/recurring`, iOS Web Push (`push_subscriptions`), `[Mark as Paid]` *(ต้องขออนุมัติ `boss` ก่อนติดตั้ง `web-push` หรือ package ใหม่)* |
 | **Phase 3** | AI Quick Input & Statement Reconciliation | **Not Started** | — | Gemini Structured Output + RAM-only slip/PDF/CSV + Magic Bytes + `src/domain/reconciliation.ts` |
 | **Phase 4** | Hardening, Passkey, E2E & Pen-Test | **Not Started** | — | Passkey (Face ID), Playwright iPhone Viewport E2E, DAST & Manual Pen-Test |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`perf/p1-7-fast-navigation` @ `fdc2b7e` บนฐาน `main` `3656f4a`)
+## 2. Verification Baseline ล่าสุด (`main` @ `b7cc350`)
 - `npm run typecheck`: PASS (0 errors)
 - `npm run lint`: PASS (0 errors, 0 warnings)
 - `npm run test`: PASS (32 test files, 182 tests)
@@ -41,5 +42,5 @@
 ---
 
 ## 4. Next Step
-- **Current Ready Branch (`perf/p1-7-fast-navigation`):** Main เปิด PR #18 (`perf/p1-7-fast-navigation` → `main`), รอ CI ผ่านเขียว, และหยุดรอ `boss` review / merge ด้วยตนเอง
-- **Next Planned Feature Round (`Phase 2`):** หลัง PR #18 merge แล้ว ร่าง `docs/contracts/P2_CONTRACT.md` (Phase 2: Smart Reminder & Recurring) พร้อมขออนุมัติ npm package (`web-push` หากใช้) และส่งให้ `boss` พิจารณา `Approve` ก่อนเริ่มเขียนโค้ด
+- **Urgent Next Round (`P1_8` — Numeric Input UI Stability Fix):** ตรวจสอบสาเหตุที่ช่องกรอกตัวเลขทุกจุดในแอปขยับ/เด้ง/glitch บน iOS PWA เมื่อแตะโฟกัส (เช่น `BottomSheet`, `TransactionSheet`, `WalletsManager`, `SignInCardActions` OTP ฯลฯ) แล้วร่าง `docs/contracts/P1_8_CONTRACT.md` ให้ `boss` อนุมัติก่อนแก้ไขให้ UI ล็อกตำแหน่งนิ่งอยู่กับที่
+- **Next Planned Feature Round (`Phase 2`):** หลัง `P1_8` merge แล้ว ร่าง `docs/contracts/P2_CONTRACT.md` (Phase 2: Smart Reminder & Recurring) พร้อมขออนุมัติ npm package (`web-push` หากใช้) และส่งให้ `boss` พิจารณา `Approve` ก่อนเริ่มเขียนโค้ด
