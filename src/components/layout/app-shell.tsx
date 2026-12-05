@@ -145,7 +145,7 @@ export function AppShell({ children }: AppShellProps) {
     : { type: "spring" as const, stiffness: 500, damping: 38 };
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col bg-canvas text-text-primary">
+    <div className="relative isolate flex min-h-svh flex-col bg-canvas text-text-primary">
       <div
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
         aria-hidden="true"
