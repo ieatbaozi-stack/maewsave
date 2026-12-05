@@ -1,6 +1,6 @@
 # Contract: `P2` — Smart Reminder & Recurring (Tab 2 & iOS Web Push)
 
-- **Status:** `DRAFT`
+- **Status:** `APPROVED` *(approved by `boss` on 2026-12-06, including `web-push` + `@types/web-push`)*
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase 2 (Smart Reminder & Recurring)
 - **Branch:** `feat/phase-2-recurring` (branched from `main` @ `ea257ef`)
 - **Owner (Orchestrator):** Main
