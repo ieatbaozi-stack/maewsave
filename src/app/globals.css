@@ -86,6 +86,8 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -93,8 +95,9 @@
     color: var(--text-primary);
     font-family: var(--font-inter), var(--font-anuphan), sans-serif;
     line-height: 1.5;
-    min-height: 100dvh;
-    overflow-x: hidden;
+    min-height: 100svh;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
   }
 
   h1,

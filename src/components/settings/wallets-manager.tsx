@@ -27,6 +27,10 @@ interface WalletsManagerProps {
   initialWallets: SerializedWallet[];
 }
 
+export function sanitizeDayDigitsInput(raw: string): string {
+  return raw.replace(/\D/g, "").slice(0, 2);
+}
+
 function WalletTypeIcon({ type }: { type: WalletType }) {
   switch (type) {
     case "CREDIT_CARD":
@@ -457,12 +461,14 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
                 </label>
                 <input
                   id="wallet-statement-day"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={1}
-                  max={31}
+                  pattern="[0-9]*"
+                  maxLength={2}
                   value={statementDayInput}
-                  onChange={(event) => setStatementDayInput(event.target.value)}
+                  onChange={(event) =>
+                    setStatementDayInput(sanitizeDayDigitsInput(event.target.value))
+                  }
                   placeholder={t("statementDayPlaceholder")}
                   className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
                 />
@@ -477,12 +483,14 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
                 </label>
                 <input
                   id="wallet-due-day"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={1}
-                  max={31}
+                  pattern="[0-9]*"
+                  maxLength={2}
                   value={dueDayInput}
-                  onChange={(event) => setDueDayInput(event.target.value)}
+                  onChange={(event) =>
+                    setDueDayInput(sanitizeDayDigitsInput(event.target.value))
+                  }
                   placeholder={t("dueDayPlaceholder")}
                   className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
                 />
