@@ -1,6 +1,6 @@
 # Contract: `P1_8` — Urgent iOS PWA Numeric Input UI Stability Fix
 
-- **Status:** `DRAFT`
+- **Status:** `APPROVED` *(approved by `boss` on 2026-12-06)*
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase 1.8 (Urgent Pre-Phase 2 iOS PWA UX Stability Fix)
 - **Branch:** `fix/p1-8-numeric-input-stability` (branched from `main` @ `b7cc350`)
 - **Owner (Orchestrator):** Main
