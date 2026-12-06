@@ -389,6 +389,7 @@
     "passkeyDeletedSuccess": "Passkey removed.",
     "passkeyCancelledNotice": "Passkey setup was cancelled.",
     "passkeyAlreadyRegisteredError": "This device already has a passkey registered on your account.",
+    "passkeySessionNotFreshError": "For your security, please sign out and sign back in before adding a new passkey.",
     "passkeyLoadError": "Could not load your passkeys right now.",
     "passkeyRegisterError": "Could not register this passkey. Please try again.",
     "passkeyDeleteError": "Could not remove this passkey. Please try again.",

@@ -116,6 +116,24 @@ interface SignInCardActionsProps {
   initialErrorCode?: string;
 }
 
+export interface PasskeySignInGuardState {
+  isCheckingInvite: boolean;
+  isGooglePending: boolean;
+  isPasskeyPending: boolean;
+  isRequestingOtp: boolean;
+  isVerifyingOtp: boolean;
+}
+
+export function isPasskeySignInBlocked(state: PasskeySignInGuardState): boolean {
+  return (
+    state.isCheckingInvite ||
+    state.isGooglePending ||
+    state.isPasskeyPending ||
+    state.isRequestingOtp ||
+    state.isVerifyingOtp
+  );
+}
+
 function extractInviteCodeFromHash(hash: string): string | null {
   const cleaned = hash.replace(/^#/, "").trim();
   if (!cleaned) {
@@ -299,8 +317,16 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
     }
   }
 
+  const isPasskeyDisabled = isPasskeySignInBlocked({
+    isCheckingInvite,
+    isGooglePending,
+    isPasskeyPending,
+    isRequestingOtp,
+    isVerifyingOtp,
+  });
+
   async function handlePasskeySignIn() {
-    if (isCheckingInvite || isGooglePending || isPasskeyPending) {
+    if (isPasskeyDisabled) {
       return;
     }
     setIsPasskeyPending(true);
@@ -478,7 +504,7 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
 
       <button
         type="button"
-        disabled={isGooglePending || isPasskeyPending || isCheckingInvite}
+        disabled={isPasskeyDisabled}
         onClick={() => void handlePasskeySignIn()}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-elevated px-4 text-[15px] font-semibold text-text-primary transition-colors hover:bg-surface active:opacity-85 disabled:opacity-60"
       >
