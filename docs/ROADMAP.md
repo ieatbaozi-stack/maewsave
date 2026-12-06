@@ -65,7 +65,7 @@
   - `AUTO_CHARGE`: สร้าง Transaction เข้าบัตร/กระเป๋าที่ผูกไว้อัตโนมัติเมื่อถึง `next_run_date` ผ่าน atomic single-statement PostgreSQL CTE
   - `MANUAL_PAY`: ส่ง Web Push Notification เตือนล่วงหน้า (`3`, `1`, `0` วัน) และวันครบกำหนดแบบ idempotent
 - [x] ระบบตั้งค่า iOS Web Push Notification (`push_subscriptions`, `web-push`, `public/sw.js`, `/api/push/**`, Settings `PushNotificationsCard`) + ปุ่ม 1-tap `[Mark as Paid]` แบบ atomic CTE
-- **DoD (Branch `feat/phase-2-recurring` @ `fce0a2c` — Ready for PR / Pending `boss` Merge):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 44 files / 257 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 13/13 static pages / 24 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P2-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P2.md`), `security-auditor` Re-Audit (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM` / 0 `LOW` หลัง `6925a70` & `fce0a2c`)
+- **DoD (Merged: PR #20 `85e7f5f`):** Merge เข้า `main` เรียบร้อย; Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 44 files / 257 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 13/13 static pages / 24 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P2-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P2.md`), `security-auditor` Re-Audit (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM` / 0 `LOW` หลัง `6925a70` & `fce0a2c`)
 
 ## Phase 3: AI Quick Input & Statement Reconciliation
 **Goal:** ลด Friction การจดให้เหลือไม่ถึง 5 วินาที และเก็บตกยอดที่ลืมจดผ่าน Statement
@@ -73,13 +73,13 @@
 - [x] Quick Input แบบพิมพ์สั้นๆ (Text) และแนบรูปสลิป (Client-side Compression + Magic Bytes Check + RAM-only) พร้อม Toast `[Edit]` / `[Undo]`
 - [x] `src/domain/reconciliation.ts`: Algorithm ชนยอด (±3 วัน, 1-to-1 Matching, Intra-batch Dedup) + Unit Tests 100%
 - [x] หน้า Statement Reconciliation: Unified Upload (`.csv`, `.pdf` ใส่รหัสผ่านใน RAM, `.jpg/.png` หลายรูป) -> หน้า Review (`MATCHED` / `POSSIBLE_MATCH` / `NEW`) -> Edit & Confirm
-- **DoD (Branch `feat/phase-3-ai-reconcile` @ `fefe392` — Ready for PR / Pending `boss` Merge):** อัปโหลดสลิป/Statement ใน RAM เท่านั้น (zero disk/S3/Blob writes), ชนยอดที่ลืมจดและเพิ่มเข้าระบบได้แม่นยำ; Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 53 files / 309 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 16/16 static pages / 28 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE` — `docs/reviews/P3-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P3.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`, 2 non-blocking defense-in-depth `LOW` notes)
+- **DoD (Merged: PR #22 `d2fcf50`):** Merge เข้า `main` เรียบร้อย; อัปโหลดสลิป/Statement ใน RAM เท่านั้น (zero disk/S3/Blob writes), ชนยอดที่ลืมจดและเพิ่มเข้าระบบได้แม่นยำ; Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 53 files / 309 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 16/16 static pages / 28 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE` — `docs/reviews/P3-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P3.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`, 2 non-blocking defense-in-depth `LOW` notes)
 
 ## Phase 4: Hardening, Passkey, E2E & Pen-Test
 **Goal:** ตรวจสอบความปลอดภัยระดับ Production ก่อนใช้งานจริงระยะยาว
-- [ ] เปิดใช้งาน Better Auth Official Passkey Plugin (Face ID login บน iPhone PWA)
-- [ ] เขียน Playwright E2E Tests (จำลอง iPhone Viewport: Auth, Quick Input, Transfer, Reconcile)
-- [ ] ตรวจสอบ GitHub Security (Push Protection, Dependabot, CodeQL)
-- [ ] ทำ DAST Scan (OWASP ZAP / Nuclei) บน Vercel Preview URL
-- [ ] ทำ Manual Pen-Test Checklist (Auth Bypass `curl` -> 401, Malicious File Upload `.svg`/fake `.pdf` -> 400, DevTools Secret Check)
-- **DoD:** ปิดช่องโหว่ระดับ Medium/High ทั้งหมด และพร้อมใช้งานจริงบน Production
+- [x] เปิดใช้งาน Better Auth Official Passkey Plugin (Face ID login บน iPhone PWA)
+- [x] เขียน Playwright E2E Tests (จำลอง iPhone Viewport: Auth, Quick Input, Transfer, Reconcile)
+- [x] ตรวจสอบ GitHub Security (Push Protection, Dependabot, CodeQL)
+- [x] ทำ DAST Scan (OWASP ZAP / Nuclei) บน Vercel Preview URL *(Local Pen-Test/DAST probe `36/36` ผ่านแล้วผ่าน `scripts/pentest-probe.ts`; รอยืนยัน live Vercel Preview URL หลังเปิด PR)*
+- [x] ทำ Manual Pen-Test Checklist (Auth Bypass `curl` -> 401, Malicious File Upload `.svg`/fake `.pdf` -> 400, DevTools Secret Check) *(ผ่านครบทั้ง Playwright E2E `11/11` และ Local Pen-Test `36/36`; รอยืนยัน live Vercel Preview URL หลังเปิด PR)*
+- **DoD (Branch `feat/phase-4-hardening` @ `34d96ea`, code @ `777b20c` — Ready for PR / Pending `boss` Merge):** ปิดช่องโหว่ระดับ Medium/High ทั้งหมด; `drizzle/0004_passkey_table.sql` migrated via `npm run db:migrate`, Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 58 files / 340 tests, `db:check`, `build` 16/16 static pages / 28 routes, `npm audit --audit-level=high` = 0), Playwright iPhone 15 E2E (`11/11`, DB-free CI `7/7`), Local Pen-Test/DAST (`36/36`, pending live Preview URL confirmation), และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P4-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P4.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`)
