@@ -16,6 +16,7 @@ Confirm every participating Dev (`dev-backend`, `dev-frontend`, `ops-release`) d
 3. `npm run test`
 4. `npm run build` (confirm production build succeeds without runtime secrets)
 5. `npx drizzle-kit check` (mandatory whenever `src/db/**` or `drizzle/**` changed)
+6. `npm run db:migrate` (mandatory whenever `drizzle/**` adds new migrations and `.env.local` configures `DATABASE_URL`, so `boss` never has to run DB migrations manually)
 
 If any command fails, delegate the fix to the owning Dev role and re-run until all mechanical checks pass with zero errors.
 
@@ -48,8 +49,8 @@ Spawn both checkers **in parallel** with fresh context against the current git d
 
 ### Step 6: Main Independent Gate Re-Run & PR Handoff
 1. If any files changed after Step 1 (including fixes or docs), re-run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` cleanly.
-2. Push the feature branch and open the Pull Request with a concise **Final Review Summary**:
+2. Push the feature branch and open the Pull Request with a concise **Final Review Summary**, and verify `gh pr checks` passes green across all CI/Gitleaks/CodeQL/Vercel checks (fixing any CI issue before handing over):
    - **Verification Status Table:** `Typecheck`, `Lint`, `Unit Tests`, `Production Build`, `Tech Lead`, `QA Reviewer`, `Security Auditor` (with exact real counts/verdicts).
    - **Changed Files List:** Grouped by responsibility.
-   - **Manual Verification Steps:** Any required human steps for `boss`.
+   - **Strictly External Manual Steps (Only if 100% Required):** Never ask `boss` to run local CLI commands (`db:migrate`, etc.) or recreate existing env vars (`CRON_SECRET`, etc.). Only list genuinely external web actions (such as adding brand-new env vars in the Vercel dashboard).
 3. **STOP.** Never merge the PR, never tag, and never run releases — hand over to `boss` for final review and merge.

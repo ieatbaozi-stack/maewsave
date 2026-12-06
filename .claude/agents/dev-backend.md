@@ -38,3 +38,4 @@ Read `CLAUDE.md` (or `AGENTS.md`), `TEAM.md`, `docs/ARCHITECTURE.md`, and the ac
   - `npm run test`
   - `npm run build`
   - `npx drizzle-kit check` (mandatory whenever `src/db/**` or `drizzle/**` changed)
+  - `npm run db:migrate` (mandatory whenever `drizzle/**` has a new additive migration and `.env.local` configures `DATABASE_URL`, so `boss` never has to run DB migrations manually after merge)
