@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UnauthorizedError } from "@/lib/auth-guard";
+import { FinanceServiceError } from "@/services/wallets";
+
+const mockRequireSession = vi.fn();
+const mockConsumeRateLimit = vi.fn();
+const mockParseStatement = vi.fn();
+const mockConfirmReconciliation = vi.fn();
+
+vi.mock("@/db", () => ({
+  getDb: () => ({}),
+}));
+
+vi.mock("@/lib/env", () => ({
+  getServerEnv: () => ({
+    BETTER_AUTH_URL: "http://localhost:3000",
+  }),
+}));
+
+vi.mock("@/services/rate-limit", () => ({
+  consumeRateLimit: (...args: unknown[]) => mockConsumeRateLimit(...args),
+}));
+
+vi.mock("@/lib/auth-guard", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/auth-guard")>(
+    "@/lib/auth-guard",
+  );
+  return {
+    ...actual,
+    requireAuthorizedSession: (...args: unknown[]) =>
+      mockRequireSession(...args),
+  };
+});
+
+vi.mock("@/services/reconciliation", () => ({
+  MAX_RECONCILE_FILES: 6,
+  parseStatementForReconciliation: (...args: unknown[]) =>
+    mockParseStatement(...args),
+  confirmReconciliation: (...args: unknown[]) =>
+    mockConfirmReconciliation(...args),
+}));
+
+import { POST as confirmPost } from "../confirm/route";
+import { POST as parsePost } from "../parse/route";
+
+const WALLET_A = "11111111-1111-4111-8111-111111111111";
+const TX_1 = "44444444-4444-4444-8444-444444444444";
+
+describe("/api/reconcile routes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockConsumeRateLimit.mockResolvedValue({ allowed: true, retryAfterSec: 0 });
+    mockRequireSession.mockResolvedValue({
+      userId: "user-1",
+      email: "owner@example.com",
+      name: "Owner",
+      image: null,
+    });
+  });
+
+  it("enforces auth, CSRF, rate limit, and payload bounds on /api/reconcile/parse", async () => {
+    mockRequireSession.mockRejectedValueOnce(new UnauthorizedError());
+    const unauth = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+      }),
+    );
+    expect(unauth.status).toBe(401);
+
+    const csrf = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+        headers: { origin: "https://evil.example.test" },
+      }),
+    );
+    expect(csrf.status).toBe(403);
+
+    const oversized = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+        headers: {
+          origin: "http://localhost:3000",
+          "content-length": "4600000",
+          "content-type": "multipart/form-data; boundary=abc",
+        },
+        body: "",
+      }),
+    );
+    expect(oversized.status).toBe(413);
+  });
+
+  it("forwards multipart statement uploads and maps PDF 401 password codes cleanly", async () => {
+    mockParseStatement.mockRejectedValueOnce(
+      new FinanceServiceError("PDF_PASSWORD_REQUIRED", "Need password", 401),
+    );
+
+    const form = new FormData();
+    form.append("walletId", WALLET_A);
+    form.append(
+      "files",
+      new File([new TextEncoder().encode("%PDF-1.7\n")], "statement.pdf", {
+        type: "application/pdf",
+      }),
+    );
+
+    const lockedRes = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000" },
+        body: form,
+      }),
+    );
+    expect(lockedRes.status).toBe(401);
+    expect(await lockedRes.json()).toEqual({ error: "PDF_PASSWORD_REQUIRED" });
+
+    mockParseStatement.mockResolvedValueOnce({
+      walletId: WALLET_A,
+      fileType: "csv",
+      totalExtractedCount: 1,
+      dedupRemovedCount: 0,
+      summary: { matchedCount: 1, possibleMatchCount: 0, newCount: 0 },
+      items: [],
+      usedAiFallback: false,
+    });
+
+    const csvForm = new FormData();
+    csvForm.append("walletId", WALLET_A);
+    csvForm.append(
+      "files",
+      new File(["Date,Description,Amount\n2026-11-25,Cafe,-65.50\n"], "s.csv", {
+        type: "text/csv",
+      }),
+    );
+
+    const okRes = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000" },
+        body: csvForm,
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("cache-control")).toBe("no-store, private");
+    expect(mockParseStatement).toHaveBeenCalledTimes(2);
+  });
+
+  it("validates /api/reconcile/confirm payloads and returns confirm counts", async () => {
+    const badRes = await confirmPost(
+      new Request("http://localhost:3000/api/reconcile/confirm", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          walletId: WALLET_A,
+          actions: [],
+        }),
+      }),
+    );
+    expect(badRes.status).toBe(400);
+
+    mockConfirmReconciliation.mockResolvedValueOnce({
+      linkedCount: 1,
+      createdCount: 1,
+      skippedCount: 0,
+    });
+
+    const okRes = await confirmPost(
+      new Request("http://localhost:3000/api/reconcile/confirm", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          walletId: WALLET_A,
+          actions: [
+            { action: "LINK", candidateId: "c1", transactionId: TX_1 },
+            {
+              action: "CREATE",
+              candidateId: "c2",
+              type: "EXPENSE",
+              amountSatang: 6_550,
+              merchant: "Coffee House",
+              transactionDate: "2026-11-25",
+            },
+          ],
+        }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("cache-control")).toBe("no-store, private");
+    expect(await okRes.json()).toEqual({
+      result: { linkedCount: 1, createdCount: 1, skippedCount: 0 },
+    });
+  });
+});

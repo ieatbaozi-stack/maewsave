@@ -477,4 +477,62 @@ describe("finance services tenant isolation, caps & invariants", () => {
       status: 404,
     });
   });
+
+  it("persists provided AI_TEXT/AI_SLIP source on createTransaction and defaults to MANUAL", async () => {
+    const now = new Date("2026-11-25T00:00:00.000Z");
+    const valuesMock = vi.fn((vals: Record<string, unknown>) => ({
+      returning: vi.fn(async () => [
+        {
+          id: TX_1,
+          userId: USER_1,
+          type: "EXPENSE",
+          amountSatang: 6550,
+          walletId: WALLET_A,
+          toWalletId: null,
+          categoryId: null,
+          merchant: "Cafe",
+          note: null,
+          transactionDate: "2026-11-25",
+          source: vals.source,
+          isReconciled: false,
+          recurringRuleId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]),
+    }));
+
+    const db = {
+      select: createSelectChain([
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, isActive: true }],
+      ]),
+      insert: vi.fn(() => ({ values: valuesMock })),
+    } as unknown as Database;
+
+    const aiTx = await createTransaction(db, USER_1, {
+      type: "EXPENSE",
+      amountSatang: 6550,
+      walletId: WALLET_A,
+      toWalletId: null,
+      categoryId: null,
+      merchant: "Cafe",
+      note: null,
+      transactionDate: "2026-11-25",
+      source: "AI_TEXT",
+    });
+    expect(aiTx.source).toBe("AI_TEXT");
+
+    const manualTx = await createTransaction(db, USER_1, {
+      type: "EXPENSE",
+      amountSatang: 6550,
+      walletId: WALLET_A,
+      toWalletId: null,
+      categoryId: null,
+      merchant: "Cafe",
+      note: null,
+      transactionDate: "2026-11-25",
+    });
+    expect(manualTx.source).toBe("MANUAL");
+  });
 });

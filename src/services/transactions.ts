@@ -399,10 +399,14 @@ export async function getLedgerOverview(
   };
 }
 
+export type TransactionWriteInput = Omit<TransactionPayloadInput, "source"> & {
+  source?: TransactionPayloadInput["source"];
+};
+
 export async function createTransaction(
   db: Database,
   userId: string,
-  input: TransactionPayloadInput,
+  input: TransactionWriteInput,
 ): Promise<SerializedTransaction> {
   await assertUserOwnsWallet(db, userId, input.walletId);
 
@@ -440,7 +444,7 @@ export async function createTransaction(
         merchant: input.merchant,
         note: input.note ?? null,
         transactionDate: input.transactionDate,
-        source: "MANUAL",
+        source: input.source ?? "MANUAL",
         isReconciled: false,
       })
       .returning();
@@ -466,7 +470,7 @@ export async function updateTransaction(
   db: Database,
   userId: string,
   transactionId: string,
-  input: TransactionPayloadInput,
+  input: TransactionWriteInput,
 ): Promise<SerializedTransaction> {
   const existingRows = await db
     .select()
