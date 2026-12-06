@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `ea257ef` (PR #19 Phase 1.8 merged) และ branch `feat/phase-2-recurring` (`fce0a2c`, QA `61a20d8`, Tech Lead `6ca25a5`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `85e7f5f` (PR #20 Phase 2 merged)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -15,13 +15,13 @@
 | **CI Hardening** | Hardened CI Gates (`ci.yml`, `codeql.yml`, `db:check`) | **Merged** | PR #17 (`3656f4a`) | Merge เข้า `main` เรียบร้อย (`npm ci --ignore-scripts`, `npm audit --audit-level=high`, `npm run db:check`, `npm run build`, PR-only concurrency cancellation, รักษาชื่อ Branch Ruleset jobs ครบ) |
 | **Phase 1.7 (`P1_7`)** | Fast Tab Navigation & Neon HTTP Batch Optimization | **Merged** | PR #18 (`b7cc350`) | Merge เข้า `main` เรียบร้อย (`React.cache()` RSC session dedup, encrypted JWE `cookieCache`, live PostgreSQL checks สำหรับ API/`/api/session`/Super Admin, Neon HTTP `db.batch([...])`, `staleTimes.dynamic = 30`, `"regions": ["sin1"]`, post-mutation `router.refresh()`, sign-out cache clear, full-document `/admin/invites`) |
 | **Phase 1.8 (`P1_8`)** | iOS PWA Numeric Input UI Stability Fix | **Merged** | PR #19 (`ea257ef`) | Merge เข้า `main` เรียบร้อย (`overflow-x: clip` + `overscroll-behavior-y: none` + `100svh`, `BottomSheet` iOS `position: fixed` scroll-lock + `visualViewport` bounds sync + `{ preventScroll: true }`, `SignInAmbientShell` opacity-only motion, `WalletsManager` `type="text" inputMode="numeric"`, 34 files / 200 tests) |
-| **Phase 2 (`P2`)** | Smart Reminder & Recurring (Tab 2) | **Ready for PR / Pending `boss` Merge** | `feat/phase-2-recurring` (`fce0a2c`) | `recurring_rules` CRUD (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`, non-retroactive price edits), `src/domain/recurring.ts` (day-31 recovery & leap-year tests), atomic single-statement PostgreSQL CTE `[Mark as Paid]` & `/api/cron/recurring`, `web-push` + `/api/push/**` (`404`/`410` cleanup + SSRF/key validation), `public/sw.js` (exact origin check + `no-cache`), Tab 2 `/bills`, Tab 1 upcoming manual-bill alert (`MiniSummaryWidget`), Settings Web Push card, 100% TH/EN parity |
+| **Phase 2 (`P2`)** | Smart Reminder & Recurring (Tab 2) | **Merged** | PR #20 (`85e7f5f`) | Merge เข้า `main` เรียบร้อย (`recurring_rules` CRUD, non-retroactive edits, `src/domain/recurring.ts`, atomic CTE `[Mark as Paid]` & `/api/cron/recurring`, `web-push`, `public/sw.js`, Tab 2 `/bills`, Tab 1 reminder, Settings Push card, 100% TH/EN parity, 44 files / 257 tests) |
 | **Phase 3** | AI Quick Input & Statement Reconciliation | **Not Started** | — | Gemini Structured Output + RAM-only slip/PDF/CSV + Magic Bytes + `src/domain/reconciliation.ts` |
 | **Phase 4** | Hardening, Passkey, E2E & Pen-Test | **Not Started** | — | Passkey (Face ID), Playwright iPhone Viewport E2E, DAST & Manual Pen-Test |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`feat/phase-2-recurring` @ `fce0a2c` / `6925a70`, QA `61a20d8`, Tech Lead `6ca25a5` บนฐาน `main` `ea257ef`)
+## 2. Verification Baseline ล่าสุด (`main` @ `85e7f5f`, QA `61a20d8`, Tech Lead `6ca25a5`)
 - `npm run typecheck`: PASS (0 errors)
 - `npm run lint`: PASS (0 errors, 0 warnings)
 - `npm run test`: PASS (44 test files, 257 tests)

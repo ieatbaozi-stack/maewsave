@@ -14,7 +14,7 @@ For every task or feature request:
 1. **No Contract, No Code:** Every feature or phase round starts from an approved `docs/contracts/<round>_CONTRACT.md` aligned with `docs/ROADMAP.md`. Do NOT work outside the approved scope (tiny typo/doc fixes exempt).
 2. **Test-Driven for Domain Logic:** Write Vitest unit tests first for any logic in `src/domain/` (money math, billing cycles, recurring schedules, statement reconciliation).
 3. **Implement Cleanly:** Follow the modular architecture and role file ownership strictly. Keep functions small, cohesive, and readable.
-4. **Verify Before Finishing (Handoff Certificate):** Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` (plus `npx drizzle-kit check` when schema/migrations change). Never claim completion with guessed, skipped, or failing checks.
+4. **Verify Before Finishing (Handoff Certificate):** Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` (plus `npx drizzle-kit check` and `npm run db:migrate` when schema/migrations change and `.env.local` configures `DATABASE_URL`). Never claim completion with guessed, skipped, or failing checks.
 5. **Dependency Discipline:** NEVER install a new npm package without explicitly stating why it is needed and getting `boss` approval first.
 
 ## 2. Architecture & Code Quality Rules
@@ -65,4 +65,4 @@ Follow `TEAM.md` and `.agents/MODEL_ROUTING.md` strictly:
   2. Run `tech-lead` review gate, then spawn `qa-reviewer` and `security-auditor` in parallel against the git diff.
   3. Delegate every `CRITICAL`, `HIGH`, and `MEDIUM` finding back to the owning Dev and re-verify (maximum 2–3 retry loops; escalate to `boss` if still blocked).
   4. Have `secretary` sync `docs/team/PROGRESS.md` and daily reports, and verify `git status` is clean of `.env*`, `.pdf`, `.csv`, keys, or temp files.
-* **Human Review & Release Gate (`boss` Only):** Only Main pushes feature branches and opens Pull Requests after all gates pass cleanly → then **STOP**. NEVER merge PRs, NEVER create git tags, and NEVER run releases; `boss` performs merges and releases manually.
+* **Zero Manual Handoff & Human Review Gate (`boss` Only):** Every operational step executable locally by the team (including `npm run db:migrate`, fixing CI/Gitleaks/CodeQL failures, and doc-sync) MUST be finished before handing over the PR. NEVER ask `boss` to run local commands or reconfigure existing env vars (e.g., `CRON_SECRET`); only surface strictly external 100%-manual web actions (e.g., adding brand-new env vars in Vercel Dashboard). Only Main pushes feature branches, opens Pull Requests after all gates pass cleanly, and confirms green CI checks → then **STOP**. NEVER merge PRs, NEVER create git tags, and NEVER run releases; `boss` performs merges and releases manually.

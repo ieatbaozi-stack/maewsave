@@ -18,7 +18,7 @@ Before planning, delegating, or touching any file, read in this order:
 1. **Main = Orchestrator Only:** NEVER write or edit application feature code directly (even for small changes). Main communicates with `boss`, drafts Contracts (`docs/contracts/`), dispatches sub-agents in `.claude/agents/`, re-runs verification gates independently, opens PRs, and maintains `docs/team/HANDOFF.md`.
 2. **No Contract, No Code:** Every feature or phase round starts from an approved `docs/contracts/<round>_CONTRACT.md` aligned with `docs/ROADMAP.md` (`boss` approval required before implementation; tiny typo/doc fixes exempt).
 3. **Strict File Ownership:** Every sub-agent edits ONLY files inside its declared ownership and active Contract. Cross-domain edits escalate to Main.
-4. **Tests Ship With Code & Real Handoff Certificate:** Every Dev (`dev-backend`, `dev-frontend`, `ops-release`) MUST run real checks (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, plus `npx drizzle-kit check` when DB schema/migrations change) and attach a genuine **Handoff Certificate** (`TEAM.md` Section 4). Never guess, skip, or fabricate outputs.
+4. **Tests Ship With Code & Real Handoff Certificate:** Every Dev (`dev-backend`, `dev-frontend`, `ops-release`) MUST run real checks (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, plus `npx drizzle-kit check` and `npm run db:migrate` when DB schema/migrations change and `.env.local` configures `DATABASE_URL`) and attach a genuine **Handoff Certificate** (`TEAM.md` Section 4). Never guess, skip, or fabricate outputs.
 5. **Strict Maker ≠ Checker:**
    - `tech-lead` (NO `Edit`/`Write` tools) MUST review the branch diff against Contract/ADR and return `APPROVE` or `APPROVE WITH NOTES` before `qa-reviewer` and `security-auditor` run. Main archives approved reports to `docs/reviews/<round>-review.md`.
    - `qa-reviewer` and `security-auditor` run in parallel after Tech Lead approval.
@@ -37,7 +37,8 @@ Before planning, delegating, or touching any file, read in this order:
 9. **Git, PR & Human Release Gate (`boss` Only):**
    - `1 Contract = 1 Feature Branch = 1 PR`. NEVER commit or push directly to `main`.
    - Role-attributed commits: `git -c user.name=<role> commit -m "<type>(<scope>): <summary>"` (preserving the repository's `@users.noreply.github.com` email).
-   - Only Main pushes branches and opens PRs after all gates pass cleanly → **STOP**. NEVER merge PRs, NEVER create git tags, and NEVER run releases (`boss` performs merges and releases manually).
+   - **Zero Manual Handoff:** Every operational step executable locally by the agent team (including `npm run db:migrate`, fixing CI/Gitleaks/CodeQL checks, and doc-sync) MUST be completed before handing the PR to `boss`. NEVER ask `boss` to run local terminal commands or repeat setup for existing env vars (e.g., `CRON_SECRET`). Only list steps that are 100% impossible locally (e.g., adding brand-new env vars in the Vercel web dashboard, approving a new npm package, or reviewing & merging a green PR).
+   - Only Main pushes branches and opens PRs after all gates pass cleanly, waits for all GitHub CI checks to pass green → **STOP**. NEVER merge PRs, NEVER create git tags, and NEVER run releases (`boss` performs merges and releases manually).
 
 ## 4. Team Roster (`.claude/agents/`)
 Use lean dispatch — invoke only the roles required by the active Contract (see `TEAM.md` Section 1):

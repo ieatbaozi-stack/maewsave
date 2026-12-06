@@ -17,7 +17,7 @@
 | **Git Commit Email** | ต้องใช้ `@users.noreply.github.com` ที่ตั้งไว้ใน repo เสมอ |
 | **Dual-Harness Entrypoints** | **Claude Code (Primary):** `CLAUDE.md` + `.claude/agents/*.md` · **Antigravity (Thin Wrapper):** `AGENTS.md` + `.agents/agents/*.md` + `.agents/MODEL_ROUTING.md` · **Shared Handoff:** `docs/team/HANDOFF.md` + `docs/team/PROGRESS.md` |
 | **Core Tech Stack** | Next.js 16 (App Router) · React 19 · TypeScript (`strict: true`) · Tailwind CSS v4 (Semantic Tokens) · `framer-motion` · `next-themes` · `next-intl` · Drizzle ORM + Neon Serverless HTTP (`drizzle-orm/neon-http`) · Better Auth (Google OAuth + 6-digit Email OTP + Invite-Only + Super Admin `404`) · Zod · Vitest · Playwright (Phase 4) |
-| **Mandatory Quality Gates** | `npm run typecheck` · `npm run lint` · `npm run test` · `npm run build` · *(และ `npx drizzle-kit check` เมื่อแก้ schema/migrations; เพิ่ม `e2e` เมื่อเข้า Phase 4)* |
+| **Mandatory Quality Gates** | `npm run typecheck` · `npm run lint` · `npm run test` · `npm run build` · *(และ `npx drizzle-kit check` + `npm run db:migrate` เมื่อแก้ schema/migrations และมี `DATABASE_URL` ใน `.env.local`; เพิ่ม `e2e` เมื่อเข้า Phase 4)* |
 | **Core Specs (ห้ามเขียนทับโดยไม่ผ่าน Contract)** | `docs/PRD.md` · `docs/ARCHITECTURE.md` · `docs/DESIGN.md` · `docs/ROADMAP.md` |
 
 ---
@@ -51,7 +51,7 @@
    * TypeScript `strict: true` — ห้ามใช้ `any`, `@ts-ignore`, `@ts-expect-error`
    * ฐานข้อมูลใช้ `drizzle-orm/neon-http` (stateless HTTP) — ห้ามใช้ interactive `db.transaction()` ให้ใช้ single-statement atomic SQL หรือ `db.batch([...])`
    * ห้ามติดตั้ง npm package ใหม่โดยไม่ได้ชี้แจงเหตุผลและได้รับอนุมัติจาก `boss` ก่อน
-4. **Mandatory Handoff Certificate:** Dev ทุกคนต้องรันคำสั่งตรวจสอบจริงและแนบผลลัพธ์จริงลงใน Handoff Certificate ก่อนส่งต่องาน — ห้ามเดา ห้ามข้าม และห้ามสร้างผลลัพธ์ปลอม
+4. **Mandatory Handoff Certificate & Zero Manual Handoff:** Dev ทุกคนต้องรันคำสั่งตรวจสอบจริงและแนบผลลัพธ์จริงลงใน Handoff Certificate ก่อนส่งต่องาน — ห้ามเดา ห้ามข้าม และห้ามสร้างผลลัพธ์ปลอม และทุกขั้นตอนที่รันจบในเครื่องนี้ได้ (เช่น `npm run db:migrate` เมื่อมี migration ใหม่และ `.env.local` ตั้ง `DATABASE_URL` ไว้แล้ว, การแก้ CI/Gitleaks/CodeQL ให้เขียวจริง) **ทีมต้องทำให้เสร็จก่อนเปิด PR** ห้ามโยนคำสั่ง terminal หรือขั้นตอนที่ทำเองได้ไปให้ `boss` ทำมือ (แจ้งเฉพาะสิ่งที่ระบบภายนอกบังคับ 100% เช่น เพิ่ม Env Var ใหม่บน Vercel Dashboard โดยตรวจไม่สั่งซ้ำตัวที่มีอยู่แล้ว เช่น `CRON_SECRET`)
 5. **Maker ≠ Checker:** `tech-lead` ต้องส่งผล `APPROVE` หรือ `APPROVE WITH NOTES` ก่อนจึงจะส่งต่อไปยัง `qa-reviewer` และ `security-auditor` ได้ ทั้ง `tech-lead` และ `security-auditor` ห้ามแก้ไข feature code เองเด็ดขาด
 6. **Feedback Loop Cap:** หากวนแก้ปัญหาเดิมเกิน **2–3 รอบ** แล้วยังไม่ผ่าน ให้ Main หยุดทันทีแล้ว escalate ให้ `boss` ตัดสินใจ (เช่น อัปเกรด effort ของ Dev เป็น `xhigh` หรือทบทวน Contract ใหม่)
 7. **Zero-Trust FinTech & Public Repo Hygiene:**
@@ -171,7 +171,8 @@ Dev ทุกคนต้องแนบ Certificate นี้ทุกครั
 - [ ] มี Handoff Certificate ของ Dev ครบถ้วน
 - [ ] `tech-lead` ให้ผล `APPROVE` / `APPROVE WITH NOTES` และ archive ลง `docs/reviews/` แล้ว
 - [ ] `qa-reviewer` และ `security-auditor` ผ่าน (0 `CRITICAL`/`HIGH`/`MEDIUM`) และไม่มีรายละเอียดช่องโหว่ที่ยังไม่แก้หลุดลงไฟล์ใน repo
-- [ ] Main รัน `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` ซ้ำด้วยตนเองแล้วผ่านจริง
+- [ ] Main รัน `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` ซ้ำด้วยตนเองแล้วผ่านจริง (และรัน `npx drizzle-kit check` + `npm run db:migrate` แล้วเมื่อมี migration ใหม่และ `.env.local` มี `DATABASE_URL`)
+- [ ] Zero Manual Handoff: ไม่มีขั้นตอน/คำสั่งทำมือที่ทีมรันเองได้ค้างส่งต่อให้ `boss` และตรวจ `gh pr checks` ผ่านเขียวทุก check ก่อนหยุดรอ `boss` review/merge
 - [ ] `git status --short` สะอาด ไม่มี `.env*`, `.pdf`, `.csv`, `*.key`, `*.pem`, `tmp/`, `uploads/`
 - [ ] เปิด PR พร้อมสรุปผลตรวจทุก Gate → รอ CI เขียว → **STOP** ส่งให้ `boss` รีวิวและ Merge
 
