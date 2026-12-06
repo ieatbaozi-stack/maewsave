@@ -11,6 +11,7 @@ import {
   isPasskeyCancellationError,
   isWebAuthnAvailable,
   PasskeyManagerCard,
+  refreshPasskeysList,
   runAddPasskey,
   runDeletePasskey,
   runListPasskeys,
@@ -75,6 +76,14 @@ describe("PasskeyManagerCard", () => {
       expect(source).toContain("min-h-12");
       expect(source).toContain("min-h-11");
       expect(source).toContain("tabular-nums");
+      expect(source).toContain("loadPasskeys({ silent: true })");
+
+      const settingsPageSource = readFileSync(
+        resolve(__dirname, "../../../app/(protected)/settings/page.tsx"),
+        "utf8",
+      );
+      expect(settingsPageSource).not.toContain("getPushStatus");
+      expect(settingsPageSource).toContain("overview.pushStatus");
     });
   });
 
@@ -134,6 +143,37 @@ describe("PasskeyManagerCard", () => {
         kind: "error",
         key: "passkeyAlreadyRegisteredError",
       });
+    });
+
+    it("maps 403 and SESSION_NOT_FRESH during registration to localized session-fresh error", () => {
+      expect(
+        classifyPasskeyFailure({ code: "SESSION_NOT_FRESH", status: 403 }, "register"),
+      ).toEqual({
+        kind: "error",
+        key: "passkeySessionNotFreshError",
+      });
+      expect(
+        classifyPasskeyFailure({ code: "session_not_fresh" }, "register"),
+      ).toEqual({
+        kind: "error",
+        key: "passkeySessionNotFreshError",
+      });
+      expect(classifyPasskeyFailure({ status: 403 }, "register")).toEqual({
+        kind: "error",
+        key: "passkeySessionNotFreshError",
+      });
+
+      expect(classifyPasskeyFailure({ status: 403 }, "list")).toEqual({
+        kind: "error",
+        key: "passkeyLoadError",
+      });
+      expect(classifyPasskeyFailure({ status: 403 }, "delete")).toEqual({
+        kind: "error",
+        key: "passkeyDeleteError",
+      });
+
+      expect(enMessages.settings.passkeySessionNotFreshError.trim().length).toBeGreaterThan(0);
+      expect(thMessages.settings.passkeySessionNotFreshError.trim().length).toBeGreaterThan(0);
     });
   });
 
@@ -226,6 +266,85 @@ describe("PasskeyManagerCard", () => {
         "pk-1",
       );
       expect(rateLimited).toEqual({ ok: false, errorKey: "passkeyRateLimitedError" });
+    });
+
+    it("shows loading skeleton on non-silent refresh and avoids skeleton flash on silent post-mutation refresh", async () => {
+      const serverPasskeys = [
+        {
+          id: "pk-1",
+          name: "Primary Phone",
+          deviceType: "multiDevice",
+          backedUp: true,
+          createdAt: "2026-12-07T01:00:00Z",
+        },
+      ];
+
+      const setIsLoading = vi.fn();
+      const setLoadErrorKey = vi.fn();
+      const setPasskeys = vi.fn();
+
+      await refreshPasskeysList(
+        {
+          listUserPasskeys: vi.fn().mockResolvedValue({
+            data: serverPasskeys,
+            error: null,
+          }),
+        },
+        { setIsLoading, setLoadErrorKey, setPasskeys },
+      );
+
+      expect(setIsLoading).toHaveBeenNthCalledWith(1, true);
+      expect(setLoadErrorKey).toHaveBeenCalledWith(null);
+      expect(setPasskeys).toHaveBeenCalledWith(serverPasskeys);
+      expect(setIsLoading).toHaveBeenLastCalledWith(false);
+
+      // Silent background sync after mutation: updates list without skeleton or clearing error state
+      const silentSetIsLoading = vi.fn();
+      const silentSetLoadErrorKey = vi.fn();
+      const silentSetPasskeys = vi.fn();
+
+      await refreshPasskeysList(
+        {
+          listUserPasskeys: vi.fn().mockResolvedValue({
+            data: serverPasskeys,
+            error: null,
+          }),
+        },
+        {
+          setIsLoading: silentSetIsLoading,
+          setLoadErrorKey: silentSetLoadErrorKey,
+          setPasskeys: silentSetPasskeys,
+        },
+        { silent: true },
+      );
+
+      expect(silentSetIsLoading).not.toHaveBeenCalled();
+      expect(silentSetLoadErrorKey).not.toHaveBeenCalled();
+      expect(silentSetPasskeys).toHaveBeenCalledWith(serverPasskeys);
+
+      // Silent background sync failure: preserves optimistic list and avoids surfacing loadErrorKey
+      const failedSetIsLoading = vi.fn();
+      const failedSetLoadErrorKey = vi.fn();
+      const failedSetPasskeys = vi.fn();
+
+      await refreshPasskeysList(
+        {
+          listUserPasskeys: vi.fn().mockResolvedValue({
+            data: null,
+            error: { status: 500, message: "Temporary network blip" },
+          }),
+        },
+        {
+          setIsLoading: failedSetIsLoading,
+          setLoadErrorKey: failedSetLoadErrorKey,
+          setPasskeys: failedSetPasskeys,
+        },
+        { silent: true },
+      );
+
+      expect(failedSetIsLoading).not.toHaveBeenCalled();
+      expect(failedSetLoadErrorKey).not.toHaveBeenCalled();
+      expect(failedSetPasskeys).not.toHaveBeenCalled();
     });
   });
 });

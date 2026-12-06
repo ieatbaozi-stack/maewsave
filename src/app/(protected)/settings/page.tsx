@@ -7,18 +7,16 @@ import { PushNotificationsCard } from "@/components/settings/push-notifications-
 import { WalletsManager } from "@/components/settings/wallets-manager";
 import { getDb } from "@/db";
 import { requireAuthorizedSessionOrRedirect } from "@/lib/auth-guard";
-import { getPushStatus } from "@/services/push";
 import { getSettingsOverview } from "@/services/settings";
 
 export default async function SettingsPage() {
   const session = await requireAuthorizedSessionOrRedirect();
   const db = getDb();
 
-  const [t, rawLocale, overview, pushStatus] = await Promise.all([
+  const [t, rawLocale, overview] = await Promise.all([
     getTranslations("settings"),
     getLocale(),
     getSettingsOverview(db, session.userId),
-    getPushStatus(db, session.userId),
   ]);
 
   const locale: "th" | "en" = rawLocale === "en" ? "en" : "th";
@@ -31,7 +29,7 @@ export default async function SettingsPage() {
 
       <CategoriesManager initialCategories={overview.categories} locale={locale} />
 
-      <PushNotificationsCard initialPushStatus={pushStatus} />
+      <PushNotificationsCard initialPushStatus={overview.pushStatus} />
 
       <PasskeyManagerCard />
 

@@ -40,6 +40,7 @@ export type PasskeyErrorKey =
   | "passkeyRegisterError"
   | "passkeyDeleteError"
   | "passkeyAlreadyRegisteredError"
+  | "passkeySessionNotFreshError"
   | "passkeyRateLimitedError";
 
 export interface PasskeyErrorDetails {
@@ -129,6 +130,13 @@ export function classifyPasskeyFailure(
     code === "PREVIOUSLY_REGISTERED"
   ) {
     return { kind: "error", key: "passkeyAlreadyRegisteredError" };
+  }
+
+  if (
+    action === "register" &&
+    (code === "SESSION_NOT_FRESH" || details.status === 403)
+  ) {
+    return { kind: "error", key: "passkeySessionNotFreshError" };
   }
 
   if (action === "list") {
@@ -258,6 +266,32 @@ export async function runDeletePasskey(
   }
 }
 
+export interface PasskeyRefreshCallbacks {
+  setIsLoading: (loading: boolean) => void;
+  setLoadErrorKey: (errorKey: PasskeyErrorKey | null) => void;
+  setPasskeys: (passkeys: PasskeyListItem[]) => void;
+}
+
+export async function refreshPasskeysList(
+  client: Pick<PasskeyApiClient, "listUserPasskeys">,
+  callbacks: PasskeyRefreshCallbacks,
+  { silent = false }: { silent?: boolean } = {},
+): Promise<void> {
+  if (!silent) {
+    callbacks.setIsLoading(true);
+    callbacks.setLoadErrorKey(null);
+  }
+  const result = await runListPasskeys(client);
+  if (result.ok) {
+    callbacks.setPasskeys(result.passkeys);
+  } else if (!silent) {
+    callbacks.setLoadErrorKey(result.errorKey);
+  }
+  if (!silent) {
+    callbacks.setIsLoading(false);
+  }
+}
+
 export function PasskeyManagerCard() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
@@ -286,19 +320,20 @@ export function PasskeyManagerCard() {
 
   const webAuthnSupported = isHydrated && isWebAuthnAvailable();
 
-  const loadPasskeys = useCallback(async () => {
-    setIsLoading(true);
-    setLoadErrorKey(null);
-    const result = await runListPasskeys(
-      authClient.passkey as PasskeyApiClient,
-    );
-    if (result.ok) {
-      setPasskeys(result.passkeys);
-    } else {
-      setLoadErrorKey(result.errorKey);
-    }
-    setIsLoading(false);
-  }, []);
+  const loadPasskeys = useCallback(
+    async ({ silent = false }: { silent?: boolean } = {}) => {
+      await refreshPasskeysList(
+        authClient.passkey as PasskeyApiClient,
+        {
+          setIsLoading,
+          setLoadErrorKey,
+          setPasskeys,
+        },
+        { silent },
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!isHydrated) {
@@ -363,7 +398,7 @@ export function PasskeyManagerCard() {
       return [result.passkey, ...prev];
     });
     setIsAdding(false);
-    await loadPasskeys();
+    await loadPasskeys({ silent: true });
     router.refresh();
   }
 
@@ -392,7 +427,7 @@ export function PasskeyManagerCard() {
     setDeletingId(null);
     setPasskeys((prev) => prev.filter((item) => item.id !== id));
     setFeedbackKey("passkeyDeletedSuccess");
-    await loadPasskeys();
+    await loadPasskeys({ silent: true });
     router.refresh();
   }
 

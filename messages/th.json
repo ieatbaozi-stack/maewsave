@@ -389,6 +389,7 @@
     "passkeyDeletedSuccess": "ลบ Passkey เรียบร้อยแล้ว",
     "passkeyCancelledNotice": "ยกเลิกการเพิ่ม Passkey แล้ว",
     "passkeyAlreadyRegisteredError": "อุปกรณ์นี้ได้ลงทะเบียน Passkey กับบัญชีนี้ไว้แล้ว",
+    "passkeySessionNotFreshError": "เพื่อความปลอดภัย กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่อีกครั้งก่อนเพิ่ม Passkey",
     "passkeyLoadError": "ไม่สามารถโหลดรายการ Passkey ได้ในขณะนี้",
     "passkeyRegisterError": "ไม่สามารถลงทะเบียน Passkey ได้ กรุณาลองใหม่อีกครั้ง",
     "passkeyDeleteError": "ไม่สามารถลบ Passkey ได้ กรุณาลองใหม่อีกครั้ง",

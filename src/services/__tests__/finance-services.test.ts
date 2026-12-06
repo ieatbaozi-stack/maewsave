@@ -1,5 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/db";
+
+const mockGetServerEnv = vi.fn();
+
+vi.mock("@/lib/env", () => ({
+  getServerEnv: () => mockGetServerEnv(),
+}));
 import {
   createCategory,
   deleteCategory,
@@ -24,7 +30,9 @@ import {
 const USER_1 = "user-1";
 const WALLET_A = "11111111-1111-4111-8111-111111111111";
 const WALLET_B = "22222222-2222-4222-8222-222222222222";
+const WALLET_C = "55555555-5555-4555-8555-555555555555";
 const CAT_INCOME = "33333333-3333-4333-8333-333333333333";
+const CAT_EXPENSE = "66666666-6666-4666-8666-666666666666";
 const TX_1 = "44444444-4444-4444-8444-444444444444";
 
 function createSelectChain(results: unknown[][]) {
@@ -47,6 +55,13 @@ function createSelectChain(results: unknown[][]) {
 }
 
 describe("finance services tenant isolation, caps & invariants", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetServerEnv.mockImplementation(() => {
+      throw new Error("env not configured in unit test");
+    });
+  });
+
   it("enforces MAX_WALLETS_PER_USER cap on createWallet (409 LIMIT_REACHED)", async () => {
     const db = {
       select: createSelectChain([[{ total: MAX_WALLETS_PER_USER }]]),
@@ -176,9 +191,11 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(batch).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects creating a transaction on an archived wallet (400)", async () => {
+  it("rejects creating a transaction on an archived wallet (400) via db.batch", async () => {
+    const batch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
     const db = {
       select: createSelectChain([[{ id: WALLET_A, isActive: false }]]),
+      batch,
       insert: vi.fn(),
     } as unknown as Database;
 
@@ -193,15 +210,72 @@ describe("finance services tenant isolation, caps & invariants", () => {
         note: null,
         transactionDate: "2026-11-25",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Cannot use an archived wallet",
+      status: 400,
+    });
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0]?.[0]).toHaveLength(1);
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
-  it("rejects mismatched category type on expense creation (400)", async () => {
+  it("rejects transfer with missing or identical destination wallet BEFORE any DB call", async () => {
+    const db = {
+      select: vi.fn(),
+      batch: vi.fn(),
+      insert: vi.fn(),
+      update: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      createTransaction(db, USER_1, {
+        type: "TRANSFER",
+        amountSatang: 10_000,
+        walletId: WALLET_A,
+        toWalletId: WALLET_A,
+        categoryId: null,
+        merchant: "Self Transfer",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Transfer requires a distinct destination wallet",
+      status: 400,
+    });
+
+    await expect(
+      updateTransaction(db, USER_1, TX_1, {
+        type: "TRANSFER",
+        amountSatang: 10_000,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: null,
+        merchant: "Missing Dest",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Transfer requires a distinct destination wallet",
+      status: 400,
+    });
+
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.batch).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects mismatched category type on expense creation (400) in 1 db.batch call", async () => {
+    const batch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
     const db = {
       select: createSelectChain([
         [{ id: WALLET_A, isActive: true }],
         [{ id: CAT_INCOME, type: "INCOME" }],
       ]),
+      batch,
       insert: vi.fn(),
     } as unknown as Database;
 
@@ -216,15 +290,78 @@ describe("finance services tenant isolation, caps & invariants", () => {
         note: null,
         transactionDate: "2026-11-25",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Category type does not match transaction type",
+      status: 400,
+    });
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
-  it("rejects transfer when destination wallet belongs to another user (404)", async () => {
+  it("rejects cross-tenant wallet or category on createTransaction (404) in 1 db.batch call", async () => {
+    const walletBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const missingWalletDb = {
+      select: createSelectChain([[], [{ id: CAT_EXPENSE, type: "EXPENSE" }]]),
+      batch: walletBatch,
+      insert: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      createTransaction(missingWalletDb, USER_1, {
+        type: "EXPENSE",
+        amountSatang: 5000,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: CAT_EXPENSE,
+        merchant: "Cafe",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Wallet not found",
+      status: 404,
+    });
+    expect(walletBatch).toHaveBeenCalledTimes(1);
+    expect(walletBatch.mock.calls[0]?.[0]).toHaveLength(2);
+
+    const categoryBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const missingCategoryDb = {
+      select: createSelectChain([[{ id: WALLET_A, isActive: true }], []]),
+      batch: categoryBatch,
+      insert: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      createTransaction(missingCategoryDb, USER_1, {
+        type: "EXPENSE",
+        amountSatang: 5000,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: CAT_EXPENSE,
+        merchant: "Cafe",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Category not found",
+      status: 404,
+    });
+    expect(categoryBatch).toHaveBeenCalledTimes(1);
+    expect(categoryBatch.mock.calls[0]?.[0]).toHaveLength(2);
+  });
+
+  it("rejects transfer when destination wallet belongs to another user (404) or is archived (400)", async () => {
+    const batch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
     const db = {
       select: createSelectChain([
         [{ id: WALLET_A, isActive: true }],
         [],
       ]),
+      batch,
       insert: vi.fn(),
     } as unknown as Database;
 
@@ -239,12 +376,49 @@ describe("finance services tenant isolation, caps & invariants", () => {
         note: null,
         transactionDate: "2026-11-25",
       }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Wallet not found",
+      status: 404,
+    });
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0]?.[0]).toHaveLength(2);
+
+    const archivedDestBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const archivedDestDb = {
+      select: createSelectChain([
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_B, isActive: false }],
+      ]),
+      batch: archivedDestBatch,
+      insert: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      createTransaction(archivedDestDb, USER_1, {
+        type: "TRANSFER",
+        amountSatang: 10_000,
+        walletId: WALLET_A,
+        toWalletId: WALLET_B,
+        categoryId: null,
+        merchant: "Pay Card",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Cannot use an archived wallet",
+      status: 400,
+    });
+    expect(archivedDestBatch).toHaveBeenCalledTimes(1);
+    expect(archivedDestBatch.mock.calls[0]?.[0]).toHaveLength(2);
   });
 
-  it("rejects updateTransaction when transaction belongs to another user (404)", async () => {
+  it("rejects updateTransaction when transaction belongs to another user (404) in 1 db.batch call", async () => {
+    const batch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
     const db = {
-      select: createSelectChain([[]]),
+      select: createSelectChain([[], [{ id: WALLET_A, isActive: false }]]),
+      batch,
       update: vi.fn(),
     } as unknown as Database;
 
@@ -259,7 +433,128 @@ describe("finance services tenant isolation, caps & invariants", () => {
         note: null,
         transactionDate: "2026-11-25",
       }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Transaction not found",
+      status: 404,
+    });
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it("batches updateTransaction ownership checks, allows existing archived wallets, and rejects switching to a different archived wallet or mismatched category", async () => {
+    const now = new Date("2026-11-25T00:00:00.000Z");
+    const allowExistingBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const allowExistingDb = {
+      select: createSelectChain([
+        [{ id: TX_1, walletId: WALLET_A, toWalletId: WALLET_B }],
+        [{ id: WALLET_A, isActive: false }],
+        [{ id: WALLET_B, isActive: false }],
+      ]),
+      batch: allowExistingBatch,
+      update: vi.fn(() => ({
+        set: vi.fn(() => ({
+          where: vi.fn(() => ({
+            returning: vi.fn(async () => [
+              {
+                id: TX_1,
+                userId: USER_1,
+                type: "TRANSFER",
+                amountSatang: 12_000,
+                walletId: WALLET_A,
+                toWalletId: WALLET_B,
+                categoryId: null,
+                merchant: "Pay Card",
+                note: "Adjusted",
+                transactionDate: "2026-11-25",
+                source: "MANUAL",
+                isReconciled: false,
+                recurringRuleId: null,
+                createdAt: now,
+                updatedAt: now,
+              },
+            ]),
+          })),
+        })),
+      })),
+    } as unknown as Database;
+
+    const updatedTransfer = await updateTransaction(allowExistingDb, USER_1, TX_1, {
+      type: "TRANSFER",
+      amountSatang: 12_000,
+      walletId: WALLET_A,
+      toWalletId: WALLET_B,
+      categoryId: null,
+      merchant: "Pay Card",
+      note: "Adjusted",
+      transactionDate: "2026-11-25",
+    });
+    expect(updatedTransfer.amountSatang).toBe(12_000);
+    expect(allowExistingBatch).toHaveBeenCalledTimes(1);
+    expect(allowExistingBatch.mock.calls[0]?.[0]).toHaveLength(3);
+
+    const switchArchivedBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const switchArchivedDb = {
+      select: createSelectChain([
+        [{ id: TX_1, walletId: WALLET_A, toWalletId: WALLET_B }],
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_C, isActive: false }],
+      ]),
+      batch: switchArchivedBatch,
+      update: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      updateTransaction(switchArchivedDb, USER_1, TX_1, {
+        type: "TRANSFER",
+        amountSatang: 12_000,
+        walletId: WALLET_A,
+        toWalletId: WALLET_C,
+        categoryId: null,
+        merchant: "Pay Card",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Cannot use an archived wallet",
+      status: 400,
+    });
+    expect(switchArchivedBatch).toHaveBeenCalledTimes(1);
+    expect(switchArchivedBatch.mock.calls[0]?.[0]).toHaveLength(3);
+    expect(switchArchivedDb.update).not.toHaveBeenCalled();
+
+    const mismatchCatBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const mismatchCatDb = {
+      select: createSelectChain([
+        [{ id: TX_1, walletId: WALLET_A, toWalletId: null }],
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: CAT_INCOME, type: "INCOME" }],
+      ]),
+      batch: mismatchCatBatch,
+      update: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      updateTransaction(mismatchCatDb, USER_1, TX_1, {
+        type: "EXPENSE",
+        amountSatang: 5000,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: CAT_INCOME,
+        merchant: "Cafe",
+        note: null,
+        transactionDate: "2026-11-25",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Category type does not match transaction type",
+      status: 400,
+    });
+    expect(mismatchCatBatch).toHaveBeenCalledTimes(1);
+    expect(mismatchCatBatch.mock.calls[0]?.[0]).toHaveLength(3);
+    expect(mismatchCatDb.update).not.toHaveBeenCalled();
   });
 
   it("computes SQL-aggregated overview balances and credit card cycles without full-table scan", async () => {
@@ -396,7 +691,7 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(db.select).toHaveBeenCalledTimes(7);
   });
 
-  it("getSettingsOverview batches super admin, wallets and categories into ONE round-trip", async () => {
+  it("getSettingsOverview batches super admin, wallets, categories, and push status into ONE round-trip", async () => {
     const now = new Date("2026-11-01T00:00:00.000Z");
     const walletRow = {
       id: WALLET_A,
@@ -418,8 +713,19 @@ describe("finance services tenant isolation, caps & invariants", () => {
       createdAt: now,
     };
 
+    mockGetServerEnv.mockReturnValueOnce({
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: "test-vapid-public-key",
+      VAPID_PRIVATE_KEY: "test-vapid-private-key",
+      VAPID_SUBJECT: "mailto:security@example.test",
+    });
+
     const adminDb = {
-      select: createSelectChain([[{ userId: USER_1 }], [walletRow], [categoryRow]]),
+      select: createSelectChain([
+        [{ userId: USER_1 }],
+        [walletRow],
+        [categoryRow],
+        [{ total: 2 }],
+      ]),
       batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     } as unknown as Database;
 
@@ -446,13 +752,19 @@ describe("finance services tenant isolation, caps & invariants", () => {
           createdAt: now.toISOString(),
         },
       ],
+      pushStatus: {
+        configured: true,
+        vapidPublicKey: "test-vapid-public-key",
+        subscriptionCount: 2,
+        hasSubscription: true,
+      },
     });
     expect(adminDb.batch).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(adminDb.batch).mock.calls[0]?.[0]).toHaveLength(3);
-    expect(adminDb.select).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(adminDb.batch).mock.calls[0]?.[0]).toHaveLength(4);
+    expect(adminDb.select).toHaveBeenCalledTimes(4);
 
     const memberDb = {
-      select: createSelectChain([[], [], []]),
+      select: createSelectChain([[], [], [], [{ total: 0 }]]),
       batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     } as unknown as Database;
 
@@ -460,7 +772,15 @@ describe("finance services tenant isolation, caps & invariants", () => {
       isSuperAdmin: false,
       wallets: [],
       categories: [],
+      pushStatus: {
+        configured: false,
+        vapidPublicKey: null,
+        subscriptionCount: 0,
+        hasSubscription: false,
+      },
     });
+    expect(memberDb.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(memberDb.batch).mock.calls[0]?.[0]).toHaveLength(4);
   });
 
   it("returns 404 when deleting a non-existent or cross-tenant transaction", async () => {
@@ -507,6 +827,7 @@ describe("finance services tenant isolation, caps & invariants", () => {
         [{ id: WALLET_A, isActive: true }],
         [{ id: WALLET_A, isActive: true }],
       ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
       insert: vi.fn(() => ({ values: valuesMock })),
     } as unknown as Database;
 
@@ -534,5 +855,6 @@ describe("finance services tenant isolation, caps & invariants", () => {
       transactionDate: "2026-11-25",
     });
     expect(manualTx.source).toBe("MANUAL");
+    expect(db.batch).toHaveBeenCalledTimes(2);
   });
 });
