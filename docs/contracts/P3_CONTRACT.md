@@ -1,6 +1,6 @@
 # Contract: `P3` — AI Quick Input & Statement Reconciliation
 
-- **Status:** `DRAFT`
+- **Status:** `APPROVED` *(approved by `boss` on 2026-12-06, including `unpdf`)*
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase 3 (AI Quick Input & Statement Reconciliation)
 - **Branch:** `feat/phase-3-ai-reconcile` (branched from `main` @ `f0b8838`)
 - **Owner (Orchestrator):** Main
