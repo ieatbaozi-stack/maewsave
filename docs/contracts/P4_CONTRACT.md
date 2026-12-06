@@ -1,6 +1,6 @@
 # Contract: `P4` — Hardening, Passkey (Face ID), Playwright E2E & Pen-Test
 
-- **Status:** `DRAFT` *(awaiting `boss` approval + dependency sign-off for `@better-auth/passkey` and `@playwright/test`)*
+- **Status:** `APPROVED` *(approved by `boss` on 2026-12-07, including `@better-auth/passkey` and `@playwright/test`)*
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase 4 (Hardening, Passkey, E2E & Pen-Test)
 - **Branch:** `feat/phase-4-hardening` (branched from `main` @ `d2fcf50`)
 - **Owner (Orchestrator):** Main
@@ -48,7 +48,7 @@
        3. `ledger-reconcile-mobile.spec.ts`: iPhone viewport end-to-end financial journeys (**Auth -> Quick Input -> Credit Card Transfer without expense double-counting -> Statement Reconcile CSV upload -> `MATCHED`/`POSSIBLE_MATCH`/`NEW` -> Confirm -> Malicious `.svg`/fake `.pdf` upload -> `400`**), runnable against a real DB (`E2E_DATABASE_URL` / disposable user cleanup in `afterAll`) and cleanly gated/documented for DB-less CI vs full local/Preview runs.
    - **Automated Pen-Test & DAST Verification (`scripts/pentest-probe.ts`, `package.json`, CI):**
      - Add `npm run security:pentest` CLI probe targeting localhost or a live Vercel Preview URL (`--url https://...`) to assert unauthenticated `401`/`404` responses, security headers, CORS/Origin enforcement on state-changing auth/finance endpoints, and absence of sensitive stack/secret leaks in error payloads.
-     - Audit GitHub Security features (`Branch Ruleset`, `CodeQL`, `Secret Scanning`, `Push Protection`, `Dependabot`), run DAST / Pen-Test verification against the live Vercel Preview URL once PR is deployed, and archive verified results in `docs/reports/qa-P4.md` & `docs/reports/2026-12-06.md` (strictly zero unfixed vulnerability details in tracked files).
+     - Audit GitHub Security features (`Branch Ruleset`, `CodeQL`, `Secret Scanning`, `Push Protection`, `Dependabot`), run DAST / Pen-Test verification against the live Vercel Preview URL once PR is deployed, and archive verified results in `docs/reports/qa-P4.md` & `docs/reports/2026-12-07.md` (strictly zero unfixed vulnerability details in tracked files).
 4. **Ops & CI (`ops-release` + `secretary`):**
    - Install `boss`-approved `@better-auth/passkey` (`^1.7.29`, MIT) and `@playwright/test` (`^1.65.2`, Apache-2.0); verify `npm audit --audit-level=high`.
    - Add `test:e2e` and `security:pentest` scripts in `package.json`; integrate headless Playwright E2E checks cleanly into `.github/workflows/ci.yml` while keeping existing required Branch Ruleset check names unchanged.
@@ -77,7 +77,7 @@
 | `dev-frontend` | `src/components/settings/passkey-manager-card.tsx`, `src/app/(protected)/settings/page.tsx`, `src/components/auth/sign-in-card-actions.tsx`, `messages/{th,en}.json`, `playwright.config.ts`, `tests/e2e/**`, UI/i18n unit tests | Build `PasskeyManagerCard` in Settings + `/sign-in` Passkey CTA + TH/EN parity + Vitest UI tests, configure `playwright.config.ts` (`iPhone 15`) and implement `tests/e2e/*.spec.ts` |
 | `qa-reviewer` | `docs/reports/qa-P4.md` | Verify Contract AC-1–AC-5, Playwright iPhone E2E pass, Preview URL Pen-Test/DAST checklist, i18n parity, and `P1_8` ergonomics |
 | `security-auditor` | *(read-only chat verdict)* | Audit Passkey WebAuthn config, Invite-Only integrity, rate limiting, E2E isolation, DAST/Pen-Test compliance, CI supply chain, Zero PII/Secrets |
-| `secretary` | `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, `docs/ROADMAP.md`, `docs/reports/2026-12-06.md` | Sync Phase 4 completion baseline and daily report |
+| `secretary` | `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, `docs/ROADMAP.md`, `docs/reports/2026-12-07.md` | Sync Phase 4 completion baseline and daily report |
 
 ---
 
