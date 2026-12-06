@@ -101,6 +101,8 @@ const isoDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD")
   .refine((val) => isValidIsoDate(val), "Invalid calendar date");
 
+export const QUICK_INPUT_SOURCES = ["MANUAL", "AI_TEXT", "AI_SLIP"] as const;
+
 export const transactionPayloadSchema = z
   .object({
     type: z.enum(TRANSACTION_TYPES),
@@ -117,6 +119,7 @@ export const transactionPayloadSchema = z
       .optional()
       .transform((val) => (val && val.length > 0 ? val : null)),
     transactionDate: isoDateSchema,
+    source: z.enum(QUICK_INPUT_SOURCES).optional().default("MANUAL"),
   })
   .superRefine((data, ctx) => {
     if (data.type === "TRANSFER") {
@@ -166,7 +169,12 @@ export type CreateWalletInput = z.infer<typeof createWalletSchema>;
 export type UpdateWalletInput = z.infer<typeof updateWalletSchema>;
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
-export type TransactionPayloadInput = z.infer<typeof transactionPayloadSchema>;
+export type TransactionPayloadInput = Omit<
+  z.infer<typeof transactionPayloadSchema>,
+  "source"
+> & {
+  source?: (typeof QUICK_INPUT_SOURCES)[number];
+};
 export type LedgerQueryInput = z.infer<typeof ledgerQuerySchema>;
 
 const recurringBillingDaySchema = z.number().int().min(1).max(31);
@@ -462,8 +470,153 @@ export const pushUnsubscribeSchema = z.object({
   endpoint: pushEndpointSchema,
 });
 
+export const aiTextParseSchema = z.object({
+  text: z.string().trim().min(1).max(1000),
+});
+
+export const geminiQuickInputOutputSchema = z.object({
+  type: z.enum(TRANSACTION_TYPES),
+  amountBaht: z.union([
+    z.string().trim().min(1).max(32),
+    z.number().finite().positive().max(1_000_000_000),
+  ]),
+  walletAliasOrId: z.string().trim().max(100).nullable().optional().default(null),
+  toWalletAliasOrId: z.string().trim().max(100).nullable().optional().default(null),
+  categoryNameOrId: z.string().trim().max(100).nullable().optional().default(null),
+  merchant: z.string().trim().min(1).max(120),
+  note: z.string().trim().max(500).nullable().optional().default(null),
+  transactionDate: z.string().trim().max(32).nullable().optional().default(null),
+});
+
+export const geminiStatementRowSchema = z.object({
+  type: z.enum(TRANSACTION_TYPES),
+  amountBaht: z.union([
+    z.string().trim().min(1).max(32),
+    z.number().finite().positive().max(1_000_000_000),
+  ]),
+  transactionDate: z.string().trim().min(4).max(32),
+  merchant: z.string().trim().min(1).max(120),
+  note: z.string().trim().max(300).nullable().optional().default(null),
+  categoryNameOrId: z.string().trim().max(100).nullable().optional().default(null),
+});
+
+export const geminiStatementExtractionOutputSchema = z.object({
+  transactions: z.array(geminiStatementRowSchema).max(500),
+});
+
+export const reconcileParseFieldsSchema = z.object({
+  walletId: z.string().uuid(),
+  pdfPassword: z.string().max(128).optional(),
+});
+
+export const reconcileLinkActionSchema = z.object({
+  action: z.literal("LINK"),
+  candidateId: z.string().trim().min(1).max(100),
+  transactionId: z.string().uuid(),
+});
+
+export const reconcileCreateActionSchema = z.object({
+  action: z.literal("CREATE"),
+  candidateId: z.string().trim().min(1).max(100),
+  type: z.enum(TRANSACTION_TYPES),
+  amountSatang: z.number().int().min(1).max(MAX_SAFE_SATANG),
+  toWalletId: z.string().uuid().nullable().optional().default(null),
+  categoryId: z.string().uuid().nullable().optional().default(null),
+  merchant: z.string().trim().min(1).max(120),
+  note: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null)),
+  transactionDate: isoDateSchema,
+});
+
+export const reconcileSkipActionSchema = z.object({
+  action: z.literal("SKIP"),
+  candidateId: z.string().trim().min(1).max(100),
+});
+
+export const reconcileConfirmActionSchema = z
+  .discriminatedUnion("action", [
+    reconcileLinkActionSchema,
+    reconcileCreateActionSchema,
+    reconcileSkipActionSchema,
+  ])
+  .superRefine((item, ctx) => {
+    if (item.action === "CREATE") {
+      if (item.type === "TRANSFER") {
+        if (!item.toWalletId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["toWalletId"],
+            message: "Destination wallet is required for transfers",
+          });
+        }
+        if (item.categoryId !== null) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["categoryId"],
+            message: "Transfers cannot have a category",
+          });
+        }
+      } else if (item.toWalletId !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["toWalletId"],
+          message: "Destination wallet is only allowed for transfers",
+        });
+      }
+    }
+  });
+
+export const reconcileConfirmSchema = z
+  .object({
+    walletId: z.string().uuid(),
+    actions: z.array(reconcileConfirmActionSchema).min(1).max(200),
+  })
+  .superRefine((data, ctx) => {
+    const seenLinkIds = new Set<string>();
+    for (let i = 0; i < data.actions.length; i += 1) {
+      const act = data.actions[i];
+      if (!act) {
+        continue;
+      }
+      if (
+        act.action === "CREATE" &&
+        act.type === "TRANSFER" &&
+        act.toWalletId === data.walletId
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["actions", i, "toWalletId"],
+          message: "Source and destination wallets must be different",
+        });
+      }
+      if (act.action === "LINK") {
+        if (seenLinkIds.has(act.transactionId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["actions", i, "transactionId"],
+            message: "Duplicate LINK transactionId in batch",
+          });
+        }
+        seenLinkIds.add(act.transactionId);
+      }
+    }
+  });
+
 export type CreateRecurringRuleInput = z.infer<typeof createRecurringRuleSchema>;
 export type UpdateRecurringRuleInput = z.infer<typeof updateRecurringRuleSchema>;
 export type MarkRecurringPaidInput = z.infer<typeof markRecurringPaidSchema>;
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
 export type PushUnsubscribeInput = z.infer<typeof pushUnsubscribeSchema>;
+export type AiTextParseInput = z.infer<typeof aiTextParseSchema>;
+export type GeminiQuickInputOutput = z.infer<typeof geminiQuickInputOutputSchema>;
+export type GeminiStatementExtractionOutput = z.infer<
+  typeof geminiStatementExtractionOutputSchema
+>;
+export type ReconcileParseFieldsInput = z.infer<typeof reconcileParseFieldsSchema>;
+export type ReconcileConfirmActionInput = z.infer<typeof reconcileConfirmActionSchema>;
+export type ReconcileConfirmInput = z.infer<typeof reconcileConfirmSchema>;

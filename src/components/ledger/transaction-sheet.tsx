@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import type { TransactionType } from "@/db/finance-schema";
 import { isValidIsoDate } from "@/domain/billing-cycle";
 import type {
+  QuickParseDraft,
   SerializedCategory,
   SerializedTransaction,
   SerializedWallet,
@@ -14,9 +15,14 @@ import type {
 import { parseBahtToSatang, satangToInputString } from "@/domain/money";
 import type { TransactionPayloadInput } from "@/lib/validation/finance";
 
+export type TransactionDraftInput = Omit<QuickParseDraft, "source"> & {
+  source?: TransactionPayloadInput["source"];
+};
+
 interface TransactionSheetProps {
   open: boolean;
   editingTransaction: SerializedTransaction | null;
+  initialDraft?: TransactionDraftInput | null;
   wallets: SerializedWallet[];
   categories: SerializedCategory[];
   defaultDateIso: string;
@@ -31,6 +37,7 @@ interface TransactionSheetProps {
 export function TransactionSheet({
   open,
   editingTransaction,
+  initialDraft = null,
   wallets,
   categories,
   defaultDateIso,
@@ -53,31 +60,64 @@ export function TransactionSheet({
     : activeWallets;
 
   const defaultWalletId = sourceWallets[0]?.id ?? "";
-  const defaultToWalletId =
-    allowedDestinationPool.find((w) => w.id !== defaultWalletId)?.id ?? "";
+  const draftWalletId =
+    !editingTransaction &&
+    initialDraft?.walletId &&
+    sourceWallets.some((w) => w.id === initialDraft.walletId)
+      ? initialDraft.walletId
+      : defaultWalletId;
 
-  const [type, setType] = useState<TransactionType>(
-    editingTransaction?.type ?? "EXPENSE",
-  );
+  const resolvedInitialWalletId = editingTransaction?.walletId ?? draftWalletId;
+  const defaultToWalletId =
+    allowedDestinationPool.find((w) => w.id !== resolvedInitialWalletId)?.id ??
+    "";
+  const draftToWalletId =
+    !editingTransaction &&
+    initialDraft?.toWalletId &&
+    allowedDestinationPool.some(
+      (w) => w.id === initialDraft.toWalletId && w.id !== resolvedInitialWalletId,
+    )
+      ? initialDraft.toWalletId
+      : defaultToWalletId;
+
+  const initialType: TransactionType =
+    editingTransaction?.type ?? initialDraft?.type ?? "EXPENSE";
+  const draftCategoryId =
+    !editingTransaction &&
+    initialDraft?.categoryId &&
+    initialType !== "TRANSFER" &&
+    categories.some(
+      (c) => c.id === initialDraft.categoryId && c.type === initialType,
+    )
+      ? initialDraft.categoryId
+      : "";
+
+  const [type, setType] = useState<TransactionType>(initialType);
   const [amountInput, setAmountInput] = useState(
     editingTransaction
       ? satangToInputString(editingTransaction.amountSatang)
-      : "",
+      : initialDraft && initialDraft.amountSatang > 0
+        ? satangToInputString(initialDraft.amountSatang)
+        : "",
   );
-  const [merchant, setMerchant] = useState(editingTransaction?.merchant ?? "");
-  const [walletId, setWalletId] = useState(
-    editingTransaction?.walletId ?? defaultWalletId,
+  const [merchant, setMerchant] = useState(
+    editingTransaction?.merchant ?? initialDraft?.merchant ?? "",
   );
+  const [walletId, setWalletId] = useState(resolvedInitialWalletId);
   const [toWalletId, setToWalletId] = useState(
-    editingTransaction?.toWalletId ?? defaultToWalletId,
+    editingTransaction?.toWalletId ?? draftToWalletId,
   );
   const [categoryId, setCategoryId] = useState(
-    editingTransaction?.categoryId ?? "",
+    editingTransaction?.categoryId ?? draftCategoryId,
   );
   const [transactionDate, setTransactionDate] = useState(
-    editingTransaction?.transactionDate ?? defaultDateIso,
+    editingTransaction?.transactionDate ??
+      initialDraft?.transactionDate ??
+      defaultDateIso,
   );
-  const [note, setNote] = useState(editingTransaction?.note ?? "");
+  const [note, setNote] = useState(
+    editingTransaction?.note ?? initialDraft?.note ?? "",
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -162,6 +202,7 @@ export function TransactionSheet({
       merchant: trimmedMerchant,
       note: trimmedNote.length > 0 ? trimmedNote : null,
       transactionDate,
+      ...(editingTransaction ? {} : { source: initialDraft?.source ?? "MANUAL" }),
     };
 
     setIsSubmitting(true);
@@ -197,6 +238,14 @@ export function TransactionSheet({
       title={editingTransaction ? t("editTitle") : t("createTitle")}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {!editingTransaction &&
+          initialDraft &&
+          initialDraft.source !== "MANUAL" && (
+            <div className="rounded-xl border border-border-subtle bg-elevated px-4 py-3 text-[13px] text-text-secondary">
+              {t("quickInputConfirmDraftHint")}
+            </div>
+          )}
+
         <div className="grid grid-cols-3 gap-2">
           {(["EXPENSE", "INCOME", "TRANSFER"] as const).map((optionType) => {
             const selected = type === optionType;

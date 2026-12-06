@@ -19,6 +19,9 @@ export const RATE_LIMIT_RULES = {
   CATEGORY_SEED_USER_1H: { scope: "cat:seed:u:1h", max: 5, windowSec: 3600 },
   PUSH_SUBSCRIPTION_USER_1M: { scope: "push:sub:u:1m", max: 20, windowSec: 60 },
   PUSH_TEST_USER_1H: { scope: "push:test:u:1h", max: 5, windowSec: 3600 },
+  AI_QUICK_PARSE_USER_1M: { scope: "ai:parse:u:1m", max: 20, windowSec: 60 },
+  RECONCILE_PARSE_USER_1M: { scope: "rec:parse:u:1m", max: 10, windowSec: 60 },
+  RECONCILE_CONFIRM_USER_1M: { scope: "rec:confirm:u:1m", max: 20, windowSec: 60 },
 } as const satisfies Record<string, RateLimitRule>;
 
 export function hashRateLimitSubject(subject: string): string {

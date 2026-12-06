@@ -83,3 +83,74 @@ export interface LedgerOverview {
   creditCardSummaries: CreditCardCycleSummary[];
   upcomingManualBills: UpcomingManualBillItem[];
 }
+
+export interface QuickParseDraft {
+  type: TransactionType;
+  amountSatang: number;
+  walletId: string | null;
+  toWalletId: string | null;
+  categoryId: string | null;
+  merchant: string;
+  note: string | null;
+  transactionDate: string;
+  source: Extract<TransactionSource, "AI_TEXT" | "AI_SLIP">;
+}
+
+export interface StatementCandidateRow {
+  rowIndex: number;
+  batchIndex: number;
+  type: TransactionType;
+  amountSatang: number;
+  transactionDate: string;
+  merchant: string;
+  note: string | null;
+  suggestedCategoryId?: string | null;
+}
+
+export type ReconcileMatchStatus = "MATCHED" | "POSSIBLE_MATCH" | "NEW";
+
+export interface ReconcileMatchedTransactionSummary {
+  id: string;
+  type: TransactionType;
+  amountSatang: number;
+  walletId: string;
+  toWalletId: string | null;
+  categoryId: string | null;
+  merchant: string;
+  note: string | null;
+  transactionDate: string;
+  source: TransactionSource;
+  isReconciled: boolean;
+}
+
+export interface ReconcileReviewItem {
+  candidateId: string;
+  status: ReconcileMatchStatus;
+  candidate: StatementCandidateRow;
+  matchedTransactionId: string | null;
+  matchedTransaction: ReconcileMatchedTransactionSummary | null;
+  dateDiffDays: number | null;
+  candidates: ReconcileMatchedTransactionSummary[];
+}
+
+export interface ReconcileParseResult {
+  walletId: string;
+  fileType: "csv" | "pdf" | "image";
+  totalExtractedCount: number;
+  dedupRemovedCount: number;
+  summary: {
+    matchedCount: number;
+    possibleMatchCount: number;
+    newCount: number;
+  };
+  items: ReconcileReviewItem[];
+  usedAiFallback: boolean;
+}
+
+export type ReconcilePreviewResult = ReconcileParseResult;
+
+export interface ReconcileConfirmResult {
+  linkedCount: number;
+  createdCount: number;
+  skippedCount: number;
+}

@@ -15,7 +15,14 @@ export type FinanceErrorCode =
   | "CONFLICT"
   | "LIMIT_REACHED"
   | "PUSH_NOT_CONFIGURED"
-  | "NO_PUSH_SUBSCRIPTIONS";
+  | "NO_PUSH_SUBSCRIPTIONS"
+  | "AI_NOT_CONFIGURED"
+  | "AI_PROVIDER_ERROR"
+  | "AI_PARSE_FAILED"
+  | "PDF_PASSWORD_REQUIRED"
+  | "INVALID_PDF_PASSWORD"
+  | "PAYLOAD_TOO_LARGE"
+  | "INVALID_FILE_TYPE";
 
 export class FinanceServiceError extends Error {
   readonly code: FinanceErrorCode;

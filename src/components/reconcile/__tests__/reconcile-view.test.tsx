@@ -1,0 +1,497 @@
+import { NextIntlClientProvider } from "next-intl";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import enMessages from "../../../../messages/en.json";
+import thMessages from "../../../../messages/th.json";
+import {
+  AppShell,
+  getMainContainerMaxWidthClass,
+} from "@/components/layout/app-shell";
+import {
+  mapQuickParseErrorCode,
+  QuickInputBar,
+} from "@/components/ledger/quick-input-bar";
+import type {
+  ReconcileReviewItem,
+  SerializedCategory,
+  SerializedWallet,
+} from "@/domain/ledger-types";
+import {
+  applyConfirmedBatchToState,
+  buildInitialReviewDrafts,
+  classifySelectedFiles,
+  mapReconcileParseError,
+  ReconcileView,
+  validateAndBuildConfirmActions,
+} from "../reconcile-view";
+
+let mockPathname = "/reconcile";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname,
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
+
+const WALLET_BANK: SerializedWallet = {
+  id: "11111111-1111-4111-8111-111111111111",
+  alias: "Bank A",
+  type: "BANK_CASH",
+  statementDay: null,
+  dueDay: null,
+  initialBalanceSatang: 100_000,
+  isActive: true,
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+const WALLET_CARD: SerializedWallet = {
+  id: "22222222-2222-4222-8222-222222222222",
+  alias: "Card A",
+  type: "CREDIT_CARD",
+  statementDay: 15,
+  dueDay: 5,
+  initialBalanceSatang: 0,
+  isActive: true,
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+const CAT_FOOD: SerializedCategory = {
+  id: "33333333-3333-4333-8333-333333333333",
+  name: "Food & Drink",
+  type: "EXPENSE",
+  icon: "coffee",
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+describe("AppShell reconciliation width & QuickInputBar", () => {
+  it("expands main container to max-w-4xl only on /reconcile routes", () => {
+    expect(getMainContainerMaxWidthClass("/")).toBe("max-w-[480px]");
+    expect(getMainContainerMaxWidthClass("/bills")).toBe("max-w-[480px]");
+    expect(getMainContainerMaxWidthClass("/settings")).toBe("max-w-[480px]");
+    expect(getMainContainerMaxWidthClass("/reconcile")).toBe("max-w-4xl");
+    expect(getMainContainerMaxWidthClass("/reconcile/review")).toBe(
+      "max-w-4xl",
+    );
+
+    mockPathname = "/reconcile";
+    const reconcileHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <AppShell>
+          <div>Reconcile content</div>
+        </AppShell>
+      </NextIntlClientProvider>,
+    );
+    expect(reconcileHtml).toContain("max-w-4xl");
+
+    mockPathname = "/";
+    const ledgerHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <AppShell>
+          <div>Ledger content</div>
+        </AppShell>
+      </NextIntlClientProvider>,
+    );
+    expect(ledgerHtml).toContain("max-w-[480px]");
+    expect(ledgerHtml).not.toContain("max-w-4xl");
+  });
+
+  it("renders QuickInputBar with bilingual keys, generic placeholder, slip picker, and /reconcile link", () => {
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <QuickInputBar onParsedDraft={vi.fn()} onManualFallback={vi.fn()} />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain(enMessages.ledger.quickInputPlaceholder);
+    expect(enHtml).toContain('href="/reconcile"');
+    expect(enHtml).toContain('accept="image/jpeg,image/png"');
+    expect(enHtml).toContain("min-h-11");
+    expect(enHtml).toContain("text-base");
+    expect(enHtml).not.toContain("backdrop-blur");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <QuickInputBar onParsedDraft={vi.fn()} onManualFallback={vi.fn()} />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain(thMessages.ledger.quickInputPlaceholder);
+    expect(thHtml).toContain(thMessages.ledger.quickInputReconcileLink);
+  });
+
+  it("maps Quick Input API status and error codes cleanly", () => {
+    expect(mapQuickParseErrorCode(503, "AI_NOT_CONFIGURED")).toBe(
+      "quickInputAiNotConfigured",
+    );
+    expect(mapQuickParseErrorCode(429, "RATE_LIMITED")).toBe(
+      "quickInputRateLimited",
+    );
+    expect(mapQuickParseErrorCode(422, "AI_PARSE_FAILED")).toBe(
+      "quickInputParseFailed",
+    );
+    expect(mapQuickParseErrorCode(413, "PAYLOAD_TOO_LARGE")).toBe(
+      "quickInputFileTooLarge",
+    );
+    expect(mapQuickParseErrorCode(400, "INVALID_FILE_TYPE")).toBe(
+      "quickInputGenericError",
+    );
+  });
+});
+
+describe("ReconcileView SSR and pure review helpers", () => {
+  it("renders empty-wallets CTA when user has no active wallets", () => {
+    const html = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <ReconcileView
+          initialWallets={[]}
+          initialCategories={[CAT_FOOD]}
+          locale="en"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(html).toContain(enMessages.reconcile.emptyNoWalletsTitle);
+    expect(html).toContain('href="/settings"');
+    expect(html).toContain(enMessages.reconcile.goToSettings);
+  });
+
+  it("renders unified statement upload UI when active wallets exist", () => {
+    const html = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <ReconcileView
+          initialWallets={[WALLET_BANK, WALLET_CARD]}
+          initialCategories={[CAT_FOOD]}
+          locale="th"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(html).toContain(thMessages.reconcile.pageTitle);
+    expect(html).toContain("Bank A");
+    expect(html).toContain("Card A");
+    expect(html).toContain(
+      'accept=".csv,.pdf,.jpg,.jpeg,.png,text/csv,application/pdf,image/jpeg,image/png"',
+    );
+    expect(html).toContain("min-h-12");
+    expect(html).toContain("text-base");
+    expect(html).not.toContain('type="number"');
+    expect(html).not.toContain("backdrop-blur");
+  });
+
+  it("classifies selected upload files and rejects invalid mixes or excessive counts", () => {
+    expect(
+      classifySelectedFiles([{ name: "statement.csv", type: "text/csv" }]),
+    ).toEqual({ ok: true, kind: "csv" });
+
+    expect(
+      classifySelectedFiles([{ name: "statement.pdf", type: "application/pdf" }]),
+    ).toEqual({ ok: true, kind: "pdf" });
+
+    expect(
+      classifySelectedFiles([
+        { name: "s1.jpg", type: "image/jpeg" },
+        { name: "s2.png", type: "image/png" },
+      ]),
+    ).toEqual({ ok: true, kind: "image" });
+
+    expect(
+      classifySelectedFiles([
+        { name: "statement.csv", type: "text/csv" },
+        { name: "s1.png", type: "image/png" },
+      ]),
+    ).toEqual({ ok: false, errorKey: "clientErrorMixedFiles" });
+
+    expect(
+      classifySelectedFiles([
+        { name: "a.pdf", type: "application/pdf" },
+        { name: "b.pdf", type: "application/pdf" },
+      ]),
+    ).toEqual({ ok: false, errorKey: "clientErrorMixedFiles" });
+
+    expect(
+      classifySelectedFiles(
+        Array.from({ length: 7 }, (_, i) => ({
+          name: `s${i}.jpg`,
+          type: "image/jpeg",
+        })),
+      ),
+    ).toEqual({ ok: false, errorKey: "clientErrorTooManyFiles" });
+
+    expect(
+      classifySelectedFiles([{ name: "bad.svg", type: "image/svg+xml" }]),
+    ).toEqual({ ok: false, errorKey: "clientErrorUnsupportedFile" });
+  });
+
+  it("maps PDF password and AI/rate-limit errors cleanly", () => {
+    expect(mapReconcileParseError(401, "PDF_PASSWORD_REQUIRED")).toEqual({
+      errorKey: "errorPdfPasswordRequired",
+      revealPassword: true,
+    });
+    expect(mapReconcileParseError(401, "INVALID_PDF_PASSWORD")).toEqual({
+      errorKey: "errorInvalidPdfPassword",
+      revealPassword: true,
+    });
+    expect(mapReconcileParseError(503, "AI_NOT_CONFIGURED")).toEqual({
+      errorKey: "errorAiNotConfigured",
+      revealPassword: false,
+    });
+    expect(mapReconcileParseError(429, "RATE_LIMITED")).toEqual({
+      errorKey: "errorRateLimited",
+      revealPassword: false,
+    });
+  });
+
+  it("builds initial drafts and validates confirm actions for MATCHED, POSSIBLE_MATCH, and NEW", () => {
+    const items: ReconcileReviewItem[] = [
+      {
+        candidateId: "cand-matched",
+        status: "MATCHED",
+        candidate: {
+          rowIndex: 0,
+          batchIndex: 0,
+          type: "EXPENSE",
+          amountSatang: 6500,
+          transactionDate: "2026-12-01",
+          merchant: "Coffee Shop A",
+          note: null,
+        },
+        matchedTransactionId: "aaaa1111-1111-4111-8111-111111111111",
+        matchedTransaction: {
+          id: "aaaa1111-1111-4111-8111-111111111111",
+          type: "EXPENSE",
+          amountSatang: 6500,
+          walletId: WALLET_BANK.id,
+          toWalletId: null,
+          categoryId: CAT_FOOD.id,
+          merchant: "Coffee Shop A",
+          note: null,
+          transactionDate: "2026-12-01",
+          source: "MANUAL",
+          isReconciled: false,
+        },
+        dateDiffDays: 0,
+        candidates: [],
+      },
+      {
+        candidateId: "cand-possible",
+        status: "POSSIBLE_MATCH",
+        candidate: {
+          rowIndex: 1,
+          batchIndex: 0,
+          type: "EXPENSE",
+          amountSatang: 12000,
+          transactionDate: "2026-12-03",
+          merchant: "Merchant A",
+          note: null,
+        },
+        matchedTransactionId: "bbbb2222-2222-4222-8222-222222222222",
+        matchedTransaction: null,
+        dateDiffDays: 1,
+        candidates: [
+          {
+            id: "bbbb2222-2222-4222-8222-222222222222",
+            type: "EXPENSE",
+            amountSatang: 12000,
+            walletId: WALLET_BANK.id,
+            toWalletId: null,
+            categoryId: null,
+            merchant: "Merchant A",
+            note: null,
+            transactionDate: "2026-12-02",
+            source: "MANUAL",
+            isReconciled: false,
+          },
+        ],
+      },
+      {
+        candidateId: "cand-new",
+        status: "NEW",
+        candidate: {
+          rowIndex: 2,
+          batchIndex: 0,
+          type: "EXPENSE",
+          amountSatang: 4550,
+          transactionDate: "2026-12-05",
+          merchant: "Transit Pass",
+          note: "Gate B",
+          suggestedCategoryId: CAT_FOOD.id,
+        },
+        matchedTransactionId: null,
+        matchedTransaction: null,
+        dateDiffDays: null,
+        candidates: [],
+      },
+    ];
+
+    const drafts = buildInitialReviewDrafts(items);
+    expect(drafts.map((d) => d.action)).toEqual(["SKIP", "LINK", "CREATE"]);
+    expect(drafts[2]?.amountInput).toBe("45.50");
+    expect(drafts[2]?.categoryId).toBe(CAT_FOOD.id);
+
+    const validCheck = validateAndBuildConfirmActions(drafts, WALLET_BANK.id);
+    expect(validCheck.valid).toBe(true);
+    expect(validCheck.actions).toEqual([
+      { action: "SKIP", candidateId: "cand-matched" },
+      {
+        action: "LINK",
+        candidateId: "cand-possible",
+        transactionId: "bbbb2222-2222-4222-8222-222222222222",
+      },
+      {
+        action: "CREATE",
+        candidateId: "cand-new",
+        type: "EXPENSE",
+        amountSatang: 4550,
+        toWalletId: null,
+        categoryId: CAT_FOOD.id,
+        merchant: "Transit Pass",
+        note: "Gate B",
+        transactionDate: "2026-12-05",
+      },
+    ]);
+
+    const invalidDrafts = drafts.map((d) =>
+      d.candidateId === "cand-new" ? { ...d, amountInput: "0" } : d,
+    );
+    const invalidCheck = validateAndBuildConfirmActions(
+      invalidDrafts,
+      WALLET_BANK.id,
+    );
+    expect(invalidCheck.valid).toBe(false);
+    expect(invalidCheck.errorKey).toBe("validationRowError");
+    expect(invalidCheck.invalidCandidateIds.has("cand-new")).toBe(true);
+  });
+
+  it("rejects duplicate LINK actions targeting the same ledger transactionId and filters confirmed chunks idempotently", () => {
+    const sharedTxId = "bbbb2222-2222-4222-8222-222222222222";
+    const dupDrafts = [
+      {
+        candidateId: "cand-1",
+        status: "POSSIBLE_MATCH" as const,
+        action: "LINK" as const,
+        selectedTransactionId: sharedTxId,
+        type: "EXPENSE" as const,
+        amountInput: "120.00",
+        merchant: "Merchant A",
+        transactionDate: "2026-12-03",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+      {
+        candidateId: "cand-2",
+        status: "POSSIBLE_MATCH" as const,
+        action: "LINK" as const,
+        selectedTransactionId: sharedTxId,
+        type: "EXPENSE" as const,
+        amountInput: "120.00",
+        merchant: "Merchant A",
+        transactionDate: "2026-12-04",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+      {
+        candidateId: "cand-3",
+        status: "NEW" as const,
+        action: "CREATE" as const,
+        selectedTransactionId: "",
+        type: "EXPENSE" as const,
+        amountInput: "50.00",
+        merchant: "Coffee",
+        transactionDate: "2026-12-05",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+    ];
+
+    const dupResult = validateAndBuildConfirmActions(dupDrafts, WALLET_BANK.id);
+    expect(dupResult.valid).toBe(false);
+    expect(dupResult.errorKey).toBe("validationDuplicateLinkError");
+    expect(Array.from(dupResult.invalidCandidateIds)).toEqual([
+      "cand-1",
+      "cand-2",
+    ]);
+
+    const { nextPreview, nextDrafts } = applyConfirmedBatchToState(
+      {
+        walletId: WALLET_BANK.id,
+        fileType: "csv",
+        totalExtractedCount: 3,
+        dedupRemovedCount: 0,
+        summary: { matchedCount: 0, possibleMatchCount: 2, newCount: 1 },
+        items: [
+          {
+            candidateId: "cand-1",
+            status: "POSSIBLE_MATCH",
+            candidate: {
+              rowIndex: 0,
+              batchIndex: 0,
+              type: "EXPENSE",
+              amountSatang: 12000,
+              transactionDate: "2026-12-03",
+              merchant: "Merchant A",
+              note: null,
+            },
+            matchedTransactionId: sharedTxId,
+            matchedTransaction: null,
+            dateDiffDays: 1,
+            candidates: [],
+          },
+          {
+            candidateId: "cand-3",
+            status: "NEW",
+            candidate: {
+              rowIndex: 2,
+              batchIndex: 0,
+              type: "EXPENSE",
+              amountSatang: 5000,
+              transactionDate: "2026-12-05",
+              merchant: "Coffee",
+              note: null,
+            },
+            matchedTransactionId: null,
+            matchedTransaction: null,
+            dateDiffDays: null,
+            candidates: [],
+          },
+        ],
+        usedAiFallback: false,
+      },
+      dupDrafts,
+      new Set(["cand-1", "cand-2"]),
+    );
+
+    expect(nextPreview?.items.map((item) => item.candidateId)).toEqual([
+      "cand-3",
+    ]);
+    expect(nextDrafts.map((draft) => draft.candidateId)).toEqual(["cand-3"]);
+  });
+});

@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  aiTextParseSchema,
   createCategorySchema,
   createRecurringRuleSchema,
   createWalletSchema,
+  geminiQuickInputOutputSchema,
+  geminiStatementExtractionOutputSchema,
   isSafePushEndpointUrl,
   ledgerQuerySchema,
   markRecurringPaidSchema,
   pushSubscriptionSchema,
   pushUnsubscribeSchema,
+  reconcileConfirmSchema,
   transactionPayloadSchema,
   updateCategorySchema,
   updateRecurringRuleSchema,
@@ -350,6 +354,113 @@ describe("src/lib/validation/finance", () => {
       pushSubscriptionSchema.safeParse({
         endpoint: validEndpoints[0],
         keys: { p256dh: validKeys.p256dh, auth: shortAuth },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates transaction source values and Phase 3 AI/reconcile schemas", () => {
+    expect(
+      transactionPayloadSchema.parse({
+        type: "EXPENSE",
+        amountSatang: 6550,
+        walletId: WALLET_A,
+        merchant: "Cafe",
+        transactionDate: "2026-11-25",
+      }).source,
+    ).toBe("MANUAL");
+
+    expect(
+      transactionPayloadSchema.parse({
+        type: "EXPENSE",
+        amountSatang: 6550,
+        walletId: WALLET_A,
+        merchant: "Cafe",
+        transactionDate: "2026-11-25",
+        source: "AI_SLIP",
+      }).source,
+    ).toBe("AI_SLIP");
+
+    expect(
+      transactionPayloadSchema.safeParse({
+        type: "EXPENSE",
+        amountSatang: 6550,
+        walletId: WALLET_A,
+        merchant: "Cafe",
+        transactionDate: "2026-11-25",
+        source: "STATEMENT",
+      }).success,
+    ).toBe(false);
+
+    expect(aiTextParseSchema.safeParse({ text: "กาแฟ 65.50" }).success).toBe(true);
+    expect(aiTextParseSchema.safeParse({ text: "   " }).success).toBe(false);
+
+    expect(
+      geminiQuickInputOutputSchema.safeParse({
+        type: "EXPENSE",
+        amountBaht: "65.50",
+        merchant: "Coffee Shop",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      geminiStatementExtractionOutputSchema.safeParse({
+        transactions: [
+          {
+            type: "EXPENSE",
+            amountBaht: "125.00",
+            transactionDate: "2026-11-25",
+            merchant: "Merchant A",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    const txId = "44444444-4444-4444-8444-444444444444";
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          { action: "LINK", candidateId: "cand-0", transactionId: txId },
+          {
+            action: "CREATE",
+            candidateId: "cand-1",
+            type: "EXPENSE",
+            amountSatang: 12_500,
+            categoryId: CAT_A,
+            merchant: "Merchant A",
+            transactionDate: "2026-11-25",
+          },
+          { action: "SKIP", candidateId: "cand-2" },
+        ],
+      }).success,
+    ).toBe(true);
+
+    // Reject duplicate LINK transactionId in same confirm batch
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          { action: "LINK", candidateId: "cand-0", transactionId: txId },
+          { action: "LINK", candidateId: "cand-1", transactionId: txId },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Reject self-transfer in CREATE
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "cand-0",
+            type: "TRANSFER",
+            amountSatang: 10_000,
+            toWalletId: WALLET_A,
+            merchant: "Self",
+            transactionDate: "2026-11-25",
+          },
+        ],
       }).success,
     ).toBe(false);
   });
