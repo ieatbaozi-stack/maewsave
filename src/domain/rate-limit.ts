@@ -22,7 +22,33 @@ export const RATE_LIMIT_RULES = {
   AI_QUICK_PARSE_USER_1M: { scope: "ai:parse:u:1m", max: 20, windowSec: 60 },
   RECONCILE_PARSE_USER_1M: { scope: "rec:parse:u:1m", max: 10, windowSec: 60 },
   RECONCILE_CONFIRM_USER_1M: { scope: "rec:confirm:u:1m", max: 20, windowSec: 60 },
+  PASSKEY_AUTH_IP: { scope: "passkey:auth:ip", max: 20, windowSec: 600 },
+  PASSKEY_REGISTER_IP: { scope: "passkey:reg:ip", max: 10, windowSec: 600 },
+  PASSKEY_MUTATION_IP: { scope: "passkey:mut:ip", max: 20, windowSec: 600 },
 } as const satisfies Record<string, RateLimitRule>;
+
+const PASSKEY_AUTH_PATHS = new Set([
+  "/passkey/generate-authenticate-options",
+  "/passkey/verify-authentication",
+]);
+
+const PASSKEY_REGISTER_PATHS = new Set([
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+]);
+
+export function resolvePasskeyRateLimitRule(authPath: string): RateLimitRule | null {
+  if (!authPath.startsWith("/passkey/")) {
+    return null;
+  }
+  if (PASSKEY_AUTH_PATHS.has(authPath)) {
+    return RATE_LIMIT_RULES.PASSKEY_AUTH_IP;
+  }
+  if (PASSKEY_REGISTER_PATHS.has(authPath)) {
+    return RATE_LIMIT_RULES.PASSKEY_REGISTER_IP;
+  }
+  return RATE_LIMIT_RULES.PASSKEY_MUTATION_IP;
+}
 
 export function hashRateLimitSubject(subject: string): string {
   return createHash("sha256")

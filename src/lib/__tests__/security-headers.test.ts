@@ -11,7 +11,12 @@ describe("security headers", () => {
     expect(headerMap.get("Strict-Transport-Security")).toContain("max-age=63072000");
     expect(headerMap.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(headerMap.get("Permissions-Policy")).toContain("camera=()");
+    expect(headerMap.get("Permissions-Policy")).toContain("microphone=()");
+    expect(headerMap.get("Permissions-Policy")).toContain("geolocation=()");
     expect(headerMap.get("Permissions-Policy")).toContain("payment=()");
+    expect(headerMap.get("Permissions-Policy")).toContain("usb=()");
+    expect(headerMap.get("Permissions-Policy")).toContain("publickey-credentials-create=(self)");
+    expect(headerMap.get("Permissions-Policy")).toContain("publickey-credentials-get=(self)");
     expect(headerMap.get("Permissions-Policy")).not.toContain("interest-cohort");
     expect(headerMap.get("Content-Security-Policy")).toContain("'nonce-abc123nonce'");
   });

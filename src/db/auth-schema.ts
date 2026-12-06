@@ -74,6 +74,27 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+// WebAuthn / Passkey credentials managed by @better-auth/passkey
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text("credential_id").notNull().unique(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at", { withTimezone: true }),
+    aaguid: text("aaguid"),
+  },
+  (table) => [index("passkey_user_id_idx").on(table.userId)],
+);
+
 // Super Admin privileges — managed exclusively via direct SQL (zero app API/UI to mutate)
 export const superAdmins = pgTable("super_admins", {
   userId: text("user_id")
@@ -146,3 +167,4 @@ export const rateLimits = pgTable(
 export type InvitationRecord = typeof invitations.$inferSelect;
 export type OtpChallengeRecord = typeof otpChallenges.$inferSelect;
 export type SuperAdminRecord = typeof superAdmins.$inferSelect;
+export type PasskeyRecord = typeof passkey.$inferSelect;
