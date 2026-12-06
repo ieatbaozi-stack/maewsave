@@ -105,6 +105,7 @@ describe("/api/transactions routes", () => {
       },
       walletBalances: {},
       creditCardSummaries: [],
+      upcomingManualBills: [],
     });
 
     const okRes = await GET(

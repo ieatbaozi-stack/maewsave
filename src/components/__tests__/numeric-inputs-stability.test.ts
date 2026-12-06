@@ -90,5 +90,18 @@ describe("P1_8 numeric input & iOS PWA viewport stability invariants", () => {
         /id="signin-otp"[\s\S]*?type="text"[\s\S]*?inputMode="numeric"[\s\S]*?pattern="\[0-9\]\{6\}"[\s\S]*?maxLength=\{6\}[\s\S]*?text-base[\s\S]*?tabular-nums/,
       );
     });
+
+    it("keeps RecurringRuleSheet amount & billing-day inputs on P1_8 rules", () => {
+      const recurringSheet = readWorkspaceFile(
+        "src/components/bills/recurring-rule-sheet.tsx",
+      );
+      expect(recurringSheet).not.toContain('type="number"');
+      expect(recurringSheet).toMatch(
+        /id="recurring-amount"[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-\[24px\][\s\S]*?tabular-nums/,
+      );
+      expect(recurringSheet).toMatch(
+        /id="recurring-billing-day"[\s\S]*?type="text"[\s\S]*?inputMode="numeric"[\s\S]*?pattern="\[0-9\]\*"[\s\S]*?maxLength=\{2\}[\s\S]*?text-base tabular-nums/,
+      );
+    });
   });
 });

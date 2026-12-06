@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  BellRing,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Landmark,
   Smartphone,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
@@ -27,6 +29,7 @@ import type {
   SerializedCategory,
   SerializedTransaction,
   SerializedWallet,
+  UpcomingManualBillItem,
 } from "@/domain/ledger-types";
 import {
   calculateCategoryBreakdown,
@@ -44,6 +47,7 @@ interface MiniSummaryWidgetProps {
   walletBalances: Record<string, number>;
   categories: SerializedCategory[];
   transactions: SerializedTransaction[];
+  upcomingManualBills?: UpcomingManualBillItem[];
   onPrevMonth: () => void;
   onNextMonth: () => void;
 }
@@ -58,6 +62,7 @@ export function MiniSummaryWidget({
   walletBalances,
   categories,
   transactions,
+  upcomingManualBills = [],
   onPrevMonth,
   onNextMonth,
 }: MiniSummaryWidgetProps) {
@@ -73,6 +78,9 @@ export function MiniSummaryWidget({
 
   const hasExpandableDetails =
     activeAssetWallets.length > 0 || expenseBreakdown.length > 0;
+  const hasOverdueBill = upcomingManualBills.some(
+    (bill) => bill.status === "OVERDUE",
+  );
 
   return (
     <div className="space-y-3">
@@ -314,6 +322,83 @@ export function MiniSummaryWidget({
         )}
         </div>
       </motion.section>
+
+      {upcomingManualBills.length > 0 && (
+        <section
+          aria-label={t("upcomingBillsTitle", {
+            count: upcomingManualBills.length,
+          })}
+          className={`space-y-3 rounded-2xl border bg-surface p-4 ${
+            hasOverdueBill ? "border-status-expense" : "border-border-subtle"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <BellRing
+                className={`h-4 w-4 shrink-0 ${
+                  hasOverdueBill ? "text-status-expense" : "text-status-warning"
+                }`}
+                aria-hidden="true"
+              />
+              <h2 className="truncate text-[13px] font-semibold uppercase tracking-wider text-text-secondary">
+                {t("upcomingBillsTitle", {
+                  count: upcomingManualBills.length,
+                })}
+              </h2>
+            </div>
+
+            <Link
+              href="/bills"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-elevated px-3 text-[13px] font-semibold text-brand-accent transition-opacity active:opacity-85"
+            >
+              <span>{t("viewBillsLink")}</span>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <ul className="space-y-2">
+            {upcomingManualBills.slice(0, 3).map((bill) => {
+              const isOverdue = bill.status === "OVERDUE";
+              const tagLabel = isOverdue
+                ? t("billOverdueTag")
+                : bill.status === "DUE_TODAY"
+                  ? t("billDueTodayTag")
+                  : t("billUpcomingTag");
+
+              return (
+                <li
+                  key={bill.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-elevated px-3 py-2"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate text-[14px] font-medium text-text-primary">
+                      {bill.title}
+                    </p>
+                    <p
+                      className={`text-[12px] font-medium tabular-nums ${
+                        isOverdue ? "text-status-expense" : "text-status-warning"
+                      }`}
+                    >
+                      {tagLabel} · {formatShortDayMonth(bill.nextRunDate, locale)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[14px] font-semibold tabular-nums text-text-primary">
+                    {formatSatang(bill.amountSatang)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+
+          {upcomingManualBills.length > 3 && (
+            <p className="text-[12px] text-text-secondary">
+              {t("upcomingBillsMore", {
+                count: upcomingManualBills.length - 3,
+              })}
+            </p>
+          )}
+        </section>
+      )}
 
       {creditCardSummaries.length > 0 && (
         <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">

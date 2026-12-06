@@ -2,19 +2,22 @@ import { ChevronRight, KeyRound, ShieldCheck } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CategoriesManager } from "@/components/settings/categories-manager";
 import { PreferencesControls } from "@/components/settings/preferences-controls";
+import { PushNotificationsCard } from "@/components/settings/push-notifications-card";
 import { WalletsManager } from "@/components/settings/wallets-manager";
 import { getDb } from "@/db";
 import { requireAuthorizedSessionOrRedirect } from "@/lib/auth-guard";
+import { getPushStatus } from "@/services/push";
 import { getSettingsOverview } from "@/services/settings";
 
 export default async function SettingsPage() {
   const session = await requireAuthorizedSessionOrRedirect();
   const db = getDb();
 
-  const [t, rawLocale, overview] = await Promise.all([
+  const [t, rawLocale, overview, pushStatus] = await Promise.all([
     getTranslations("settings"),
     getLocale(),
     getSettingsOverview(db, session.userId),
+    getPushStatus(db, session.userId),
   ]);
 
   const locale: "th" | "en" = rawLocale === "en" ? "en" : "th";
@@ -26,6 +29,8 @@ export default async function SettingsPage() {
       <WalletsManager initialWallets={overview.wallets} />
 
       <CategoriesManager initialCategories={overview.categories} locale={locale} />
+
+      <PushNotificationsCard initialPushStatus={pushStatus} />
 
       <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">

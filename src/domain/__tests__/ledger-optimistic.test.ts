@@ -67,6 +67,7 @@ const baseOverview: LedgerOverview = {
       outstandingBalanceSatang: 0,
     },
   ],
+  upcomingManualBills: [],
 };
 
 function makeTx(

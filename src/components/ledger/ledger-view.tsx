@@ -684,6 +684,7 @@ export function LedgerView({
         walletBalances={overview.walletBalances}
         categories={overview.categories}
         transactions={overview.transactions}
+        upcomingManualBills={overview.upcomingManualBills}
         onPrevMonth={() => handleStepMonth(-1)}
         onNextMonth={() => handleStepMonth(1)}
       />

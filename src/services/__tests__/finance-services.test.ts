@@ -307,7 +307,9 @@ describe("finance services tenant isolation, caps & invariants", () => {
         ],
         // 6. walletIncomingTransferAggRows
         [{ toWalletId: WALLET_B, total: "50000" }],
-        // 7. bounded credit card cycle rows
+        // 7. active MANUAL_PAY recurring rules
+        [],
+        // 8. bounded credit card cycle rows
         [
           {
             type: "EXPENSE",
@@ -346,10 +348,11 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(overview.wallets.map((w) => w.id)).toEqual([WALLET_A, WALLET_B]);
     expect(overview.wallets[0]?.createdAt).toBe(now.toISOString());
 
-    // 6 parallel reads collapse into ONE Neon HTTP batch; only the dependent card-cycle read is separate
+    // 7 parallel reads collapse into ONE Neon HTTP batch; only the dependent card-cycle read is separate
+    expect(overview.upcomingManualBills).toEqual([]);
     expect(db.batch).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(6);
-    expect(db.select).toHaveBeenCalledTimes(7);
+    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(7);
+    expect(db.select).toHaveBeenCalledTimes(8);
   });
 
   it("skips the credit-card cycle round-trip when no active credit cards exist", async () => {
@@ -374,6 +377,7 @@ describe("finance services tenant isolation, caps & invariants", () => {
         [{ type: "INCOME", total: "991" }],
         [{ walletId: WALLET_A, type: "INCOME", total: "991" }],
         [],
+        [],
       ]),
       batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     } as unknown as Database;
@@ -387,8 +391,9 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(overview.walletBalances[WALLET_A]).toBe(9_007_199_254_740_991);
     expect(overview.monthlyTotals.incomeSatang).toBe(991);
     expect(overview.creditCardSummaries).toEqual([]);
+    expect(overview.upcomingManualBills).toEqual([]);
     expect(db.batch).toHaveBeenCalledTimes(1);
-    expect(db.select).toHaveBeenCalledTimes(6);
+    expect(db.select).toHaveBeenCalledTimes(7);
   });
 
   it("getSettingsOverview batches super admin, wallets and categories into ONE round-trip", async () => {

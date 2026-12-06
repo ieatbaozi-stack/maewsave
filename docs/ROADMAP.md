@@ -55,17 +55,17 @@
 - [x] **iOS Scroll Lock & `visualViewport` Sync (`BottomSheet`):** เพิ่ม true iOS scroll lock (`position: fixed; top: -scrollY` บน `body` + `html` overflow lock) และคืนตำแหน่ง `window.scrollTo` ทันทีเมื่อปิด, ส่ง `{ preventScroll: true }` ตอน focus/restore, sync `overlayRef` กับ `window.visualViewport` ผ่าน `computeBottomSheetViewportBounds`, แทนที่ `max-h-[90dvh]`, เพิ่ม `overscroll-contain` และตัด `transition-transform` ขณะไม่ถูกลาก
 - [x] **Sign-In Card & Numeric Input Standardization:** ปรับ `SignInAmbientShell` เป็น `min-h-svh` + fixed ambient layer + opacity-only motion (`getSignInCardMotion`) ไร้ `y` transform ancestor รอบช่องกรอก, เปลี่ยน `#wallet-statement-day` และ `#wallet-due-day` ใน `WalletsManager` เป็น `type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}` พร้อม `sanitizeDayDigitsInput`, และตรวจทาน `#tx-amount`, `#wallet-initial-balance`, `#signin-otp` (`>= 16px`, `tabular-nums`)
 - [x] **Unit Tests & Review/QA/Security Verification:** เพิ่ม Vitest coverage ใน `bottom-sheet.test.tsx`, `sign-in-ambient-shell.test.tsx` และ `numeric-inputs-stability.test.ts` (รวม 34 files / 200 tests)
-- **DoD (Branch `fix/p1-8-numeric-input-stability` @ `eed3081`, QA `1c3f0b6` — Ready for PR / Pending `boss` Merge & Physical iPhone PWA Check):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 34 files / 200 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 9/9 static pages, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P1_8-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P1_8.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM` / 0 `LOW`)
+- **DoD (Merged: PR #19 `ea257ef`):** Merge เข้า `main` เรียบร้อย; Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 34 files / 200 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 9/9 static pages, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P1_8-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P1_8.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM` / 0 `LOW`)
 
 ## Phase 2: Smart Reminder & Recurring (Tab 2)
 **Goal:** จัดการบิลรายเดือน/รายปี แยก Auto-Charge กับ Manual Pay พร้อมแจ้งเตือนบน iPhone
-- [ ] หน้า Tab 2: CRUD `recurring_rules` (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`)
-- [ ] รองรับการแก้ไขราคาค่าบริการ (Non-retroactive: ไม่กระทบ Transaction เก่า)
-- [ ] สร้าง Vercel Cron API (`/api/cron/recurring`) พร้อมตรวจ `CRON_SECRET`:
-  - `AUTO_CHARGE`: สร้าง Transaction เข้าบัตรที่ผูกไว้อัตโนมัติเมื่อถึง `next_run_date`
-  - `MANUAL_PAY`: ส่ง Web Push Notification เตือนล่วงหน้าและวันครบกำหนด
-- [ ] ระบบตั้งค่า iOS Web Push Notification (`push_subscriptions`) + ปุ่ม `[Mark as Paid]`
-- **DoD:** Cron Job ทำงานถูกต้อง, กด Mark as Paid แล้วสร้าง Transaction จริง, แจ้งเตือนเด้งบน iPhone PWA ได้
+- [x] หน้า Tab 2: CRUD `recurring_rules` (`MONTHLY`/`YEARLY`, `AUTO_CHARGE`/`MANUAL_PAY`) พร้อม Pure Domain (`src/domain/recurring.ts`) และการแจ้งเตือนบิลที่ใกล้ถึงบน Tab 1 (`MiniSummaryWidget`)
+- [x] รองรับการแก้ไขราคาค่าบริการ (Non-retroactive: ไม่กระทบ Transaction เก่า)
+- [x] สร้าง Vercel Cron API (`/api/cron/recurring` — `0 0 * * *` UTC) พร้อมตรวจ `CRON_SECRET` แบบ constant-time และ `last_reminded_date` migration:
+  - `AUTO_CHARGE`: สร้าง Transaction เข้าบัตร/กระเป๋าที่ผูกไว้อัตโนมัติเมื่อถึง `next_run_date` ผ่าน atomic single-statement PostgreSQL CTE
+  - `MANUAL_PAY`: ส่ง Web Push Notification เตือนล่วงหน้า (`3`, `1`, `0` วัน) และวันครบกำหนดแบบ idempotent
+- [x] ระบบตั้งค่า iOS Web Push Notification (`push_subscriptions`, `web-push`, `public/sw.js`, `/api/push/**`, Settings `PushNotificationsCard`) + ปุ่ม 1-tap `[Mark as Paid]` แบบ atomic CTE
+- **DoD (Branch `feat/phase-2-recurring` @ `fce0a2c` — Ready for PR / Pending `boss` Merge):** Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 44 files / 257 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 13/13 static pages / 24 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE WITH NOTES` — `docs/reviews/P2-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P2.md`), `security-auditor` Re-Audit (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM` / 0 `LOW` หลัง `6925a70` & `fce0a2c`)
 
 ## Phase 3: AI Quick Input & Statement Reconciliation
 **Goal:** ลด Friction การจดให้เหลือไม่ถึง 5 วินาที และเก็บตกยอดที่ลืมจดผ่าน Statement

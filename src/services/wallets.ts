@@ -13,7 +13,9 @@ export type FinanceErrorCode =
   | "VALIDATION_ERROR"
   | "IN_USE"
   | "CONFLICT"
-  | "LIMIT_REACHED";
+  | "LIMIT_REACHED"
+  | "PUSH_NOT_CONFIGURED"
+  | "NO_PUSH_SUBSCRIPTIONS";
 
 export class FinanceServiceError extends Error {
   readonly code: FinanceErrorCode;

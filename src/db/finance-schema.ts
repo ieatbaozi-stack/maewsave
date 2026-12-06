@@ -114,6 +114,7 @@ export const recurringRules = pgTable(
       .$type<RecurringActionType>()
       .notNull(),
     nextRunDate: date("next_run_date", { mode: "string" }).notNull(),
+    lastRemindedDate: date("last_reminded_date", { mode: "string" }),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

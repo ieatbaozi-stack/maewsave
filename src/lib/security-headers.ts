@@ -31,6 +31,7 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions = {}):
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     scriptSrc,
+    "worker-src 'self'",
     "connect-src 'self'",
   ];
 
