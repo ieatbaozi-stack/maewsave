@@ -6,6 +6,7 @@ This project follows [Semantic Versioning](https://semver.org/) starting from `v
 ## [Unreleased]
 
 ### Added
+- **Phase 3 AI Quick Input & Statement Reconciliation:** Added `unpdf` (`^2.2.3`) for serverless RAM-only PDF text extraction and password-protected statement unlocking, enabling Gemini Structured Output quick entry (text and client-compressed slip images with Optimistic Save) alongside unified `.csv`, `.pdf`, and multi-screenshot statement reconciliation (`/reconcile`) with 1-to-1 ±3-day matching.
 - **Phase 2 Smart Reminder & Recurring Infrastructure:** Added `web-push` (with `@types/web-push`) for iOS Standalone PWA Web Push notifications, scheduled daily `/api/cron/recurring` (`0 0 * * *` UTC) in `vercel.json`, and configured `/sw.js` response headers (`Cache-Control: no-cache, no-store, must-revalidate`, `Content-Type: application/javascript; charset=utf-8`) in `next.config.ts` to support recurring bills (`/bills`), 1-tap `[Mark as Paid]`, and Web Push delivery.
 - Phase 1.5 ambient Deep Emerald Jade radial gradient backdrop (`AnimatedGradientBackground`) with hydration-safe `prefers-reduced-motion` handling on `/sign-in` and the Ledger Hero Summary Card.
 - Cross-harness dual-agent governance (`CLAUDE.md`, `.claude/agents/`, Antigravity thin wrappers, and `docs/team/HANDOFF.md`).
