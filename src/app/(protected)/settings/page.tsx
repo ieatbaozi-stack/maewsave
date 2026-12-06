@@ -1,6 +1,7 @@
 import { ChevronRight, KeyRound, ShieldCheck } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CategoriesManager } from "@/components/settings/categories-manager";
+import { PasskeyManagerCard } from "@/components/settings/passkey-manager-card";
 import { PreferencesControls } from "@/components/settings/preferences-controls";
 import { PushNotificationsCard } from "@/components/settings/push-notifications-card";
 import { WalletsManager } from "@/components/settings/wallets-manager";
@@ -31,6 +32,8 @@ export default async function SettingsPage() {
       <CategoriesManager initialCategories={overview.categories} locale={locale} />
 
       <PushNotificationsCard initialPushStatus={pushStatus} />
+
+      <PasskeyManagerCard />
 
       <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">

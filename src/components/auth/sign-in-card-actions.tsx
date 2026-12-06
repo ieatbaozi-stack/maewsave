@@ -1,11 +1,19 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, KeyRound, Mail } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Fingerprint,
+  KeyRound,
+  Mail,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
-type AuthErrorState =
+export type AuthErrorState =
   | {
       key:
         | "inviteRequiredError"
@@ -13,12 +21,96 @@ type AuthErrorState =
         | "invalidOtpError"
         | "otpDailyCapError"
         | "otpDeliveryUnavailableError"
+        | "passkeyCancelledError"
+        | "passkeyFailedError"
+        | "passkeyUnsupportedError"
         | "genericError";
     }
   | {
       key: "rateLimitedError";
       seconds: number;
     };
+
+export interface PasskeySignInResponse {
+  data: { session: unknown; user: unknown } | null;
+  error: {
+    status?: number;
+    code?: string;
+    message?: string;
+    retryAfterSec?: number;
+  } | null;
+}
+
+export async function runPasskeySignIn(params: {
+  isSupported: () => boolean;
+  signInPasskey: () => Promise<PasskeySignInResponse>;
+  navigate: (url: string) => void;
+}): Promise<{ ok: true } | { ok: false; errorState: AuthErrorState }> {
+  if (!params.isSupported()) {
+    return { ok: false, errorState: { key: "passkeyUnsupportedError" } };
+  }
+
+  const isCancel = (err: unknown): boolean => {
+    if (!err || typeof err !== "object") {
+      return false;
+    }
+    const rec = err as Record<string, unknown>;
+    const code = typeof rec.code === "string" ? rec.code.toUpperCase() : "";
+    const name = typeof rec.name === "string" ? rec.name : "";
+    const message =
+      typeof rec.message === "string" ? rec.message.toLowerCase() : "";
+    return (
+      code === "ERROR_CEREMONY_ABORTED" ||
+      code === "AUTH_CANCELLED" ||
+      code === "REGISTRATION_CANCELLED" ||
+      name === "AbortError" ||
+      name === "NotAllowedError" ||
+      message.includes("aborted") ||
+      message.includes("not allowed") ||
+      message.includes("cancelled") ||
+      message.includes("canceled")
+    );
+  };
+
+  try {
+    const response = await params.signInPasskey();
+    if (response?.error) {
+      const code =
+        typeof response.error.code === "string"
+          ? response.error.code.toUpperCase()
+          : "";
+      if (response.error.status === 429 || code === "RATE_LIMITED") {
+        const rawSeconds = response.error.retryAfterSec;
+        const seconds =
+          typeof rawSeconds === "number" &&
+          Number.isFinite(rawSeconds) &&
+          rawSeconds > 0
+            ? Math.ceil(rawSeconds)
+            : 60;
+        return {
+          ok: false,
+          errorState: { key: "rateLimitedError", seconds },
+        };
+      }
+      if (isCancel(response.error)) {
+        return { ok: false, errorState: { key: "passkeyCancelledError" } };
+      }
+      return { ok: false, errorState: { key: "passkeyFailedError" } };
+    }
+
+    if (response?.data) {
+      params.navigate("/");
+      return { ok: true };
+    }
+
+    return { ok: false, errorState: { key: "passkeyFailedError" } };
+  } catch (err) {
+    if (isCancel(err)) {
+      return { ok: false, errorState: { key: "passkeyCancelledError" } };
+    }
+    return { ok: false, errorState: { key: "passkeyFailedError" } };
+  }
+}
 
 interface SignInCardActionsProps {
   initialErrorCode?: string;
@@ -49,6 +141,7 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
   const t = useTranslations("auth");
 
   const [isGooglePending, setIsGooglePending] = useState(false);
+  const [isPasskeyPending, setIsPasskeyPending] = useState(false);
   const [errorState, setErrorState] = useState<AuthErrorState | null>(() =>
     classifyQueryErrorCode(initialErrorCode),
   );
@@ -170,7 +263,7 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
   }, [isCoolingDown]);
 
   async function handleGoogleSignIn() {
-    if (isCheckingInvite || isGooglePending) {
+    if (isCheckingInvite || isGooglePending || isPasskeyPending) {
       return;
     }
     setIsGooglePending(true);
@@ -203,6 +296,30 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
     } catch {
       setErrorState({ key: "genericError" });
       setIsGooglePending(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    if (isCheckingInvite || isGooglePending || isPasskeyPending) {
+      return;
+    }
+    setIsPasskeyPending(true);
+    setErrorState(null);
+
+    const outcome = await runPasskeySignIn({
+      isSupported: () =>
+        typeof window !== "undefined" &&
+        typeof window.PublicKeyCredential !== "undefined",
+      signInPasskey: () =>
+        authClient.signIn.passkey() as Promise<PasskeySignInResponse>,
+      navigate: (url) => {
+        window.location.assign(url);
+      },
+    });
+
+    if (!outcome.ok) {
+      setErrorState(outcome.errorState);
+      setIsPasskeyPending(false);
     }
   }
 
@@ -352,11 +469,23 @@ export function SignInCardActions({ initialErrorCode }: SignInCardActionsProps) 
 
       <button
         type="button"
-        disabled={isGooglePending || isCheckingInvite}
+        disabled={isGooglePending || isPasskeyPending || isCheckingInvite}
         onClick={handleGoogleSignIn}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-accent px-4 text-[15px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-60"
       >
         {isGooglePending ? t("signingIn") : t("continueWithGoogle")}
+      </button>
+
+      <button
+        type="button"
+        disabled={isGooglePending || isPasskeyPending || isCheckingInvite}
+        onClick={() => void handlePasskeySignIn()}
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-elevated px-4 text-[15px] font-semibold text-text-primary transition-colors hover:bg-surface active:opacity-85 disabled:opacity-60"
+      >
+        <Fingerprint className="h-5 w-5 shrink-0 text-brand-accent" aria-hidden="true" />
+        <span>
+          {isPasskeyPending ? t("signingInWithPasskey") : t("continueWithPasskey")}
+        </span>
       </button>
 
       <div className="flex items-center gap-3">
