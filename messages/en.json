@@ -202,6 +202,7 @@
     "confirmButton": "Confirm reconciliation",
     "confirmingButton": "Saving reconciliation...",
     "validationRowError": "Check highlighted items: amount must be > 0, merchant and date are required, and transfers need a destination wallet.",
+    "validationDuplicateLinkError": "Multiple rows cannot link to the same ledger transaction. Change one to Add New or Skip.",
     "confirmError": "Could not save reconciliation changes. Please try again.",
     "successTitle": "Reconciliation complete",
     "successLinked": "Linked",

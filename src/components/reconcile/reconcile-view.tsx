@@ -199,16 +199,24 @@ export function buildInitialReviewDrafts(
   });
 }
 
+export type ReconcileValidationErrorKey =
+  | "validationRowError"
+  | "validationDuplicateLinkError";
+
 export function validateAndBuildConfirmActions(
   drafts: readonly ReconcileDraftEntry[],
   walletId: string,
 ): {
   valid: boolean;
+  errorKey: ReconcileValidationErrorKey | null;
   invalidCandidateIds: Set<string>;
   actions: ReconcileConfirmActionInput[];
 } {
   const invalidCandidateIds = new Set<string>();
   const actions: ReconcileConfirmActionInput[] = [];
+  const seenLinkTargets = new Map<string, string>();
+  let hasDuplicateLink = false;
+  let hasRowError = false;
 
   for (const draft of drafts) {
     if (draft.action === "SKIP") {
@@ -222,8 +230,17 @@ export function validateAndBuildConfirmActions(
     if (draft.action === "LINK") {
       if (!draft.selectedTransactionId) {
         invalidCandidateIds.add(draft.candidateId);
+        hasRowError = true;
         continue;
       }
+      const existingOwner = seenLinkTargets.get(draft.selectedTransactionId);
+      if (existingOwner) {
+        hasDuplicateLink = true;
+        invalidCandidateIds.add(existingOwner);
+        invalidCandidateIds.add(draft.candidateId);
+        continue;
+      }
+      seenLinkTargets.set(draft.selectedTransactionId, draft.candidateId);
       actions.push({
         action: "LINK",
         candidateId: draft.candidateId,
@@ -248,6 +265,7 @@ export function validateAndBuildConfirmActions(
       !isTransferValid
     ) {
       invalidCandidateIds.add(draft.candidateId);
+      hasRowError = true;
       continue;
     }
 
@@ -267,10 +285,46 @@ export function validateAndBuildConfirmActions(
     });
   }
 
+  const errorKey: ReconcileValidationErrorKey | null = hasDuplicateLink
+    ? "validationDuplicateLinkError"
+    : hasRowError
+      ? "validationRowError"
+      : null;
+
   return {
     valid: invalidCandidateIds.size === 0,
+    errorKey,
     invalidCandidateIds,
     actions,
+  };
+}
+
+export function applyConfirmedBatchToState(
+  preview: ReconcileParseResult | null,
+  drafts: readonly ReconcileDraftEntry[],
+  confirmedCandidateIds: ReadonlySet<string>,
+): {
+  nextPreview: ReconcileParseResult | null;
+  nextDrafts: ReconcileDraftEntry[];
+} {
+  if (confirmedCandidateIds.size === 0) {
+    return {
+      nextPreview: preview,
+      nextDrafts: [...drafts],
+    };
+  }
+  return {
+    nextPreview: preview
+      ? {
+          ...preview,
+          items: preview.items.filter(
+            (item) => !confirmedCandidateIds.has(item.candidateId),
+          ),
+        }
+      : null,
+    nextDrafts: drafts.filter(
+      (draft) => !confirmedCandidateIds.has(draft.candidateId),
+    ),
   };
 }
 
@@ -327,6 +381,11 @@ export function ReconcileView({
     useState<ReconcileConfirmResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const partialConfirmTotalsRef = useRef<ReconcileConfirmResult>({
+    linkedCount: 0,
+    createdCount: 0,
+    skippedCount: 0,
+  });
 
   const categoryMap = useMemo(
     () => new Map(initialCategories.map((c) => [c.id, c])),
@@ -380,6 +439,11 @@ export function ReconcileView({
     }
     setPreview(null);
     setDrafts([]);
+    partialConfirmTotalsRef.current = {
+      linkedCount: 0,
+      createdCount: 0,
+      skippedCount: 0,
+    };
     setConfirmResult(null);
     setConfirmError(null);
   }
@@ -393,6 +457,11 @@ export function ReconcileView({
     setPreview(null);
     setDrafts([]);
     setInvalidCandidateIds(new Set());
+    partialConfirmTotalsRef.current = {
+      linkedCount: 0,
+      createdCount: 0,
+      skippedCount: 0,
+    };
     setConfirmResult(null);
     setConfirmError(null);
   }
@@ -463,6 +532,11 @@ export function ReconcileView({
 
       // Clear RAM-only password input as soon as statement parsing succeeds
       setPdfPassword("");
+      partialConfirmTotalsRef.current = {
+        linkedCount: 0,
+        createdCount: 0,
+        skippedCount: 0,
+      };
       setPreview(data.result);
       setDrafts(buildInitialReviewDrafts(data.result.items));
       setInvalidCandidateIds(new Set());
@@ -506,20 +580,35 @@ export function ReconcileView({
     const validation = validateAndBuildConfirmActions(drafts, preview.walletId);
     if (!validation.valid) {
       setInvalidCandidateIds(validation.invalidCandidateIds);
-      setConfirmError(t("validationRowError"));
+      setConfirmError(t(validation.errorKey ?? "validationRowError"));
       return;
     }
 
     setIsConfirming(true);
     setConfirmError(null);
 
-    try {
-      const aggregated: ReconcileConfirmResult = {
-        linkedCount: 0,
-        createdCount: 0,
-        skippedCount: 0,
-      };
+    const aggregated: ReconcileConfirmResult = {
+      linkedCount: partialConfirmTotalsRef.current.linkedCount,
+      createdCount: partialConfirmTotalsRef.current.createdCount,
+      skippedCount: partialConfirmTotalsRef.current.skippedCount,
+    };
+    const confirmedInAttempt = new Set<string>();
 
+    const persistPartialProgress = () => {
+      if (confirmedInAttempt.size === 0) {
+        return;
+      }
+      partialConfirmTotalsRef.current = { ...aggregated };
+      const { nextPreview, nextDrafts } = applyConfirmedBatchToState(
+        preview,
+        drafts,
+        confirmedInAttempt,
+      );
+      setPreview(nextPreview);
+      setDrafts(nextDrafts);
+    };
+
+    try {
       for (
         let offset = 0;
         offset < validation.actions.length;
@@ -543,6 +632,7 @@ export function ReconcileView({
           | null;
 
         if (!res.ok || !data?.result) {
+          persistPartialProgress();
           setConfirmError(t("confirmError"));
           return;
         }
@@ -550,11 +640,20 @@ export function ReconcileView({
         aggregated.linkedCount += data.result.linkedCount;
         aggregated.createdCount += data.result.createdCount;
         aggregated.skippedCount += data.result.skippedCount;
+        for (const action of batch) {
+          confirmedInAttempt.add(action.candidateId);
+        }
       }
 
+      partialConfirmTotalsRef.current = {
+        linkedCount: 0,
+        createdCount: 0,
+        skippedCount: 0,
+      };
       setConfirmResult(aggregated);
       router.refresh();
     } catch {
+      persistPartialProgress();
       setConfirmError(t("confirmError"));
     } finally {
       setIsConfirming(false);
@@ -711,6 +810,14 @@ export function ReconcileView({
                   setWalletId(event.target.value);
                   setPreview(null);
                   setDrafts([]);
+                  setParseErrorKey(null);
+                  setConfirmError(null);
+                  setInvalidCandidateIds(new Set());
+                  partialConfirmTotalsRef.current = {
+                    linkedCount: 0,
+                    createdCount: 0,
+                    skippedCount: 0,
+                  };
                 }}
                 className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
               >

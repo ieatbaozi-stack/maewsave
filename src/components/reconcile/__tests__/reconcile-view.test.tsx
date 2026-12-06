@@ -17,6 +17,7 @@ import type {
   SerializedWallet,
 } from "@/domain/ledger-types";
 import {
+  applyConfirmedBatchToState,
   buildInitialReviewDrafts,
   classifySelectedFiles,
   mapReconcileParseError,
@@ -383,6 +384,114 @@ describe("ReconcileView SSR and pure review helpers", () => {
       WALLET_BANK.id,
     );
     expect(invalidCheck.valid).toBe(false);
+    expect(invalidCheck.errorKey).toBe("validationRowError");
     expect(invalidCheck.invalidCandidateIds.has("cand-new")).toBe(true);
+  });
+
+  it("rejects duplicate LINK actions targeting the same ledger transactionId and filters confirmed chunks idempotently", () => {
+    const sharedTxId = "bbbb2222-2222-4222-8222-222222222222";
+    const dupDrafts = [
+      {
+        candidateId: "cand-1",
+        status: "POSSIBLE_MATCH" as const,
+        action: "LINK" as const,
+        selectedTransactionId: sharedTxId,
+        type: "EXPENSE" as const,
+        amountInput: "120.00",
+        merchant: "Merchant A",
+        transactionDate: "2026-12-03",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+      {
+        candidateId: "cand-2",
+        status: "POSSIBLE_MATCH" as const,
+        action: "LINK" as const,
+        selectedTransactionId: sharedTxId,
+        type: "EXPENSE" as const,
+        amountInput: "120.00",
+        merchant: "Merchant A",
+        transactionDate: "2026-12-04",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+      {
+        candidateId: "cand-3",
+        status: "NEW" as const,
+        action: "CREATE" as const,
+        selectedTransactionId: "",
+        type: "EXPENSE" as const,
+        amountInput: "50.00",
+        merchant: "Coffee",
+        transactionDate: "2026-12-05",
+        categoryId: "",
+        toWalletId: "",
+        note: "",
+      },
+    ];
+
+    const dupResult = validateAndBuildConfirmActions(dupDrafts, WALLET_BANK.id);
+    expect(dupResult.valid).toBe(false);
+    expect(dupResult.errorKey).toBe("validationDuplicateLinkError");
+    expect(Array.from(dupResult.invalidCandidateIds)).toEqual([
+      "cand-1",
+      "cand-2",
+    ]);
+
+    const { nextPreview, nextDrafts } = applyConfirmedBatchToState(
+      {
+        walletId: WALLET_BANK.id,
+        fileType: "csv",
+        totalExtractedCount: 3,
+        dedupRemovedCount: 0,
+        summary: { matchedCount: 0, possibleMatchCount: 2, newCount: 1 },
+        items: [
+          {
+            candidateId: "cand-1",
+            status: "POSSIBLE_MATCH",
+            candidate: {
+              rowIndex: 0,
+              batchIndex: 0,
+              type: "EXPENSE",
+              amountSatang: 12000,
+              transactionDate: "2026-12-03",
+              merchant: "Merchant A",
+              note: null,
+            },
+            matchedTransactionId: sharedTxId,
+            matchedTransaction: null,
+            dateDiffDays: 1,
+            candidates: [],
+          },
+          {
+            candidateId: "cand-3",
+            status: "NEW",
+            candidate: {
+              rowIndex: 2,
+              batchIndex: 0,
+              type: "EXPENSE",
+              amountSatang: 5000,
+              transactionDate: "2026-12-05",
+              merchant: "Coffee",
+              note: null,
+            },
+            matchedTransactionId: null,
+            matchedTransaction: null,
+            dateDiffDays: null,
+            candidates: [],
+          },
+        ],
+        usedAiFallback: false,
+      },
+      dupDrafts,
+      new Set(["cand-1", "cand-2"]),
+    );
+
+    expect(nextPreview?.items.map((item) => item.candidateId)).toEqual([
+      "cand-3",
+    ]);
+    expect(nextDrafts.map((draft) => draft.candidateId)).toEqual(["cand-3"]);
   });
 });
