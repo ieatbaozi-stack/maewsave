@@ -6,6 +6,8 @@ import {
   getSecondsUntilNextUtcMidnight,
   getUtcDateKey,
   hashRateLimitSubject,
+  RATE_LIMIT_RULES,
+  resolvePasskeyRateLimitRule,
 } from "@/domain/rate-limit";
 
 describe("rate-limit domain logic", () => {
@@ -32,5 +34,30 @@ describe("rate-limit domain logic", () => {
     expect(calculateRetryAfterSeconds(new Date("2026-11-25T12:00:45.200Z"), now)).toBe(46);
     expect(calculateRetryAfterSeconds(now, now)).toBe(1);
     expect(calculateRetryAfterSeconds(new Date("2026-11-25T11:59:00.000Z"), now)).toBe(1);
+  });
+
+  it("maps /passkey/* auth paths to dedicated IP rate-limit rules", () => {
+    expect(resolvePasskeyRateLimitRule("/passkey/generate-authenticate-options")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_AUTH_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/verify-authentication")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_AUTH_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/generate-register-options")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_REGISTER_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/verify-registration")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_REGISTER_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/delete-passkey")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_MUTATION_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/update-passkey")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_MUTATION_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/passkey/list-user-passkeys")).toBe(
+      RATE_LIMIT_RULES.PASSKEY_MUTATION_IP,
+    );
+    expect(resolvePasskeyRateLimitRule("/sign-in/social")).toBeNull();
   });
 });

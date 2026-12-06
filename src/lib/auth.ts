@@ -1,11 +1,17 @@
+import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { getDb } from "@/db";
+import { getDb, type Database } from "@/db";
 import * as schema from "@/db/schema";
 import { normalizeEmailAddress } from "@/domain/otp";
-import { buildRateLimitKey } from "@/domain/rate-limit";
+import {
+  buildRateLimitKey,
+  resolvePasskeyRateLimitRule,
+  type RateLimitRule,
+} from "@/domain/rate-limit";
+import { resolveWebAuthnConfig } from "@/domain/webauthn";
 import { inviteOtpPlugin } from "@/lib/auth-plugins/otp-plugin";
 import { getServerEnv } from "@/lib/env";
 import {
@@ -21,11 +27,41 @@ import {
 import { consumeInviteCodeAtomically } from "@/services/invitations";
 import { consumeRateLimit } from "@/services/rate-limit";
 
-const OAUTH_SIGNIN_IP_LIMIT = {
+const OAUTH_SIGNIN_IP_LIMIT: RateLimitRule = {
   scope: "oauth:signin:ip",
   max: 20,
   windowSec: 600,
-} as const;
+};
+
+async function enforceAuthIpRateLimit(
+  db: Database,
+  reqHeaders: Headers,
+  rule: RateLimitRule,
+  message: string,
+): Promise<void> {
+  const clientIp = extractClientIp(reqHeaders);
+  const limit = await consumeRateLimit(db, {
+    key: buildRateLimitKey(rule.scope, clientIp),
+    max: rule.max,
+    windowSec: rule.windowSec,
+  });
+  if (!limit.allowed) {
+    // Pass headers via 3rd APIError argument so better-call toResponse() emits them on 429
+    throw new APIError(
+      "TOO_MANY_REQUESTS",
+      {
+        code: "RATE_LIMITED",
+        message,
+        retryAfterSec: limit.retryAfterSec,
+      },
+      {
+        "X-Retry-After": String(limit.retryAfterSec),
+        "Retry-After": String(limit.retryAfterSec),
+        "Cache-Control": "no-store, private",
+      },
+    );
+  }
+}
 
 const DISABLED_AUTH_PATHS = [
   "/sign-up/email",
@@ -53,6 +89,11 @@ function createAuthInstance() {
   const db = getDb();
   const isProd = env.NODE_ENV === "production";
   const sessionExpiresInSeconds = env.SESSION_MAX_AGE_DAYS * 24 * 60 * 60;
+  const webAuthnConfig = resolveWebAuthnConfig({
+    rpId: env.WEBAUTHN_RP_ID,
+    origin: env.WEBAUTHN_ORIGIN,
+    betterAuthUrl: env.BETTER_AUTH_URL,
+  });
   const ipAddressHeaders =
     process.env.VERCEL === "1"
       ? ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"]
@@ -114,6 +155,7 @@ function createAuthInstance() {
       },
     },
     advanced: {
+      disableOriginCheck: false,
       useSecureCookies: isProd,
       ipAddress: {
         ipAddressHeaders,
@@ -126,34 +168,31 @@ function createAuthInstance() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        const reqHeaders = ctx.headers ?? ctx.request?.headers ?? new Headers();
+
+        // Enforce DB-backed serverless rate limit on all /passkey/* endpoints
+        const passkeyRule = resolvePasskeyRateLimitRule(ctx.path);
+        if (passkeyRule) {
+          await enforceAuthIpRateLimit(
+            db,
+            reqHeaders,
+            passkeyRule,
+            "Too many passkey requests.",
+          );
+          return;
+        }
+
         if (ctx.path !== "/sign-in/social") {
           return;
         }
 
         // Enforce DB-backed serverless rate limit on Google OAuth sign-in initiation
-        const reqHeaders = ctx.headers ?? ctx.request?.headers ?? new Headers();
-        const clientIp = extractClientIp(reqHeaders);
-        const limit = await consumeRateLimit(db, {
-          key: buildRateLimitKey(OAUTH_SIGNIN_IP_LIMIT.scope, clientIp),
-          max: OAUTH_SIGNIN_IP_LIMIT.max,
-          windowSec: OAUTH_SIGNIN_IP_LIMIT.windowSec,
-        });
-        if (!limit.allowed) {
-          // Pass headers via 3rd APIError argument so better-call toResponse() emits them on 429
-          throw new APIError(
-            "TOO_MANY_REQUESTS",
-            {
-              code: "RATE_LIMITED",
-              message: "Too many sign-in attempts.",
-              retryAfterSec: limit.retryAfterSec,
-            },
-            {
-              "X-Retry-After": String(limit.retryAfterSec),
-              "Retry-After": String(limit.retryAfterSec),
-              "Cache-Control": "no-store, private",
-            },
-          );
-        }
+        await enforceAuthIpRateLimit(
+          db,
+          reqHeaders,
+          OAUTH_SIGNIN_IP_LIMIT,
+          "Too many sign-in attempts.",
+        );
 
         // Strip caller-supplied OAuth overrides so openid/email/profile + prompt=select_account cannot be bypassed
         if (ctx.body && typeof ctx.body === "object") {
@@ -269,7 +308,16 @@ function createAuthInstance() {
         },
       },
     },
-    plugins: [inviteOtpPlugin(), nextCookies()],
+    plugins: [
+      inviteOtpPlugin(),
+      passkey({
+        ...webAuthnConfig,
+        registration: {
+          requireSession: true,
+        },
+      }),
+      nextCookies(),
+    ],
   });
 }
 
@@ -282,4 +330,8 @@ export function getAuth(): AuthInstance {
     cachedAuth = createAuthInstance();
   }
   return cachedAuth;
+}
+
+export function resetAuthCache(): void {
+  cachedAuth = null;
 }

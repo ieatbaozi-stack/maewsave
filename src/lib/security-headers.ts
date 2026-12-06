@@ -64,7 +64,8 @@ export function getSecurityHeaders(options: SecurityHeaderOptions = {}): Securit
     },
     {
       key: "Permissions-Policy",
-      value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+      value:
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-create=(self), publickey-credentials-get=(self)",
     },
   ];
 
