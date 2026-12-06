@@ -66,19 +66,46 @@ export function serializeTransaction(row: Transaction): SerializedTransaction {
   };
 }
 
-async function assertUserOwnsWallet(
-  db: Database,
-  userId: string,
-  walletId: string,
-  allowInactiveId?: string | null,
-): Promise<void> {
-  const rows = await db
+type WalletOwnershipRow = { id: string; isActive: boolean };
+type CategoryOwnershipRow = { id: string; type: "INCOME" | "EXPENSE" };
+
+// Non-awaited query builders so ownership reads compose into a single Neon HTTP db.batch([...])
+function buildWalletOwnershipQuery(db: Database, userId: string, walletId: string) {
+  return db
     .select({ id: wallets.id, isActive: wallets.isActive })
     .from(wallets)
     .where(and(eq(wallets.id, walletId), eq(wallets.userId, userId)))
     .limit(1);
+}
 
-  const found = rows[0];
+function buildCategoryOwnershipQuery(db: Database, userId: string, categoryId: string) {
+  return db
+    .select({ id: categories.id, type: categories.type })
+    .from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
+    .limit(1);
+}
+
+function buildExistingTransactionOwnershipQuery(
+  db: Database,
+  userId: string,
+  transactionId: string,
+) {
+  return db
+    .select({
+      id: transactions.id,
+      walletId: transactions.walletId,
+      toWalletId: transactions.toWalletId,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+    .limit(1);
+}
+
+function assertOwnedWalletRow(
+  found: WalletOwnershipRow | undefined,
+  allowInactiveId?: string | null,
+): void {
   if (!found) {
     throw new FinanceServiceError("NOT_FOUND", "Wallet not found", 404);
   }
@@ -91,19 +118,10 @@ async function assertUserOwnsWallet(
   }
 }
 
-async function assertUserOwnsCategoryForType(
-  db: Database,
-  userId: string,
-  categoryId: string,
+function assertOwnedCategoryRowForType(
+  found: CategoryOwnershipRow | undefined,
   expectedType: "INCOME" | "EXPENSE",
-): Promise<void> {
-  const rows = await db
-    .select({ id: categories.id, type: categories.type })
-    .from(categories)
-    .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
-    .limit(1);
-
-  const found = rows[0];
+): void {
   if (!found) {
     throw new FinanceServiceError("NOT_FOUND", "Category not found", 404);
   }
@@ -114,6 +132,104 @@ async function assertUserOwnsCategoryForType(
       400,
     );
   }
+}
+
+function parseValidatedTransactionRefs(input: TransactionWriteInput): {
+  toWalletId: string | null;
+  categoryId: string | null;
+} {
+  if (input.type === "TRANSFER") {
+    if (!input.toWalletId || input.toWalletId === input.walletId) {
+      throw new FinanceServiceError(
+        "VALIDATION_ERROR",
+        "Transfer requires a distinct destination wallet",
+        400,
+      );
+    }
+    return { toWalletId: input.toWalletId, categoryId: null };
+  }
+  return { toWalletId: null, categoryId: input.categoryId ?? null };
+}
+
+async function validateTransactionWriteOwnership(
+  db: Database,
+  userId: string,
+  input: TransactionWriteInput,
+  options?: { transactionId?: string },
+): Promise<{ toWalletId: string | null; categoryId: string | null }> {
+  const { toWalletId, categoryId } = parseValidatedTransactionRefs(input);
+
+  let existing:
+    | { id: string; walletId: string; toWalletId: string | null }
+    | undefined;
+  let walletRow: WalletOwnershipRow | undefined;
+  let toWalletRow: WalletOwnershipRow | undefined;
+  let categoryRow: CategoryOwnershipRow | undefined;
+
+  if (options?.transactionId !== undefined) {
+    const existingQuery = buildExistingTransactionOwnershipQuery(
+      db,
+      userId,
+      options.transactionId,
+    );
+    const walletQuery = buildWalletOwnershipQuery(db, userId, input.walletId);
+    if (input.type === "TRANSFER" && toWalletId) {
+      const [existingRows, walletRows, toWalletRows] = await db.batch([
+        existingQuery,
+        walletQuery,
+        buildWalletOwnershipQuery(db, userId, toWalletId),
+      ]);
+      existing = existingRows[0];
+      walletRow = walletRows[0];
+      toWalletRow = toWalletRows[0];
+    } else if (input.type !== "TRANSFER" && categoryId) {
+      const [existingRows, walletRows, categoryRows] = await db.batch([
+        existingQuery,
+        walletQuery,
+        buildCategoryOwnershipQuery(db, userId, categoryId),
+      ]);
+      existing = existingRows[0];
+      walletRow = walletRows[0];
+      categoryRow = categoryRows[0];
+    } else {
+      const [existingRows, walletRows] = await db.batch([existingQuery, walletQuery]);
+      existing = existingRows[0];
+      walletRow = walletRows[0];
+    }
+
+    if (!existing) {
+      throw new FinanceServiceError("NOT_FOUND", "Transaction not found", 404);
+    }
+  } else {
+    const walletQuery = buildWalletOwnershipQuery(db, userId, input.walletId);
+    if (input.type === "TRANSFER" && toWalletId) {
+      const [walletRows, toWalletRows] = await db.batch([
+        walletQuery,
+        buildWalletOwnershipQuery(db, userId, toWalletId),
+      ]);
+      walletRow = walletRows[0];
+      toWalletRow = toWalletRows[0];
+    } else if (input.type !== "TRANSFER" && categoryId) {
+      const [walletRows, categoryRows] = await db.batch([
+        walletQuery,
+        buildCategoryOwnershipQuery(db, userId, categoryId),
+      ]);
+      walletRow = walletRows[0];
+      categoryRow = categoryRows[0];
+    } else {
+      const [walletRows] = await db.batch([walletQuery]);
+      walletRow = walletRows[0];
+    }
+  }
+
+  assertOwnedWalletRow(walletRow, existing?.walletId);
+  if (input.type === "TRANSFER") {
+    assertOwnedWalletRow(toWalletRow, existing?.toWalletId);
+  } else if (categoryId) {
+    assertOwnedCategoryRowForType(categoryRow, input.type);
+  }
+
+  return { toWalletId, categoryId };
 }
 
 // Non-awaited query builder so callers can compose it into a Neon HTTP db.batch([...])
@@ -408,28 +524,11 @@ export async function createTransaction(
   userId: string,
   input: TransactionWriteInput,
 ): Promise<SerializedTransaction> {
-  await assertUserOwnsWallet(db, userId, input.walletId);
-
-  let toWalletId: string | null = null;
-  let categoryId: string | null = null;
-
-  if (input.type === "TRANSFER") {
-    if (!input.toWalletId || input.toWalletId === input.walletId) {
-      throw new FinanceServiceError(
-        "VALIDATION_ERROR",
-        "Transfer requires a distinct destination wallet",
-        400,
-      );
-    }
-    await assertUserOwnsWallet(db, userId, input.toWalletId);
-    toWalletId = input.toWalletId;
-    categoryId = null;
-  } else {
-    if (input.categoryId) {
-      await assertUserOwnsCategoryForType(db, userId, input.categoryId, input.type);
-      categoryId = input.categoryId;
-    }
-  }
+  const { toWalletId, categoryId } = await validateTransactionWriteOwnership(
+    db,
+    userId,
+    input,
+  );
 
   try {
     const rows = await db
@@ -472,41 +571,12 @@ export async function updateTransaction(
   transactionId: string,
   input: TransactionWriteInput,
 ): Promise<SerializedTransaction> {
-  const existingRows = await db
-    .select()
-    .from(transactions)
-    .where(
-      and(eq(transactions.id, transactionId), eq(transactions.userId, userId)),
-    )
-    .limit(1);
-
-  const existing = existingRows[0];
-  if (!existing) {
-    throw new FinanceServiceError("NOT_FOUND", "Transaction not found", 404);
-  }
-
-  await assertUserOwnsWallet(db, userId, input.walletId, existing.walletId);
-
-  let toWalletId: string | null = null;
-  let categoryId: string | null = null;
-
-  if (input.type === "TRANSFER") {
-    if (!input.toWalletId || input.toWalletId === input.walletId) {
-      throw new FinanceServiceError(
-        "VALIDATION_ERROR",
-        "Transfer requires a distinct destination wallet",
-        400,
-      );
-    }
-    await assertUserOwnsWallet(db, userId, input.toWalletId, existing.toWalletId);
-    toWalletId = input.toWalletId;
-    categoryId = null;
-  } else {
-    if (input.categoryId) {
-      await assertUserOwnsCategoryForType(db, userId, input.categoryId, input.type);
-      categoryId = input.categoryId;
-    }
-  }
+  const { toWalletId, categoryId } = await validateTransactionWriteOwnership(
+    db,
+    userId,
+    input,
+    { transactionId },
+  );
 
   try {
     const updatedRows = await db

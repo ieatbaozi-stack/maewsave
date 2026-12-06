@@ -19,6 +19,8 @@ vi.mock("web-push", () => ({
 }));
 
 import {
+  buildPushStatusFromCount,
+  buildPushSubscriptionCountQuery,
   deletePushSubscription,
   getPushStatus,
   isPublicUnicastIp,
@@ -286,5 +288,35 @@ describe("src/services/push", () => {
       code: "NO_PUSH_SUBSCRIPTIONS",
       status: 400,
     });
+  });
+
+  it("buildPushStatusFromCount and buildPushSubscriptionCountQuery support db.batch composition", async () => {
+    expect(buildPushStatusFromCount(3)).toEqual({
+      configured: true,
+      vapidPublicKey: TEST_VAPID_PUBLIC_KEY,
+      subscriptionCount: 3,
+      hasSubscription: true,
+    });
+
+    expect(buildPushStatusFromCount(-2)).toEqual({
+      configured: true,
+      vapidPublicKey: TEST_VAPID_PUBLIC_KEY,
+      subscriptionCount: 0,
+      hasSubscription: false,
+    });
+
+    expect(buildPushStatusFromCount(Number.NaN)).toEqual({
+      configured: true,
+      vapidPublicKey: TEST_VAPID_PUBLIC_KEY,
+      subscriptionCount: 0,
+      hasSubscription: false,
+    });
+
+    const db = {
+      select: createSelectChain([[{ total: 4 }]]),
+    } as unknown as Database;
+
+    const rows = await buildPushSubscriptionCountQuery(db, USER_1);
+    expect(rows).toEqual([{ total: 4 }]);
   });
 });

@@ -263,23 +263,35 @@ export function isWebPushConfigured(): boolean {
   return getPushVapidConfig().configured;
 }
 
+// Non-awaited query builder so callers can compose push subscription counts into db.batch([...])
+export function buildPushSubscriptionCountQuery(db: Database, userId: string) {
+  return db
+    .select({ total: count() })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId));
+}
+
+export function buildPushStatusFromCount(subscriptionCount: number): PushStatus {
+  const config = getPushVapidConfig();
+  const normalizedCount =
+    Number.isFinite(subscriptionCount) && subscriptionCount > 0
+      ? Math.trunc(subscriptionCount)
+      : 0;
+
+  return {
+    configured: config.configured,
+    vapidPublicKey: config.publicKey,
+    subscriptionCount: normalizedCount,
+    hasSubscription: normalizedCount > 0,
+  };
+}
+
 export async function getPushStatus(
   db: Database,
   userId: string,
 ): Promise<PushStatus> {
-  const config = getPushVapidConfig();
-  const rows = await db
-    .select({ total: count() })
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.userId, userId));
-
-  const subscriptionCount = Number(rows[0]?.total ?? 0);
-  return {
-    configured: config.configured,
-    vapidPublicKey: config.publicKey,
-    subscriptionCount,
-    hasSubscription: subscriptionCount > 0,
-  };
+  const rows = await buildPushSubscriptionCountQuery(db, userId);
+  return buildPushStatusFromCount(Number(rows[0]?.total ?? 0));
 }
 
 export async function upsertPushSubscription(
@@ -299,10 +311,7 @@ export async function upsertPushSubscription(
     .limit(1);
 
   if (!existingForEndpoint[0]) {
-    const countRows = await db
-      .select({ total: count() })
-      .from(pushSubscriptions)
-      .where(eq(pushSubscriptions.userId, userId));
+    const countRows = await buildPushSubscriptionCountQuery(db, userId);
     if (Number(countRows[0]?.total ?? 0) >= MAX_PUSH_SUBSCRIPTIONS_PER_USER) {
       throw new FinanceServiceError(
         "LIMIT_REACHED",
