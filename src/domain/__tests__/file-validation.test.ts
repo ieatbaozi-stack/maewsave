@@ -244,5 +244,25 @@ describe("src/domain/file-validation", () => {
       allowedKinds: ["jpeg", "png"],
     });
     expect(emptyMimePng.ok).toBe(true);
+
+    // Reject SVG/script preceded by leading whitespace and HTML comments
+    const commentedSvg = new TextEncoder().encode(
+      '  <!-- benign comment -->\n<!-- another --><svg onload="alert(1)"></svg>',
+    );
+    expect(detectFileMagicBytes(commentedSvg)).toBe("svg");
+    expect(
+      validateUploadFile({
+        name: "disguised.csv",
+        mimeType: "text/csv",
+        bytes: commentedSvg,
+        allowedKinds: ["csv"],
+      }).ok,
+    ).toBe(false);
+
+    const commentedScript = new TextEncoder().encode(
+      "<!-- preamble --> <script>alert(1)</script>",
+    );
+    expect(detectFileMagicBytes(commentedScript)).toBe("html");
+    expect(decodeCsvBytesToText(commentedScript).ok).toBe(false);
   });
 });

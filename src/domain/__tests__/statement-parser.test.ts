@@ -190,4 +190,60 @@ describe("src/domain/statement-parser", () => {
     });
     expect(parsed[1]?.merchant).toHaveLength(120);
   });
+
+  it("handles compound headers like Credit Card and Thai รายการใช้จ่าย without misclassifying as debit/credit columns", () => {
+    const enCompoundCsv = [
+      "Date,Credit Card,Description,Amount",
+      "2026-11-25,Card A,Coffee House,65.50",
+      "2026-11-26,Card A,Refund,-10.00",
+    ].join("\n");
+
+    expect(parseCsvStatementTransactions(enCompoundCsv)).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 6_550,
+        transactionDate: "2026-11-25",
+        merchant: "Coffee House",
+        note: null,
+      },
+      {
+        rowIndex: 1,
+        batchIndex: 0,
+        type: "EXPENSE",
+        amountSatang: 1_000,
+        transactionDate: "2026-11-26",
+        merchant: "Refund",
+        note: null,
+      },
+    ]);
+
+    const thCompoundCsv = [
+      "วันที่,รายการใช้จ่าย,จำนวนเงิน",
+      "25/11/2569,กาแฟเย็น,-75.00",
+      "26/11/2569,โอนเข้า,+500.00",
+    ].join("\n");
+
+    expect(parseCsvStatementTransactions(thCompoundCsv)).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "EXPENSE",
+        amountSatang: 7_500,
+        transactionDate: "2026-11-25",
+        merchant: "กาแฟเย็น",
+        note: null,
+      },
+      {
+        rowIndex: 1,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 50_000,
+        transactionDate: "2026-11-26",
+        merchant: "โอนเข้า",
+        note: null,
+      },
+    ]);
+  });
 });

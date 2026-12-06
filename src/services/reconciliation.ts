@@ -142,6 +142,11 @@ async function extractTextFromPdfInRam(
       } catch {
         // Ignore cleanup errors on proxy disposal
       }
+      try {
+        await proxy.loadingTask?.destroy?.();
+      } catch {
+        // Ignore loadingTask destroy errors
+      }
     }
   }
 }

@@ -215,15 +215,33 @@ function normalizeHeaderCell(cell: string): string {
   return cell.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-function matchesHeaderAlias(
+const NON_DIRECTION_HEADER_TERMS = [
+  "credit card",
+  "debit card",
+  "card",
+  "รายการ",
+  "ผู้รับ",
+  "description",
+  "merchant",
+  "detail",
+] as const;
+
+function hasExactHeaderAlias(
   normalized: string,
   exactAliases: readonly string[],
+): boolean {
+  return exactAliases.includes(normalized);
+}
+
+function hasSubstringHeaderAlias(
+  normalized: string,
   containsAliases: readonly string[],
 ): boolean {
-  if (exactAliases.includes(normalized)) {
-    return true;
-  }
   return containsAliases.some((alias) => normalized.includes(alias));
+}
+
+function isExcludedFromDirectionMatch(normalized: string): boolean {
+  return NON_DIRECTION_HEADER_TERMS.some((term) => normalized.includes(term));
 }
 
 function detectStatementColumns(rows: readonly string[][]): DetectedColumns | null {
@@ -237,7 +255,9 @@ function detectStatementColumns(rows: readonly string[][]): DetectedColumns | nu
     let creditCol = -1;
     let amountCol = -1;
     let typeCol = -1;
+    const claimedCols = new Set<number>();
 
+    // Pass 1: Evaluate exact alias matches across all columns first
     for (let colIdx = 0; colIdx < row.length; colIdx += 1) {
       const h = normalizeHeaderCell(row[colIdx] ?? "");
       if (!h) {
@@ -246,80 +266,158 @@ function detectStatementColumns(rows: readonly string[][]): DetectedColumns | nu
 
       if (
         dateCol === -1 &&
-        matchesHeaderAlias(
-          h,
-          ["date", "trans date", "transaction date", "posting date", "วันที่", "วัน/เวลา", "วันที่ทำรายการ"],
-          ["transaction date", "posting date", "วันที่"],
-        )
+        hasExactHeaderAlias(h, [
+          "date",
+          "trans date",
+          "transaction date",
+          "posting date",
+          "วันที่",
+          "วัน/เวลา",
+          "วันที่ทำรายการ",
+        ])
       ) {
         dateCol = colIdx;
+        claimedCols.add(colIdx);
         continue;
       }
 
       if (
         debitCol === -1 &&
-        matchesHeaderAlias(
-          h,
-          ["debit", "withdrawal", "withdraw", "paid out", "dr", "ถอน", "จ่าย", "เดบิต"],
-          ["withdrawal", "debit", "ยอดถอน", "ถอน", "จ่าย"],
-        )
+        hasExactHeaderAlias(h, [
+          "debit",
+          "withdrawal",
+          "withdraw",
+          "paid out",
+          "dr",
+          "ถอน",
+          "จ่าย",
+          "เดบิต",
+        ])
       ) {
         debitCol = colIdx;
+        claimedCols.add(colIdx);
         continue;
       }
 
       if (
         creditCol === -1 &&
-        matchesHeaderAlias(
-          h,
-          ["credit", "deposit", "paid in", "cr", "ฝาก", "รับ", "เครดิต"],
-          ["deposit", "credit", "ยอดฝาก", "ฝาก", "รับ"],
-        )
+        hasExactHeaderAlias(h, [
+          "credit",
+          "deposit",
+          "paid in",
+          "cr",
+          "ฝาก",
+          "รับ",
+          "เครดิต",
+        ])
       ) {
         creditCol = colIdx;
+        claimedCols.add(colIdx);
         continue;
       }
 
       if (
         amountCol === -1 &&
-        matchesHeaderAlias(
-          h,
-          ["amount", "transaction amount", "amt", "จำนวนเงิน", "ยอดเงิน", "มูลค่า"],
-          ["amount", "จำนวนเงิน", "ยอดเงิน"],
-        )
+        hasExactHeaderAlias(h, [
+          "amount",
+          "transaction amount",
+          "amt",
+          "จำนวนเงิน",
+          "ยอดเงิน",
+          "มูลค่า",
+        ])
       ) {
         amountCol = colIdx;
+        claimedCols.add(colIdx);
         continue;
       }
 
       if (
         descriptionCol === -1 &&
-        matchesHeaderAlias(
-          h,
-          [
-            "description",
-            "merchant",
-            "details",
-            "detail",
-            "particulars",
-            "memo",
-            "narrative",
-            "รายการ",
-            "รายละเอียด",
-            "ชื่อร้าน",
-          ],
-          ["description", "merchant", "detail", "รายการ", "รายละเอียด"],
-        )
+        hasExactHeaderAlias(h, [
+          "description",
+          "merchant",
+          "details",
+          "detail",
+          "particulars",
+          "memo",
+          "narrative",
+          "รายการ",
+          "รายละเอียด",
+          "ชื่อร้าน",
+        ])
       ) {
         descriptionCol = colIdx;
+        claimedCols.add(colIdx);
+        continue;
+      }
+
+      if (typeCol === -1 && hasExactHeaderAlias(h, ["type", "dr/cr", "ประเภท"])) {
+        typeCol = colIdx;
+        claimedCols.add(colIdx);
+      }
+    }
+
+    // Pass 2: Fallback to substring aliases on unclaimed columns with description priority & compound guards
+    for (let colIdx = 0; colIdx < row.length; colIdx += 1) {
+      if (claimedCols.has(colIdx)) {
+        continue;
+      }
+      const h = normalizeHeaderCell(row[colIdx] ?? "");
+      if (!h) {
         continue;
       }
 
       if (
-        typeCol === -1 &&
-        matchesHeaderAlias(h, ["type", "dr/cr", "ประเภท"], [])
+        dateCol === -1 &&
+        hasSubstringHeaderAlias(h, ["transaction date", "posting date", "วันที่"])
       ) {
-        typeCol = colIdx;
+        dateCol = colIdx;
+        claimedCols.add(colIdx);
+        continue;
+      }
+
+      if (
+        descriptionCol === -1 &&
+        hasSubstringHeaderAlias(h, [
+          "description",
+          "merchant",
+          "detail",
+          "รายการ",
+          "รายละเอียด",
+        ])
+      ) {
+        descriptionCol = colIdx;
+        claimedCols.add(colIdx);
+        continue;
+      }
+
+      if (!isExcludedFromDirectionMatch(h)) {
+        if (
+          debitCol === -1 &&
+          hasSubstringHeaderAlias(h, ["withdrawal", "debit", "ยอดถอน", "ถอน", "จ่าย"])
+        ) {
+          debitCol = colIdx;
+          claimedCols.add(colIdx);
+          continue;
+        }
+
+        if (
+          creditCol === -1 &&
+          hasSubstringHeaderAlias(h, ["deposit", "credit", "ยอดฝาก", "ฝาก", "รับ"])
+        ) {
+          creditCol = colIdx;
+          claimedCols.add(colIdx);
+          continue;
+        }
+      }
+
+      if (
+        amountCol === -1 &&
+        hasSubstringHeaderAlias(h, ["amount", "จำนวนเงิน", "ยอดเงิน"])
+      ) {
+        amountCol = colIdx;
+        claimedCols.add(colIdx);
       }
     }
 

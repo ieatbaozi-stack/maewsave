@@ -264,4 +264,55 @@ describe("src/domain/reconciliation", () => {
     expect(items[1]?.status).toBe("MATCHED");
     expect(items[1]?.matchedTransactionId).toBe("tx-exact");
   });
+
+  it("preserves Thai combining vowels and tone marks so distinct Thai merchants are not falsely deduplicated", () => {
+    const rows: StatementCandidateRow[] = [
+      makeRow({
+        rowIndex: 0,
+        batchIndex: 0,
+        transactionDate: "2026-11-25",
+        amountSatang: 10_000,
+        merchant: "ซื้อ กาแฟ",
+      }),
+      makeRow({
+        rowIndex: 1,
+        batchIndex: 0,
+        transactionDate: "2026-11-25",
+        amountSatang: 10_000,
+        merchant: "ปู ทะเล",
+      }),
+      // Distinct merchant in batch 1 ("ซื้อ ตั๋ว" != "ซื้อ กาแฟ", "ปู่ ใจดี" != "ปู ทะเล") -> must NOT dedup
+      makeRow({
+        rowIndex: 0,
+        batchIndex: 1,
+        transactionDate: "2026-11-25",
+        amountSatang: 10_000,
+        merchant: "ซื้อ ตั๋ว",
+      }),
+      makeRow({
+        rowIndex: 1,
+        batchIndex: 1,
+        transactionDate: "2026-11-25",
+        amountSatang: 10_000,
+        merchant: "ปู่ ใจดี",
+      }),
+      // True overlapping Thai merchant in batch 1 -> MUST dedup
+      makeRow({
+        rowIndex: 2,
+        batchIndex: 1,
+        transactionDate: "2026-11-25",
+        amountSatang: 10_000,
+        merchant: "ซื้อ กาแฟ สด",
+      }),
+    ];
+
+    const dedup = deduplicateStatementRows(rows);
+    expect(dedup.dedupRemovedCount).toBe(1);
+    expect(dedup.rows.map((r) => r.merchant)).toEqual([
+      "ซื้อ กาแฟ",
+      "ปู ทะเล",
+      "ซื้อ ตั๋ว",
+      "ปู่ ใจดี",
+    ]);
+  });
 });

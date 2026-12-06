@@ -129,7 +129,11 @@ function stripUtf8BomPrefix(bytes: Uint8Array): Uint8Array {
   return bytes;
 }
 
-function readAsciiPreview(bytes: Uint8Array, maxBytes = 512): string {
+function stripLeadingWhitespaceAndComments(text: string): string {
+  return text.replace(/^(?:\s|<!--[\s\S]*?-->)+/g, "").toLowerCase();
+}
+
+function readAsciiPreview(bytes: Uint8Array, maxBytes = 2048): string {
   const slice = stripUtf8BomPrefix(bytes).subarray(0, maxBytes);
   let out = "";
   for (let i = 0; i < slice.length; i += 1) {
@@ -139,10 +143,11 @@ function readAsciiPreview(bytes: Uint8Array, maxBytes = 512): string {
     }
     out += String.fromCharCode(code);
   }
-  return out.trimStart().toLowerCase();
+  return stripLeadingWhitespaceAndComments(out);
 }
 
-function hasActiveMarkupPrefix(trimmedLowerText: string): boolean {
+function hasActiveMarkupPrefix(text: string): boolean {
+  const trimmedLowerText = stripLeadingWhitespaceAndComments(text);
   return (
     trimmedLowerText.startsWith("<svg") ||
     trimmedLowerText.startsWith("<html") ||

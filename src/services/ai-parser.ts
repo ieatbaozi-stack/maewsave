@@ -153,7 +153,7 @@ function requireGeminiApiKey(): string {
 export function wrapUntrustedData(rawText: string): string {
   const sanitized = rawText
     .slice(0, MAX_UNTRUSTED_TEXT_CHARS)
-    .replace(/<\/?UNTRUSTED_DATA>/gi, "[UNTRUSTED_DELIMITER]");
+    .replace(/<\/?UNTRUSTED_DATA\s*>/gi, "[UNTRUSTED_DELIMITER]");
   return `<UNTRUSTED_DATA>\n${sanitized}\n</UNTRUSTED_DATA>`;
 }
 

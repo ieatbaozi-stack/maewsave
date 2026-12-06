@@ -20,7 +20,7 @@ export interface ReconcileStatementOptions {
 function normalizeMerchantText(merchant: string): string {
   return merchant
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

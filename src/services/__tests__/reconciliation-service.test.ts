@@ -181,7 +181,11 @@ describe("src/services/reconciliation", () => {
 
     // Unlocked PDF path
     const cleanupMock = vi.fn(async () => undefined);
-    mockGetDocumentProxy.mockResolvedValueOnce({ cleanup: cleanupMock });
+    const loadingTaskDestroyMock = vi.fn(async () => undefined);
+    mockGetDocumentProxy.mockResolvedValueOnce({
+      cleanup: cleanupMock,
+      loadingTask: { destroy: loadingTaskDestroyMock },
+    });
     mockExtractText.mockResolvedValueOnce({
       totalPages: 1,
       text: "2026-11-25 Coffee House 65.50 THB Statement Row",
@@ -219,6 +223,7 @@ describe("src/services/reconciliation", () => {
     );
 
     expect(cleanupMock).toHaveBeenCalledTimes(1);
+    expect(loadingTaskDestroyMock).toHaveBeenCalledTimes(1);
     expect(mockExtractStatementRowsWithAi).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: "text",
