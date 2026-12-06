@@ -69,11 +69,11 @@
 
 ## Phase 3: AI Quick Input & Statement Reconciliation
 **Goal:** ลด Friction การจดให้เหลือไม่ถึง 5 วินาที และเก็บตกยอดที่ลืมจดผ่าน Statement
-- [ ] `src/services/ai-parser.ts`: เชื่อม Gemini API (Structured Output + Zod + Prompt Injection Defense)
-- [ ] Quick Input แบบพิมพ์สั้นๆ (Text) และแนบรูปสลิป (Client-side Compression + Magic Bytes Check + RAM-only) พร้อม Toast `[Edit]` / `[Undo]`
-- [ ] `src/domain/reconciliation.ts`: Algorithm ชนยอด (±3 วัน, 1-to-1 Matching, Intra-batch Dedup) + Unit Tests 100%
-- [ ] หน้า Statement Reconciliation: Unified Upload (`.csv`, `.pdf` ใส่รหัสผ่านใน RAM, `.jpg/.png` หลายรูป) -> หน้า Review (`MATCHED` / `POSSIBLE_MATCH` / `NEW`) -> Edit & Confirm
-- **DoD:** อัปโหลดสลิป/Statement แล้วไม่มีไฟล์ค้างบน Server, ชนยอดที่ลืมจดและเพิ่มเข้าระบบได้แม่นยำ
+- [x] `src/services/ai-parser.ts`: เชื่อม Gemini API (Structured Output + Zod + Prompt Injection Defense)
+- [x] Quick Input แบบพิมพ์สั้นๆ (Text) และแนบรูปสลิป (Client-side Compression + Magic Bytes Check + RAM-only) พร้อม Toast `[Edit]` / `[Undo]`
+- [x] `src/domain/reconciliation.ts`: Algorithm ชนยอด (±3 วัน, 1-to-1 Matching, Intra-batch Dedup) + Unit Tests 100%
+- [x] หน้า Statement Reconciliation: Unified Upload (`.csv`, `.pdf` ใส่รหัสผ่านใน RAM, `.jpg/.png` หลายรูป) -> หน้า Review (`MATCHED` / `POSSIBLE_MATCH` / `NEW`) -> Edit & Confirm
+- **DoD (Branch `feat/phase-3-ai-reconcile` @ `fefe392` — Ready for PR / Pending `boss` Merge):** อัปโหลดสลิป/Statement ใน RAM เท่านั้น (zero disk/S3/Blob writes), ชนยอดที่ลืมจดและเพิ่มเข้าระบบได้แม่นยำ; Mechanical gates ผ่านครบ (`typecheck`, `lint`, `test` 53 files / 309 tests, `db:check`, `build` Next.js 16.4.6 Turbopack 16/16 static pages / 28 routes, `npm audit --audit-level=high` = 0) และผ่าน `tech-lead` (`APPROVE` — `docs/reviews/P3-review.md`), `qa-reviewer` (`PASS` — `docs/reports/qa-P3.md`), `security-auditor` (`PASS` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`, 2 non-blocking defense-in-depth `LOW` notes)
 
 ## Phase 4: Hardening, Passkey, E2E & Pen-Test
 **Goal:** ตรวจสอบความปลอดภัยระดับ Production ก่อนใช้งานจริงระยะยาว
