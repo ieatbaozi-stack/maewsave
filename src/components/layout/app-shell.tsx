@@ -27,6 +27,10 @@ import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 
 export const QUICK_ADD_EVENT = "maewsave:open-quick-add";
 
+export function getMainContainerMaxWidthClass(pathname: string): string {
+  return pathname.startsWith("/reconcile") ? "max-w-4xl" : "max-w-[480px]";
+}
+
 const ROUTE_LOADER_DELAY_MS = 140;
 const ROUTE_LOADER_TIMEOUT_MS = 4000;
 
@@ -191,7 +195,9 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="relative mx-auto w-full max-w-[480px] flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <main
+        className={`relative mx-auto w-full ${getMainContainerMaxWidthClass(pathname)} flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`}
+      >
         <PageTransition>{children}</PageTransition>
       </main>
 

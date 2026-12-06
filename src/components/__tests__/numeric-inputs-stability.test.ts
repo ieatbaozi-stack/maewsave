@@ -103,5 +103,21 @@ describe("P1_8 numeric input & iOS PWA viewport stability invariants", () => {
         /id="recurring-billing-day"[\s\S]*?type="text"[\s\S]*?inputMode="numeric"[\s\S]*?pattern="\[0-9\]\*"[\s\S]*?maxLength=\{2\}[\s\S]*?text-base tabular-nums/,
       );
     });
+
+    it("keeps ReconcileView amount inputs on P1_8 rules and QuickInputBar free of type=\"number\"", () => {
+      const reconcileView = readWorkspaceFile(
+        "src/components/reconcile/reconcile-view.tsx",
+      );
+      expect(reconcileView).not.toContain('type="number"');
+      expect(reconcileView).toMatch(
+        /id=\{`reconcile-amount-\$\{draft\.candidateId\}`\}[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-base tabular-nums/,
+      );
+
+      const quickInputBar = readWorkspaceFile(
+        "src/components/ledger/quick-input-bar.tsx",
+      );
+      expect(quickInputBar).not.toContain('type="number"');
+      expect(quickInputBar).toContain("text-base");
+    });
   });
 });

@@ -14,18 +14,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
 import { QUICK_ADD_EVENT } from "@/components/layout/app-shell";
 import { MiniSummaryWidget } from "@/components/ledger/mini-summary-widget";
-import { TransactionSheet } from "@/components/ledger/transaction-sheet";
+import { QuickInputBar } from "@/components/ledger/quick-input-bar";
+import {
+  TransactionSheet,
+  type TransactionDraftInput,
+} from "@/components/ledger/transaction-sheet";
 import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-background";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 import type { TransactionType } from "@/db/finance-schema";
 import {
   formatShortTransactionDate,
+  isValidIsoDate,
   shiftYearMonth,
 } from "@/domain/billing-cycle";
 import { applyTransactionMutationToOverview } from "@/domain/ledger-optimistic";
 import type {
   LedgerOverview,
+  QuickParseDraft,
   SerializedTransaction,
 } from "@/domain/ledger-types";
 import { formatSatang } from "@/domain/money";
@@ -81,6 +87,7 @@ export function LedgerView({
   );
   const [sheetKey, setSheetKey] = useState(0);
   const [editingTx, setEditingTx] = useState<SerializedTransaction | null>(null);
+  const [draftTx, setDraftTx] = useState<TransactionDraftInput | null>(null);
 
   const [toast, setToast] = useState<LedgerToast | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -115,6 +122,7 @@ export function LedgerView({
       return;
     }
     setEditingTx(null);
+    setDraftTx(null);
     setSheetKey((prev) => prev + 1);
     setSheetOpen(true);
   }, [activeWalletsCount, router]);
@@ -128,7 +136,93 @@ export function LedgerView({
         ...tx,
         id: resolvedId,
       };
+    setDraftTx(null);
     setEditingTx(latest);
+    setSheetKey((prev) => prev + 1);
+    setSheetOpen(true);
+  }
+
+  function handleQuickParsedDraft(draft: QuickParseDraft) {
+    const activeWallets = overview.wallets.filter((w) => w.isActive);
+    const hasValidWallet = Boolean(
+      draft.walletId && activeWallets.some((w) => w.id === draft.walletId),
+    );
+    const hasValidTransferDest =
+      draft.type !== "TRANSFER" ||
+      Boolean(
+        draft.toWalletId &&
+          draft.toWalletId !== draft.walletId &&
+          activeWallets.some((w) => w.id === draft.toWalletId),
+      );
+    const hasValidAmount =
+      Number.isInteger(draft.amountSatang) && draft.amountSatang > 0;
+    const trimmedMerchant = draft.merchant.trim();
+    const hasValidMerchant =
+      trimmedMerchant.length > 0 && trimmedMerchant.length <= 120;
+    const hasValidDate = isValidIsoDate(draft.transactionDate);
+
+    if (
+      hasValidWallet &&
+      hasValidTransferDest &&
+      hasValidAmount &&
+      hasValidMerchant &&
+      hasValidDate
+    ) {
+      const validCategoryId =
+        draft.type === "TRANSFER"
+          ? null
+          : draft.categoryId &&
+              overview.categories.some(
+                (c) => c.id === draft.categoryId && c.type === draft.type,
+              )
+            ? draft.categoryId
+            : null;
+
+      void handleSaveTransaction(
+        {
+          type: draft.type,
+          amountSatang: draft.amountSatang,
+          walletId: draft.walletId as string,
+          toWalletId: draft.type === "TRANSFER" ? draft.toWalletId : null,
+          categoryId: validCategoryId,
+          merchant: trimmedMerchant,
+          note: draft.note,
+          transactionDate: draft.transactionDate,
+          source: draft.source,
+        },
+        null,
+      );
+      return;
+    }
+
+    setEditingTx(null);
+    setDraftTx(draft);
+    setSheetKey((prev) => prev + 1);
+    setSheetOpen(true);
+  }
+
+  function handleQuickManualFallback(initialText: string) {
+    if (activeWalletsCount === 0) {
+      router.push("/settings");
+      return;
+    }
+    const trimmed = initialText.trim().slice(0, 120);
+    setEditingTx(null);
+    setDraftTx(
+      trimmed.length > 0
+        ? {
+            type: "EXPENSE",
+            amountSatang: 0,
+            walletId: null,
+            toWalletId: null,
+            categoryId: null,
+            merchant: trimmed,
+            note: null,
+            transactionDate: overview.referenceDateIso,
+            source: "MANUAL",
+          }
+        : null,
+    );
     setSheetKey((prev) => prev + 1);
     setSheetOpen(true);
   }
@@ -233,7 +327,7 @@ export function LedgerView({
         merchant: payload.merchant,
         note: payload.note ?? null,
         transactionDate: payload.transactionDate,
-        source: "MANUAL",
+        source: payload.source ?? "MANUAL",
         isReconciled: false,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -689,6 +783,14 @@ export function LedgerView({
         onNextMonth={() => handleStepMonth(1)}
       />
 
+      {activeWalletsCount > 0 && (
+        <QuickInputBar
+          disabled={isLoadingMonth}
+          onParsedDraft={handleQuickParsedDraft}
+          onManualFallback={handleQuickManualFallback}
+        />
+      )}
+
       {mutationError && (
         <div
           role="alert"
@@ -997,10 +1099,14 @@ export function LedgerView({
         key={sheetKey}
         open={sheetOpen}
         editingTransaction={editingTx}
+        initialDraft={draftTx}
         wallets={overview.wallets}
         categories={overview.categories}
         defaultDateIso={overview.referenceDateIso}
-        onClose={() => setSheetOpen(false)}
+        onClose={() => {
+          setSheetOpen(false);
+          setDraftTx(null);
+        }}
         onSave={handleSaveTransaction}
         onDelete={handleDeleteTransaction}
       />
