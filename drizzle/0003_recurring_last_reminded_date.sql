@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_rules" ADD COLUMN "last_reminded_date" date;

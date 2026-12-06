@@ -17,11 +17,16 @@ import type {
   LedgerOverview,
   SerializedTransaction,
 } from "@/domain/ledger-types";
+import { summarizeUpcomingManualBills } from "@/domain/recurring";
 import type {
   LedgerQueryInput,
   TransactionPayloadInput,
 } from "@/lib/validation/finance";
 import { buildListCategoriesQuery, serializeCategory } from "./categories";
+import {
+  buildListActiveManualRecurringRulesQuery,
+  serializeRecurringRule,
+} from "./recurring";
 import {
   buildListWalletsQuery,
   extractPgErrorCode,
@@ -181,6 +186,7 @@ export async function getLedgerOverview(
     monthAggRows,
     walletDirectAggRows,
     walletIncomingTransferAggRows,
+    manualRecurringRows,
   ] = await db.batch([
     buildListWalletsQuery(db, userId, { includeInactive: true }),
     buildListCategoriesQuery(db, userId),
@@ -222,11 +228,16 @@ export async function getLedgerOverview(
         ),
       )
       .groupBy(transactions.toWalletId),
+    buildListActiveManualRecurringRulesQuery(db, userId),
   ]);
 
   const userWallets = walletRows.map(serializeWallet);
   const userCategories = categoryRows.map(serializeCategory);
   const monthTransactions = monthTransactionRows.map(serializeTransaction);
+  const upcomingManualBills = summarizeUpcomingManualBills(
+    manualRecurringRows.map(serializeRecurringRule),
+    referenceDateIso,
+  );
 
   let incomeSatang = 0;
   let expenseSatang = 0;
@@ -384,6 +395,7 @@ export async function getLedgerOverview(
     },
     walletBalances,
     creditCardSummaries,
+    upcomingManualBills,
   };
 }
 

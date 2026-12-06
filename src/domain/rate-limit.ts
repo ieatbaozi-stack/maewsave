@@ -17,6 +17,8 @@ export const RATE_LIMIT_RULES = {
   FINANCE_MUTATION_USER_1M: { scope: "fin:mut:u:1m", max: 60, windowSec: 60 },
   FINANCE_OVERVIEW_USER_1M: { scope: "fin:ov:u:1m", max: 30, windowSec: 60 },
   CATEGORY_SEED_USER_1H: { scope: "cat:seed:u:1h", max: 5, windowSec: 3600 },
+  PUSH_SUBSCRIPTION_USER_1M: { scope: "push:sub:u:1m", max: 20, windowSec: 60 },
+  PUSH_TEST_USER_1H: { scope: "push:test:u:1h", max: 5, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitRule>;
 
 export function hashRateLimitSubject(subject: string): string {

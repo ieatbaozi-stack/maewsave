@@ -48,7 +48,9 @@ describe("Next.js request proxy", () => {
       "https://app.example.test/api/auth/otp/request",
       "https://app.example.test/api/invite/check",
       "https://app.example.test/api/cron/cleanup-auth",
+      "https://app.example.test/api/cron/recurring",
       "https://app.example.test/manifest.json",
+      "https://app.example.test/sw.js",
       "https://app.example.test/apple-touch-icon.png",
     ];
 

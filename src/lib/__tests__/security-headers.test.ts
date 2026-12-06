@@ -25,6 +25,7 @@ describe("security headers", () => {
     expect(cspWithNonce).toContain("default-src 'self'");
     expect(cspWithNonce).toContain("frame-ancestors 'none'");
     expect(cspWithNonce).toContain("object-src 'none'");
+    expect(cspWithNonce).toContain("worker-src 'self'");
     expect(cspWithNonce).toContain("upgrade-insecure-requests");
     expect(scriptDirective).toBe("script-src 'self' 'nonce-testNonce99' 'strict-dynamic'");
     expect(scriptDirective).not.toContain("'unsafe-inline'");

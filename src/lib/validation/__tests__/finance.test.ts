@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   createCategorySchema,
+  createRecurringRuleSchema,
   createWalletSchema,
+  isSafePushEndpointUrl,
   ledgerQuerySchema,
+  markRecurringPaidSchema,
+  pushSubscriptionSchema,
+  pushUnsubscribeSchema,
   transactionPayloadSchema,
   updateCategorySchema,
+  updateRecurringRuleSchema,
   updateWalletSchema,
   walletQuerySchema,
 } from "../finance";
@@ -156,5 +162,195 @@ describe("src/lib/validation/finance", () => {
 
     expect(walletQuerySchema.safeParse({ includeInactive: "false" }).success).toBe(true);
     expect(walletQuerySchema.safeParse({ includeInactive: "invalid" }).success).toBe(false);
+  });
+
+  it("validates recurring rule schemas including MONTHLY/YEARLY billingMonth invariants and satang integers", () => {
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Streaming Sub",
+        amountSatang: 39_900,
+        walletId: WALLET_A,
+        categoryId: CAT_A,
+        frequency: "MONTHLY",
+        billingDay: 15,
+        actionType: "AUTO_CHARGE",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Annual Insurance",
+        amountSatang: 1_200_000,
+        walletId: WALLET_A,
+        frequency: "YEARLY",
+        billingDay: 29,
+        billingMonth: 2,
+        actionType: "MANUAL_PAY",
+      }).success,
+    ).toBe(true);
+
+    // YEARLY without billingMonth rejected
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Annual Tax",
+        amountSatang: 500_000,
+        walletId: WALLET_A,
+        frequency: "YEARLY",
+        billingDay: 31,
+        actionType: "MANUAL_PAY",
+      }).success,
+    ).toBe(false);
+
+    // MONTHLY with non-null billingMonth rejected
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Bad Monthly",
+        amountSatang: 500_000,
+        walletId: WALLET_A,
+        frequency: "MONTHLY",
+        billingDay: 10,
+        billingMonth: 3,
+        actionType: "AUTO_CHARGE",
+      }).success,
+    ).toBe(false);
+
+    // Float satang, day 32, empty update rejected
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Float",
+        amountSatang: 99.5,
+        walletId: WALLET_A,
+        frequency: "MONTHLY",
+        billingDay: 10,
+        actionType: "AUTO_CHARGE",
+      }).success,
+    ).toBe(false);
+    expect(
+      createRecurringRuleSchema.safeParse({
+        title: "Bad Day",
+        amountSatang: 1000,
+        walletId: WALLET_A,
+        frequency: "MONTHLY",
+        billingDay: 32,
+        actionType: "AUTO_CHARGE",
+      }).success,
+    ).toBe(false);
+    expect(updateRecurringRuleSchema.safeParse({}).success).toBe(false);
+    expect(
+      updateRecurringRuleSchema.safeParse({ amountSatang: 45_000 }).success,
+    ).toBe(true);
+    expect(markRecurringPaidSchema.safeParse({}).success).toBe(true);
+    expect(
+      markRecurringPaidSchema.safeParse({
+        expectedNextRunDate: "2026-12-06",
+        paidDate: "2026-12-06",
+        amountSatang: 50_000,
+        note: "Paid via prompt transfer",
+      }).success,
+    ).toBe(true);
+    expect(
+      markRecurringPaidSchema.safeParse({ expectedNextRunDate: "2026-02-29" }).success,
+    ).toBe(false);
+    expect(
+      markRecurringPaidSchema.safeParse({ paidDate: "2026-02-29" }).success,
+    ).toBe(false);
+  });
+
+  it("enforces strict HTTPS SSRF-safe validation on Web Push endpoints and keys", () => {
+    const validEndpoints = [
+      "https://web.push.apple.com/Q/AbCdEf123456",
+      "https://api.push.apple.com/3/device/abc123",
+      "https://fcm.googleapis.com/fcm/send/token123",
+      "https://android.googleapis.com/gcm/send/token123",
+      "https://updates.push.services.mozilla.com/wpush/v2/token123",
+      "https://wns2-bl2p.notify.windows.com/w/?token=abc123",
+    ];
+    const validKeys = {
+      p256dh: Buffer.concat([Buffer.from([0x04]), Buffer.alloc(64, 0x42)]).toString(
+        "base64url",
+      ),
+      auth: Buffer.alloc(16, 0x41).toString("base64url"),
+    };
+
+    for (const validEndpoint of validEndpoints) {
+      expect(
+        pushSubscriptionSchema.safeParse({
+          endpoint: validEndpoint,
+          keys: validKeys,
+        }).success,
+      ).toBe(true);
+      expect(
+        pushUnsubscribeSchema.safeParse({ endpoint: validEndpoint }).success,
+      ).toBe(true);
+    }
+
+    const unsafeUrls = [
+      "http://web.push.apple.com/push",
+      "https://user:pass@web.push.apple.com/push",
+      "https://web.push.apple.com:8443/push",
+      "https://web.push.apple.com/push#fragment",
+      "https://example.com/push",
+      "https://evilpush.apple.com/push",
+      "https://notify.windows.com/push",
+      "https://localhost/push",
+      "https://sub.localhost/push",
+      "https://printer.local/push",
+      "https://metadata.internal/push",
+      "https://redis/push",
+      "https://127.0.0.1/push",
+      "https://10.0.0.5/push",
+      "https://172.16.0.1/push",
+      "https://192.168.1.10/push",
+      "https://169.254.169.254/latest/meta-data",
+      "https://100.64.0.1/push",
+      "https://0.0.0.0/push",
+      "https://[::1]/push",
+      "https://[fc00::1]/push",
+      "https://[fd12:3456::1]/push",
+      "https://[fe80::1]/push",
+      `https://web.push.apple.com/${"a".repeat(2050)}`,
+    ];
+
+    for (const url of unsafeUrls) {
+      expect(isSafePushEndpointUrl(url)).toBe(false);
+      expect(
+        pushSubscriptionSchema.safeParse({ endpoint: url, keys: validKeys }).success,
+      ).toBe(false);
+    }
+
+    // Invalid p256dh: too short, wrong length, or not starting with 0x04 uncompressed point byte
+    const non04P256dh = Buffer.concat([Buffer.from([0x02]), Buffer.alloc(64, 1)]).toString(
+      "base64url",
+    );
+    const wrongLenP256dh = Buffer.concat([Buffer.from([0x04]), Buffer.alloc(31, 1)]).toString(
+      "base64url",
+    );
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: validEndpoints[0],
+        keys: { p256dh: "short", auth: validKeys.auth },
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: validEndpoints[0],
+        keys: { p256dh: non04P256dh, auth: validKeys.auth },
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: validEndpoints[0],
+        keys: { p256dh: wrongLenP256dh, auth: validKeys.auth },
+      }).success,
+    ).toBe(false);
+
+    // Invalid auth: < 16 bytes
+    const shortAuth = Buffer.alloc(12, 1).toString("base64url");
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: validEndpoints[0],
+        keys: { p256dh: validKeys.p256dh, auth: shortAuth },
+      }).success,
+    ).toBe(false);
   });
 });

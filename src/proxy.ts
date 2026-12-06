@@ -5,6 +5,7 @@ import { buildContentSecurityPolicy, getSecurityHeaders } from "@/lib/security-h
 const PUBLIC_PAGE_PATHS = new Set(["/sign-in"]);
 const PUBLIC_EXACT_ASSETS = new Set([
   "/manifest.json",
+  "/sw.js",
   "/favicon.ico",
   "/robots.txt",
   "/icon.svg",
@@ -38,7 +39,8 @@ function isPublicPath(pathname: string): boolean {
     pathname === "/api/auth" ||
     pathname.startsWith("/api/auth/") ||
     pathname === "/api/invite/check" ||
-    pathname === "/api/cron/cleanup-auth"
+    pathname === "/api/cron/cleanup-auth" ||
+    pathname === "/api/cron/recurring"
   ) {
     return true;
   }
@@ -128,6 +130,6 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    "/((?!_next/static/|_next/image(?:/|$)|(?:favicon\\.ico|manifest\\.json|apple-touch-icon\\.png|icon\\.svg|icon-192\\.png|icon-512\\.png|maewsave-mark\\.svg)$).*)",
+    "/((?!_next/static/|_next/image(?:/|$)|(?:favicon\\.ico|manifest\\.json|sw\\.js|apple-touch-icon\\.png|icon\\.svg|icon-192\\.png|icon-512\\.png|maewsave-mark\\.svg)$).*)",
   ],
 };
