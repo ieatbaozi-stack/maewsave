@@ -22,10 +22,18 @@ import {
   serializeWallet,
 } from "./wallets";
 
-const GEMINI_API_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_TIMEOUT_MS = 25_000;
 const MAX_UNTRUSTED_TEXT_CHARS = 120_000;
+
+function getGeminiApiEndpoint(): string {
+  const configuredModel = getServerEnv().GEMINI_MODEL?.trim();
+  const model =
+    configuredModel && /^[a-zA-Z0-9._-]{1,80}$/.test(configuredModel)
+      ? configuredModel
+      : DEFAULT_GEMINI_MODEL;
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+}
 
 export type SupportedAiImageMime = NormalizedImageMime;
 
@@ -237,7 +245,7 @@ async function callGeminiStructuredJson(
 ): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(GEMINI_API_ENDPOINT, {
+    response = await fetch(getGeminiApiEndpoint(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -254,12 +262,11 @@ async function callGeminiStructuredJson(
           },
         ],
         generationConfig: {
-          temperature: 0,
           thinkingConfig: {
-            thinkingBudget: 0,
+            thinkingLevel: "MINIMAL",
           },
-          response_mime_type: "application/json",
-          response_schema: responseSchema,
+          responseMimeType: "application/json",
+          responseSchema,
         },
       }),
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
@@ -267,11 +274,13 @@ async function callGeminiStructuredJson(
   } catch (err) {
     const rawName = err instanceof Error ? err.name : "UNKNOWN";
     const safeName = /^[A-Za-z0-9_]{1,64}$/.test(rawName) ? rawName : "ERROR";
+    const diagnosticCode = `UPSTREAM_${safeName.toUpperCase()}`.slice(0, 64);
     console.error("[ai-parser] Gemini request failed", { errorName: safeName });
     throw new FinanceServiceError(
       "AI_PROVIDER_ERROR",
       "AI service request timed out or failed",
       502,
+      { diagnosticCode },
     );
   }
 
@@ -300,8 +309,8 @@ async function callGeminiStructuredJson(
     );
 
     if (response.status === 429) {
-      const retryAfterRaw = response.headers.get("retry-after");
-      const parsedRetryAfter = retryAfterRaw
+      const retryAfterRaw = response.headers.get("retry-after")?.trim() ?? "";
+      const parsedRetryAfter = /^\d+$/.test(retryAfterRaw)
         ? Number.parseInt(retryAfterRaw, 10)
         : Number.NaN;
       const retryAfterSec =
@@ -318,10 +327,17 @@ async function callGeminiStructuredJson(
       );
     }
 
+    const diagnosticCode = (
+      providerErrorStatus
+        ? `UPSTREAM_${response.status}_${providerErrorStatus}`
+        : `UPSTREAM_${response.status}`
+    ).slice(0, 64);
+
     throw new FinanceServiceError(
       "AI_PROVIDER_ERROR",
       `AI provider returned status ${response.status}`,
       502,
+      { diagnosticCode },
     );
   }
 
@@ -436,8 +452,8 @@ export async function parseQuickInputWithAi(
   ];
   if (input.image) {
     parts.push({
-      inline_data: {
-        mime_type: input.image.mimeType,
+      inlineData: {
+        mimeType: input.image.mimeType,
         data: Buffer.from(input.image.bytes).toString("base64"),
       },
     });
@@ -622,8 +638,8 @@ export async function extractStatementRowsWithAi(
           text: `${categoryContext}\n\nExtract statement transactions from the attached PDF document.`,
         },
         {
-          inline_data: {
-            mime_type: "application/pdf",
+          inlineData: {
+            mimeType: "application/pdf",
             data: Buffer.from(input.pdfBytes).toString("base64"),
           },
         },
@@ -648,8 +664,8 @@ export async function extractStatementRowsWithAi(
             text: `${categoryContext}\n\nExtract statement transactions from this statement screenshot.`,
           },
           {
-            inline_data: {
-              mime_type: img.mimeType,
+            inlineData: {
+              mimeType: img.mimeType,
               data: Buffer.from(img.bytes).toString("base64"),
             },
           },

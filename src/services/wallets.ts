@@ -25,22 +25,30 @@ export type FinanceErrorCode =
   | "PAYLOAD_TOO_LARGE"
   | "INVALID_FILE_TYPE";
 
+const SAFE_DIAGNOSTIC_CODE_PATTERN = /^[A-Z0-9_]{1,64}$/;
+
 export class FinanceServiceError extends Error {
   readonly code: FinanceErrorCode;
   readonly status: number;
   readonly retryAfterSec?: number;
+  readonly diagnosticCode?: string;
 
   constructor(
     code: FinanceErrorCode,
     message: string,
     status: number,
-    options?: { retryAfterSec?: number },
+    options?: { retryAfterSec?: number; diagnosticCode?: string },
   ) {
     super(message);
     this.name = "FinanceServiceError";
     this.code = code;
     this.status = status;
     this.retryAfterSec = options?.retryAfterSec;
+    this.diagnosticCode =
+      typeof options?.diagnosticCode === "string" &&
+      SAFE_DIAGNOSTIC_CODE_PATTERN.test(options.diagnosticCode)
+        ? options.diagnosticCode
+        : undefined;
   }
 }
 

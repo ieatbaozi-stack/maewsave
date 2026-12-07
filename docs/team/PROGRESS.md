@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `40b70f0` (PR #24 merged) และ branch `fix/iphone-slip-ai-parse` ณ `b3ebfb3` (code `ec90ecd` + `692ac6f`, Tech Lead `03cfa9e`, QA `b3ebfb3`, พร้อมเปิด PR)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `9877f40` (PR #25 merged) และ branch `fix/gemini-3-5-flash-lite` (Ready for PR — code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`, initial doc-sync `e5cdf2f`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -20,18 +20,19 @@
 | **Phase 3 (`P3`)** | AI Quick Input & Statement Reconciliation | **Merged** | PR #22 (`d2fcf50`) | Merge เข้า `main` เรียบร้อย (`unpdf@^2.2.3`, pure `file-validation.ts`/`statement-parser.ts`/`reconciliation.ts`, `POST /api/ai/parse`, `POST /api/reconcile/parse` & `/confirm`, client Canvas image compression, Tab 1 Quick Input + Optimistic Save `[Edit]`/`[Undo]`, `/reconcile` `max-w-4xl` desktop review, TH/EN 100% parity, 53 files / 309 tests) |
 | **Phase 4 (`P4`)** | Hardening, Passkey, E2E & Pen-Test | **Merged** | PR #23 (`727a26c`) | Merge เข้า `main` เรียบร้อย (`Passkey/Face ID` `@better-auth/passkey`, `drizzle/0004_passkey_table.sql`, `Playwright Mobile E2E` iPhone 15, `security:pentest`, 58 test files / 340 tests, Security Audit/Hardening) |
 | **Phase 4.1 (`P4_1`)** | Neon DB Batch Latency & Passkey UX Optimization Polish | **Merged** | PR #24 (`40b70f0`) | Merge เข้า `main` เรียบร้อย (Batched ownership validation ใน `createTransaction` & `updateTransaction`, single-batch `getSettingsOverview` รวม `pushStatus` ตัด extra DB round-trip บน `/settings`, `PasskeyManagerCard` silent refresh + `403 SESSION_NOT_FRESH` localized error + Sign-In OTP concurrency guard, 58 files / 347 tests, 11/11 E2E) |
-| **Phase 4.2 (`P4_2`)** | iPhone E-Slip Upload Support & Gemini Quick-Parse Reliability | **Ready for PR / Pending `boss` Merge** | `fix/iphone-slip-ai-parse` (`b3ebfb3`, code `692ac6f`) | WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext (`file-validation.ts`), `maxDuration = 60` + `thinkingConfig: { thinkingBudget: 0 }` + Thai e-slip prompt + non-PII upstream error logs & `429` mapping, passthrough JPEG filename normalization (`image-compression.ts`), WebP/HEIC/HEIF picker + actionable TH/EN errors (`QuickInputBar`, `ReconcileView`), 100% TH/EN parity, `59` test files / `358` tests, `7/7` DB-free Playwright E2E tests, Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.2 (`P4_2`)** | Initial iPhone E-Slip Upload Support & Gemini Quick-Parse Tuning | **Merged** | PR #25 (`9877f40`) | Merge เข้า `main` เรียบร้อย (`fix/iphone-slip-ai-parse`: WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext ใน `file-validation.ts`, `maxDuration = 60` บน `/api/ai/parse` & `/api/reconcile/parse`, `429` -> `RATE_LIMITED` mapping, passthrough JPEG filename normalization ใน `image-compression.ts`, `QuickInputBar` iPhone picker + `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` alerts, 100% TH/EN parity) |
+| **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Ready for PR / Pending `boss` Merge** | `fix/gemini-3-5-flash-lite` (code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`, doc-sync `e5cdf2f`) | `DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"` + optional `GEMINI_MODEL` env (`/^[a-zA-Z0-9._-]{1,80}$/`) + `thinkingConfig: { thinkingLevel: "MINIMAL" }` without deprecated `temperature`/`thinkingBudget`, Thai e-slip prompt rules (payee/memo & 2/4-digit BE-to-CE dates), sanitized non-PII `UPSTREAM_*` diagnostic `detail` codes (`FinanceServiceError` / `mapFinanceErrorToResponse`), `ReconcileView` & `QuickInputBar` sanitized `detail` tag + WebP/HEIC/HEIF reconcile picker, 100% TH/EN parity, `59` test files / `363` tests, `7/7` DB-free Playwright E2E tests, Tech Lead `APPROVE WITH NOTES` (`098da7d`), QA `PASS` (`a317911`), Security `PASS` (`0` CRIT/HIGH/MED) |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`fix/iphone-slip-ai-parse` @ `b3ebfb3`, code `ec90ecd` + `692ac6f`, Tech Lead `03cfa9e`, QA `b3ebfb3`)
+## 2. Verification Baseline ล่าสุด (`fix/gemini-3-5-flash-lite` — code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`59 test files, 358 tests`)
+- `npm run test`: PASS (`59 test files, 363 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `6.1s` on iPhone 15 `390x844` Chromium)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_2-review.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_2.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `5.5s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_2-review.md` @ `098da7d` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_2.md` @ `a317911` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 1 non-blocking `LOW` note group)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -40,10 +41,10 @@
 ## 3. สิ่งที่รอฝั่งผู้ใช้ (External / Production Notes)
 - การตั้งค่า Neon PostgreSQL, Google OAuth, Email SMTP และ Vercel Environment สำหรับ Phase 0 ตรวจสอบโดยผู้ใช้ทางฝั่งเว็บเรียบร้อยแล้ว และ `vercel.json` ระบุ `"regions": ["sin1"]` ให้ตรงกับ Neon PostgreSQL (`ap-southeast-1`)
 - สำหรับ **Phase 2 (`P2`)** ใน Production / Vercel Cron + iOS Web Push ต้องตั้งค่า environment variables: `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` และ `VAPID_SUBJECT` (ตาม `docs/contracts/P2_CONTRACT.md`)
-- สำหรับ **Phase 3 (`P3`)** ใน Production / Vercel สามารถตั้งค่า `GEMINI_API_KEY` (optional) สำหรับฟีเจอร์ Gemini AI Quick Input และการสกัด Statement จากรูปภาพ/PDF/AI fallback (ส่วนการ Reconcile ไฟล์ `.csv` แบบ deterministic ทำงานได้โดยไม่ต้องใช้ `GEMINI_API_KEY`)
+- สำหรับ **Phase 3 (`P3`) & `P4_2`** ใน Production / Vercel สามารถตั้งค่า `GEMINI_API_KEY` (optional) สำหรับฟีเจอร์ Gemini AI Quick Input และการสกัด Statement จากรูปภาพ/PDF/AI fallback และตั้ง `GEMINI_MODEL` (optional, default `"gemini-3.5-flash-lite"`, pattern `/^[a-zA-Z0-9._-]{1,80}$/`) ได้ตามต้องการ (ส่วนการ Reconcile ไฟล์ `.csv` แบบ deterministic ทำงานได้โดยไม่ต้องใช้ `GEMINI_API_KEY`)
 - สำหรับ **Phase 4 (`P4`)** ใน Production / Vercel ค่า `WEBAUTHN_RP_ID` และ `WEBAUTHN_ORIGIN` เป็น optional หากใช้งาน custom domain โดยค่าเริ่มต้น `src/domain/webauthn.ts` จะ fallback จาก `BETTER_AUTH_URL` ให้อัตโนมัติ
 
 ---
 
 ## 4. Next Step
-- **Current Ready Branch (`fix/iphone-slip-ai-parse`):** Main push `fix/iphone-slip-ai-parse`, เปิด PR (`fix/iphone-slip-ai-parse` → `main`), ยืนยันว่า CI ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **Follow-up PR Ready (`fix/gemini-3-5-flash-lite` → `main`):** Main push `fix/gemini-3-5-flash-lite` และเปิด follow-up PR (`P4_2 (Amendment)`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge

@@ -305,5 +305,53 @@ describe("/api/ai/parse", () => {
       error: "RATE_LIMITED",
       retryAfterSec: 60,
     });
+
+    mockParseQuickInputWithAi.mockRejectedValueOnce(
+      new FinanceServiceError(
+        "AI_PROVIDER_ERROR",
+        "AI provider returned status 403",
+        502,
+        { diagnosticCode: "UPSTREAM_403_PERMISSION_DENIED" },
+      ),
+    );
+    const providerErrRes = await POST(
+      new Request("http://localhost:3000/api/ai/parse", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ text: "Coffee 50" }),
+      }),
+    );
+    expect(providerErrRes.status).toBe(502);
+    expect(await providerErrRes.json()).toEqual({
+      error: "AI_PROVIDER_ERROR",
+      detail: "UPSTREAM_403_PERMISSION_DENIED",
+    });
+
+    // Unsafe diagnosticCode containing PII/invalid chars is stripped by FinanceServiceError
+    mockParseQuickInputWithAi.mockRejectedValueOnce(
+      new FinanceServiceError(
+        "AI_PROVIDER_ERROR",
+        "AI provider returned status 500",
+        502,
+        { diagnosticCode: "leaked secret key=123" },
+      ),
+    );
+    const sanitizedErrRes = await POST(
+      new Request("http://localhost:3000/api/ai/parse", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ text: "Coffee 50" }),
+      }),
+    );
+    expect(sanitizedErrRes.status).toBe(502);
+    expect(await sanitizedErrRes.json()).toEqual({
+      error: "AI_PROVIDER_ERROR",
+    });
   });
 });

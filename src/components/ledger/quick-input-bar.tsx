@@ -18,6 +18,19 @@ import type { QuickParseDraft } from "@/domain/ledger-types";
 export const QUICK_INPUT_IMAGE_ACCEPT =
   "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 
+const DIAGNOSTIC_DETAIL_REGEX = /^[A-Z0-9_]{1,64}$/;
+
+/**
+ * Validates that an upstream diagnostic tag is a safe non-PII enum-like token
+ * before storing or rendering it in the UI.
+ */
+export function sanitizeDiagnosticDetail(detail: unknown): string | null {
+  if (typeof detail !== "string") {
+    return null;
+  }
+  return DIAGNOSTIC_DETAIL_REGEX.test(detail) ? detail : null;
+}
+
 export type QuickInputErrorKey =
   | "quickInputAiNotConfigured"
   | "quickInputRateLimited"
@@ -55,9 +68,31 @@ export function mapQuickParseErrorCode(
   return "quickInputGenericError";
 }
 
+export function shouldShowQuickInputDiagnostic(
+  errorKey: QuickInputErrorKey | null,
+): boolean {
+  return (
+    errorKey === "quickInputAiProviderError" ||
+    errorKey === "quickInputGenericError"
+  );
+}
+
+export function resolveQuickParseError(
+  status: number,
+  data: { error?: unknown; detail?: unknown } | null | undefined,
+): { errorKey: QuickInputErrorKey; errorDetail: string | null } {
+  const errorCode = typeof data?.error === "string" ? data.error : null;
+  const errorKey = mapQuickParseErrorCode(status, errorCode);
+  const errorDetail = shouldShowQuickInputDiagnostic(errorKey)
+    ? sanitizeDiagnosticDetail(data?.detail)
+    : null;
+  return { errorKey, errorDetail };
+}
+
 interface QuickInputBarProps {
   disabled?: boolean;
   initialErrorKey?: QuickInputErrorKey | null;
+  initialErrorDetail?: string | null;
   onParsedDraft: (draft: QuickParseDraft) => void;
   onManualFallback: (initialText: string) => void;
 }
@@ -67,6 +102,7 @@ type ParseMode = "text" | "slip" | null;
 export function QuickInputBar({
   disabled = false,
   initialErrorKey = null,
+  initialErrorDetail = null,
   onParsedDraft,
   onManualFallback,
 }: QuickInputBarProps) {
@@ -78,9 +114,30 @@ export function QuickInputBar({
   const [errorKey, setErrorKey] = useState<QuickInputErrorKey | null>(
     initialErrorKey,
   );
+  const [errorDetail, setErrorDetail] = useState<string | null>(() =>
+    shouldShowQuickInputDiagnostic(initialErrorKey)
+      ? sanitizeDiagnosticDetail(initialErrorDetail)
+      : null,
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isBusy = parseMode !== null;
+
+  async function processAiParseResponse(res: Response) {
+    const data = (await res.json().catch(() => null)) as
+      | { draft?: QuickParseDraft; error?: string; detail?: string }
+      | null;
+
+    if (!res.ok || !data?.draft) {
+      const resolved = resolveQuickParseError(res.status, data);
+      setErrorKey(resolved.errorKey);
+      setErrorDetail(resolved.errorDetail);
+      return;
+    }
+
+    setText("");
+    onParsedDraft(data.draft);
+  }
 
   async function submitTextInput(rawText: string) {
     const trimmed = rawText.trim();
@@ -89,6 +146,7 @@ export function QuickInputBar({
     }
 
     setErrorKey(null);
+    setErrorDetail(null);
     setParseMode("text");
 
     try {
@@ -98,19 +156,10 @@ export function QuickInputBar({
         body: JSON.stringify({ text: trimmed }),
       });
 
-      const data = (await res.json().catch(() => null)) as
-        | { draft?: QuickParseDraft; error?: string }
-        | null;
-
-      if (!res.ok || !data?.draft) {
-        setErrorKey(mapQuickParseErrorCode(res.status, data?.error));
-        return;
-      }
-
-      setText("");
-      onParsedDraft(data.draft);
+      await processAiParseResponse(res);
     } catch {
       setErrorKey("quickInputGenericError");
+      setErrorDetail(null);
     } finally {
       setParseMode(null);
     }
@@ -129,12 +178,14 @@ export function QuickInputBar({
     }
 
     setErrorKey(null);
+    setErrorDetail(null);
     setParseMode("slip");
 
     try {
       const compressedFile = await compressImageFileForUpload(selectedFile);
       if (compressedFile.size > MAX_UPLOAD_PAYLOAD_BYTES) {
         setErrorKey("quickInputFileTooLarge");
+        setErrorDetail(null);
         return;
       }
 
@@ -150,19 +201,10 @@ export function QuickInputBar({
         body: formData,
       });
 
-      const data = (await res.json().catch(() => null)) as
-        | { draft?: QuickParseDraft; error?: string }
-        | null;
-
-      if (!res.ok || !data?.draft) {
-        setErrorKey(mapQuickParseErrorCode(res.status, data?.error));
-        return;
-      }
-
-      setText("");
-      onParsedDraft(data.draft);
+      await processAiParseResponse(res);
     } catch {
       setErrorKey("quickInputGenericError");
+      setErrorDetail(null);
     } finally {
       setParseMode(null);
     }
@@ -258,13 +300,18 @@ export function QuickInputBar({
         >
           <div className="flex min-w-0 flex-1 items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t(errorKey)}</span>
+            <span>
+              {shouldShowQuickInputDiagnostic(errorKey) && errorDetail !== null
+                ? `${t(errorKey)} (${errorDetail})`
+                : t(errorKey)}
+            </span>
           </div>
 
           <button
             type="button"
             onClick={() => {
               setErrorKey(null);
+              setErrorDetail(null);
               onManualFallback(text);
             }}
             className="min-h-11 shrink-0 rounded-xl border border-border-subtle bg-surface px-3 text-[13px] font-semibold text-text-primary transition-colors hover:bg-elevated"

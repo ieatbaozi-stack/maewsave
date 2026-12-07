@@ -75,13 +75,43 @@ describe("parseServerEnv", () => {
     const parsed = parseServerEnv({
       ...validProdEnv,
       GEMINI_API_KEY: "",
+      GEMINI_MODEL: "   ",
       WEBAUTHN_ORIGIN: "   ",
       CRON_SECRET: "",
     });
 
     expect(parsed.GEMINI_API_KEY).toBeUndefined();
+    expect(parsed.GEMINI_MODEL).toBeUndefined();
     expect(parsed.WEBAUTHN_ORIGIN).toBeUndefined();
     expect(parsed.CRON_SECRET).toBeUndefined();
+  });
+
+  it("validates optional GEMINI_MODEL identifier format", () => {
+    const valid = parseServerEnv({
+      ...validProdEnv,
+      GEMINI_MODEL: " gemini-3.5-flash-lite ",
+    });
+    expect(valid.GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
+
+    const validDots = parseServerEnv({
+      ...validProdEnv,
+      GEMINI_MODEL: "gemini-3.5.0_preview-01",
+    });
+    expect(validDots.GEMINI_MODEL).toBe("gemini-3.5.0_preview-01");
+
+    for (const badModel of [
+      "models/gemini-3.5-flash-lite",
+      "gemini?key=abc",
+      "gemini 3.5",
+      "a".repeat(81),
+    ]) {
+      expect(() =>
+        parseServerEnv({
+          ...validProdEnv,
+          GEMINI_MODEL: badModel,
+        }),
+      ).toThrow(/GEMINI_MODEL/);
+    }
   });
 
   it("rejects non-postgres DATABASE_URL and missing sslmode=require in production", () => {
