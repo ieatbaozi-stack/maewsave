@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `727a26c` (PR #23 merged) และ branch `feat/phase-4-1-optimize` ณ `55c64a2` (code @ `d854ba3`, Tech Lead `fdf9959`, QA `55c64a2`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `40b70f0` (PR #24 merged) และ branch `fix/iphone-slip-ai-parse` ณ `b3ebfb3` (code `ec90ecd` + `692ac6f`, Tech Lead `03cfa9e`, QA `b3ebfb3`, พร้อมเปิด PR)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -19,21 +19,19 @@
 | **Zero Manual Handoff** | Governance Rule Update (Zero Manual Handoff & Auto DB Migrate) | **Merged** | PR #21 (`f0b8838`) | Merge เข้า `main` เรียบร้อย (บังคับให้ทีมรัน `npm run db:migrate` และปิดงาน CI ให้เขียวครบก่อนส่ง PR) |
 | **Phase 3 (`P3`)** | AI Quick Input & Statement Reconciliation | **Merged** | PR #22 (`d2fcf50`) | Merge เข้า `main` เรียบร้อย (`unpdf@^2.2.3`, pure `file-validation.ts`/`statement-parser.ts`/`reconciliation.ts`, `POST /api/ai/parse`, `POST /api/reconcile/parse` & `/confirm`, client Canvas image compression, Tab 1 Quick Input + Optimistic Save `[Edit]`/`[Undo]`, `/reconcile` `max-w-4xl` desktop review, TH/EN 100% parity, 53 files / 309 tests) |
 | **Phase 4 (`P4`)** | Hardening, Passkey, E2E & Pen-Test | **Merged** | PR #23 (`727a26c`) | Merge เข้า `main` เรียบร้อย (`Passkey/Face ID` `@better-auth/passkey`, `drizzle/0004_passkey_table.sql`, `Playwright Mobile E2E` iPhone 15, `security:pentest`, 58 test files / 340 tests, Security Audit/Hardening) |
-| **Phase 4.1 (`P4_1`)** | Neon DB Batch Latency & Passkey UX Optimization Polish | **Ready for PR / Pending `boss` Merge** | `feat/phase-4-1-optimize` (`55c64a2`, code `d854ba3`) | Batched ownership validation ใน `createTransaction` & `updateTransaction`, single-batch `getSettingsOverview` (`pushStatus` included) ตัด extra DB round-trip บน `/settings`, `PasskeyManagerCard` silent refresh + `403 SESSION_NOT_FRESH` localized error + Sign-In OTP concurrency guard, 100% TH/EN parity, `58` files / `347` tests, `11/11` E2E tests, Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.1 (`P4_1`)** | Neon DB Batch Latency & Passkey UX Optimization Polish | **Merged** | PR #24 (`40b70f0`) | Merge เข้า `main` เรียบร้อย (Batched ownership validation ใน `createTransaction` & `updateTransaction`, single-batch `getSettingsOverview` รวม `pushStatus` ตัด extra DB round-trip บน `/settings`, `PasskeyManagerCard` silent refresh + `403 SESSION_NOT_FRESH` localized error + Sign-In OTP concurrency guard, 58 files / 347 tests, 11/11 E2E) |
+| **Phase 4.2 (`P4_2`)** | iPhone E-Slip Upload Support & Gemini Quick-Parse Reliability | **Ready for PR / Pending `boss` Merge** | `fix/iphone-slip-ai-parse` (`b3ebfb3`, code `692ac6f`) | WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext (`file-validation.ts`), `maxDuration = 60` + `thinkingConfig: { thinkingBudget: 0 }` + Thai e-slip prompt + non-PII upstream error logs & `429` mapping, passthrough JPEG filename normalization (`image-compression.ts`), WebP/HEIC/HEIF picker + actionable TH/EN errors (`QuickInputBar`, `ReconcileView`), 100% TH/EN parity, `59` test files / `358` tests, `7/7` DB-free Playwright E2E tests, Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` (`0` CRIT/HIGH/MED) |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`feat/phase-4-1-optimize` @ `55c64a2`, code @ `d854ba3`, Tech Lead `fdf9959`, QA `55c64a2`)
+## 2. Verification Baseline ล่าสุด (`fix/iphone-slip-ai-parse` @ `b3ebfb3`, code `ec90ecd` + `692ac6f`, Tech Lead `03cfa9e`, QA `b3ebfb3`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`58 test files, 347 tests`)
-- `npm run db:check`: PASS (`drizzle-kit check`; `Everything's fine`)
+- `npm run test`: PASS (`59 test files, 358 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
-- `npm audit --audit-level=high`: PASS (`0 high/critical vulnerabilities`; 1 low-severity dev-only transitive `minimatch`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests on iPhone 15 `390x844` Chromium)
-- `npm run test:e2e`: PASS (`11/11` E2E tests in `13.7s` on iPhone 15 `390x844` Chromium against live PostgreSQL, plus 0 remaining `e2e-*` rows post-cleanup)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_1-review.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 4 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_1.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `6.1s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_2-review.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_2.md` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -48,4 +46,4 @@
 ---
 
 ## 4. Next Step
-- **Current Ready Branch (`feat/phase-4-1-optimize`):** Main push `feat/phase-4-1-optimize`, เปิด PR (`feat/phase-4-1-optimize` → `main`), ยืนยันว่า CI ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **Current Ready Branch (`fix/iphone-slip-ai-parse`):** Main push `fix/iphone-slip-ai-parse`, เปิด PR (`fix/iphone-slip-ai-parse` → `main`), ยืนยันว่า CI ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge

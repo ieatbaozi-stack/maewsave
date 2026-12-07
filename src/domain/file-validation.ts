@@ -3,6 +3,8 @@ export const MAX_UPLOAD_PAYLOAD_BYTES = 4 * 1024 * 1024; // 4 MiB (< 4.5 MB Verc
 export type DetectedMagicKind =
   | "jpeg"
   | "png"
+  | "webp"
+  | "heic"
   | "pdf"
   | "svg"
   | "html"
@@ -11,7 +13,14 @@ export type DetectedMagicKind =
   | "gif"
   | "unknown";
 
-export type AllowedUploadKind = "jpeg" | "png" | "pdf" | "csv";
+export type AllowedImageKind = "jpeg" | "png" | "webp" | "heic";
+export type AllowedUploadKind = AllowedImageKind | "pdf" | "csv";
+export type NormalizedImageMime =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/heic"
+  | "image/heif";
 
 export interface ValidateUploadFileInput {
   name: string;
@@ -46,6 +55,9 @@ export type DecodeCsvResult =
 
 const JPEG_MAGIC = [0xff, 0xd8, 0xff] as const;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46] as const; // RIFF
+const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50] as const; // WEBP
+const FTYP_MAGIC = [0x66, 0x74, 0x79, 0x70] as const; // ftyp
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // %PDF-
 const GIF87_MAGIC = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61] as const; // GIF87a
 const GIF89_MAGIC = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61] as const; // GIF89a
@@ -54,9 +66,23 @@ const ZIP_EMPTY_MAGIC = [0x50, 0x4b, 0x05, 0x06] as const;
 const MZ_EXE_MAGIC = [0x4d, 0x5a] as const;
 const ELF_EXE_MAGIC = [0x7f, 0x45, 0x4c, 0x46] as const;
 
+const HEIC_FTYP_BRANDS = new Set([
+  "heic",
+  "heix",
+  "hevc",
+  "hevx",
+  "mif1",
+  "msf1",
+  "heis",
+  "hevm",
+  "hevs",
+]);
+
 const BINARY_OR_ACTIVE_KINDS = new Set<DetectedMagicKind>([
   "jpeg",
   "png",
+  "webp",
+  "heic",
   "pdf",
   "svg",
   "html",
@@ -68,6 +94,13 @@ const BINARY_OR_ACTIVE_KINDS = new Set<DetectedMagicKind>([
 const ALLOWED_MIMES_BY_KIND: Record<AllowedUploadKind, readonly string[]> = {
   jpeg: ["image/jpeg", "image/jpg"],
   png: ["image/png"],
+  webp: ["image/webp"],
+  heic: [
+    "image/heic",
+    "image/heif",
+    "image/heic-sequence",
+    "image/heif-sequence",
+  ],
   pdf: ["application/pdf"],
   csv: [
     "text/csv",
@@ -78,8 +111,10 @@ const ALLOWED_MIMES_BY_KIND: Record<AllowedUploadKind, readonly string[]> = {
 };
 
 const ALLOWED_EXTENSIONS_BY_KIND: Record<AllowedUploadKind, readonly string[]> = {
-  jpeg: [".jpg", ".jpeg"],
+  jpeg: [".jpg", ".jpeg", ".jfif"],
   png: [".png"],
+  webp: [".webp"],
+  heic: [".heic", ".heif"],
   pdf: [".pdf"],
   csv: [".csv"],
 };
@@ -102,19 +137,74 @@ const BLOCKED_EXTENSIONS = new Set([
   ".gif",
 ]);
 
-function startsWithBytes(
+function matchesBytesAt(
   bytes: Uint8Array,
+  offset: number,
   signature: readonly number[],
 ): boolean {
-  if (bytes.length < signature.length) {
+  if (offset < 0 || bytes.length < offset + signature.length) {
     return false;
   }
   for (let i = 0; i < signature.length; i += 1) {
-    if (bytes[i] !== signature[i]) {
+    if (bytes[offset + i] !== signature[i]) {
       return false;
     }
   }
   return true;
+}
+
+function startsWithBytes(
+  bytes: Uint8Array,
+  signature: readonly number[],
+): boolean {
+  return matchesBytesAt(bytes, 0, signature);
+}
+
+function readUint32Be(bytes: Uint8Array, offset: number): number {
+  return (
+    (((bytes[offset] ?? 0) << 24) |
+      ((bytes[offset + 1] ?? 0) << 16) |
+      ((bytes[offset + 2] ?? 0) << 8) |
+      (bytes[offset + 3] ?? 0)) >>>
+    0
+  );
+}
+
+function readFourCc(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(
+    bytes[offset] ?? 0,
+    bytes[offset + 1] ?? 0,
+    bytes[offset + 2] ?? 0,
+    bytes[offset + 3] ?? 0,
+  );
+}
+
+function isWebpMagic(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 12 &&
+    matchesBytesAt(bytes, 0, RIFF_MAGIC) &&
+    matchesBytesAt(bytes, 8, WEBP_MAGIC)
+  );
+}
+
+function isHeicMagic(bytes: Uint8Array): boolean {
+  if (bytes.length < 12 || !matchesBytesAt(bytes, 4, FTYP_MAGIC)) {
+    return false;
+  }
+  const boxSize = readUint32Be(bytes, 0);
+  if (boxSize < 12) {
+    return false;
+  }
+  if (HEIC_FTYP_BRANDS.has(readFourCc(bytes, 8))) {
+    return true;
+  }
+  const ftypEnd = Math.min(boxSize, bytes.length);
+  for (let offset = 16; offset + 4 <= ftypEnd; offset += 4) {
+    if (HEIC_FTYP_BRANDS.has(readFourCc(bytes, offset))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function stripUtf8BomPrefix(bytes: Uint8Array): Uint8Array {
@@ -170,6 +260,12 @@ export function detectFileMagicBytes(bytes: Uint8Array): DetectedMagicKind {
   }
   if (startsWithBytes(bytes, PNG_MAGIC)) {
     return "png";
+  }
+  if (isWebpMagic(bytes)) {
+    return "webp";
+  }
+  if (isHeicMagic(bytes)) {
+    return "heic";
   }
   if (startsWithBytes(bytes, PDF_MAGIC)) {
     return "pdf";
@@ -370,15 +466,38 @@ export function validateUploadFile(
       continue;
     }
 
-    if (kind === "jpeg" || kind === "png" || kind === "pdf") {
+    if (kind === "jpeg" || kind === "png" || kind === "webp" || kind === "pdf") {
       if (magic !== kind) {
         continue;
       }
+      const resolvedMime =
+        kind === "jpeg"
+          ? "image/jpeg"
+          : hasExplicitMime
+            ? normalizedMime
+            : allowedMimes[0] ?? "application/octet-stream";
       return {
         ok: true,
         kind,
-        normalizedMime:
-          hasExplicitMime ? normalizedMime : allowedMimes[0] ?? "application/octet-stream",
+        normalizedMime: resolvedMime,
+      };
+    }
+
+    if (kind === "heic") {
+      if (magic !== "heic") {
+        continue;
+      }
+      const normalizedHeicMime =
+        (hasExplicitMime &&
+          (normalizedMime === "image/heif" ||
+            normalizedMime === "image/heif-sequence")) ||
+        (!hasExplicitMime && ext === ".heif")
+          ? "image/heif"
+          : "image/heic";
+      return {
+        ok: true,
+        kind: "heic",
+        normalizedMime: normalizedHeicMime,
       };
     }
 
@@ -404,4 +523,23 @@ export function validateUploadFile(
     code: "INVALID_FILE_TYPE",
     message: "File signature or MIME type does not match allowed formats",
   };
+}
+
+/**
+ * Maps a validated image upload kind and normalized MIME type to an AI-supported MIME literal.
+ */
+export function resolveNormalizedImageMime(
+  kind: AllowedImageKind,
+  normalizedMime: string,
+): NormalizedImageMime {
+  switch (kind) {
+    case "jpeg":
+      return "image/jpeg";
+    case "png":
+      return "image/png";
+    case "webp":
+      return "image/webp";
+    case "heic":
+      return normalizedMime === "image/heif" ? "image/heif" : "image/heic";
+  }
 }

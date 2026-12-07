@@ -119,10 +119,23 @@ export function validateUuidParam(
 
 export function mapFinanceErrorToResponse(err: unknown): NextResponse {
   if (err instanceof FinanceServiceError) {
-    return NextResponse.json(
-      { error: err.code },
-      { status: err.status, headers: NO_STORE_HEADERS },
-    );
+    const retryAfterSec =
+      err.code === "RATE_LIMITED"
+        ? (err.retryAfterSec ?? 60)
+        : err.retryAfterSec;
+    const headers =
+      retryAfterSec !== undefined
+        ? {
+            ...NO_STORE_HEADERS,
+            "X-Retry-After": String(retryAfterSec),
+            "Retry-After": String(retryAfterSec),
+          }
+        : NO_STORE_HEADERS;
+    const body =
+      err.code === "RATE_LIMITED"
+        ? { error: err.code, retryAfterSec: retryAfterSec ?? 60 }
+        : { error: err.code };
+    return NextResponse.json(body, { status: err.status, headers });
   }
   return NextResponse.json(
     { error: "INTERNAL_ERROR" },

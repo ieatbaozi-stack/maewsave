@@ -3,6 +3,7 @@ import {
   decodeCsvBytesToText,
   detectFileMagicBytes,
   MAX_UPLOAD_PAYLOAD_BYTES,
+  resolveNormalizedImageMime,
   validateUploadFile,
 } from "../file-validation";
 
@@ -10,10 +11,37 @@ const JPEG_HEADER = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 const PNG_HEADER = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
 ]);
+const WEBP_HEADER = new TextEncoder().encode("RIFF\x24\x00\x00\x00WEBPVP8 ");
+const WAV_HEADER = new TextEncoder().encode("RIFF\x24\x00\x00\x00WAVEfmt ");
 const PDF_HEADER = new TextEncoder().encode("%PDF-1.7\n%sample");
 const GIF_HEADER = new TextEncoder().encode("GIF89a\x01\x00");
 const ZIP_HEADER = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
 const EXE_HEADER = Uint8Array.from([0x4d, 0x5a, 0x90, 0x00]);
+
+function buildIsoBmffFtyp(
+  majorBrand: string,
+  compatibleBrands: readonly string[] = [],
+  boxSizeOverride?: number,
+): Uint8Array {
+  const totalSize = 16 + compatibleBrands.length * 4;
+  const declaredSize = boxSizeOverride ?? totalSize;
+  const out = new Uint8Array(totalSize);
+  out[0] = (declaredSize >>> 24) & 0xff;
+  out[1] = (declaredSize >>> 16) & 0xff;
+  out[2] = (declaredSize >>> 8) & 0xff;
+  out[3] = declaredSize & 0xff;
+  const enc = new TextEncoder();
+  out.set(enc.encode("ftyp"), 4);
+  out.set(enc.encode(majorBrand.padEnd(4, " ").slice(0, 4)), 8);
+  // minor_version (4 bytes) at 12..15 = 0
+  compatibleBrands.forEach((brand, idx) => {
+    out.set(enc.encode(brand.padEnd(4, " ").slice(0, 4)), 16 + idx * 4);
+  });
+  return out;
+}
+
+const HEIC_HEADER = buildIsoBmffFtyp("heic", ["mif1", "heic"]);
+const HEIF_COMPAT_HEADER = buildIsoBmffFtyp("mif1", ["mif1", "heic"]);
 
 describe("src/domain/file-validation", () => {
   it("detects magic bytes for JPEG, PNG, PDF, GIF, ZIP, EXE, SVG, HTML, and unknown", () => {
@@ -264,5 +292,198 @@ describe("src/domain/file-validation", () => {
     );
     expect(detectFileMagicBytes(commentedScript)).toBe("html");
     expect(decodeCsvBytesToText(commentedScript).ok).toBe(false);
+  });
+
+  it("detects WebP and HEIC/HEIF ISO BMFF magic bytes and rejects invalid/spoofed ftyp headers", () => {
+    expect(detectFileMagicBytes(WEBP_HEADER)).toBe("webp");
+    expect(detectFileMagicBytes(WAV_HEADER)).toBe("unknown");
+    expect(detectFileMagicBytes(new TextEncoder().encode("RIFF\x00\x00\x00\x00WEB"))).toBe(
+      "unknown",
+    );
+
+    expect(detectFileMagicBytes(HEIC_HEADER)).toBe("heic");
+    expect(detectFileMagicBytes(HEIF_COMPAT_HEADER)).toBe("heic");
+
+    for (const brand of [
+      "heic",
+      "heix",
+      "hevc",
+      "hevx",
+      "mif1",
+      "msf1",
+      "heis",
+      "hevm",
+      "hevs",
+    ]) {
+      expect(detectFileMagicBytes(buildIsoBmffFtyp(brand))).toBe("heic");
+      expect(detectFileMagicBytes(buildIsoBmffFtyp("iso2", [brand]))).toBe("heic");
+    }
+
+    // Non-HEIC ISO BMFF (e.g., MP4) must remain unknown
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("mp42", ["isom", "mp42"]))).toBe(
+      "unknown",
+    );
+
+    // Invalid ftyp box size (< 12) must be rejected even if major brand says heic
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("heic", [], 0))).toBe("unknown");
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("heic", [], 8))).toBe("unknown");
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("heic", [], 11))).toBe("unknown");
+
+    // Truncated header (< 12 bytes) must be rejected
+    expect(detectFileMagicBytes(HEIC_HEADER.subarray(0, 11))).toBe("unknown");
+
+    // Oversized ftyp boxSize is safely clamped to buffer length
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("mif1", ["heic"], 0xffffffff))).toBe(
+      "heic",
+    );
+    expect(detectFileMagicBytes(buildIsoBmffFtyp("mp42", ["isom"], 0xffffffff))).toBe(
+      "unknown",
+    );
+
+    // Spoofed brand placed after declared ftyp boxSize boundary must not be scanned
+    const spoofedPastFtyp = buildIsoBmffFtyp("mp42", ["isom", "heic"], 20);
+    expect(detectFileMagicBytes(spoofedPastFtyp)).toBe("unknown");
+  });
+
+  it("validates WebP, HEIC/HEIF, and .jfif JPEG uploads with strict MIME/ext checks", () => {
+    const webpRes = validateUploadFile({
+      name: "slip.webp",
+      mimeType: "image/webp",
+      bytes: WEBP_HEADER,
+      allowedKinds: ["jpeg", "png", "webp", "heic"],
+    });
+    expect(webpRes).toEqual({
+      ok: true,
+      kind: "webp",
+      normalizedMime: "image/webp",
+    });
+
+    const jfifRes = validateUploadFile({
+      name: "slip.jfif",
+      mimeType: "image/jpeg",
+      bytes: JPEG_HEADER,
+      allowedKinds: ["jpeg", "png", "webp", "heic"],
+    });
+    expect(jfifRes).toEqual({
+      ok: true,
+      kind: "jpeg",
+      normalizedMime: "image/jpeg",
+    });
+
+    const jpgMimeRes = validateUploadFile({
+      name: "slip.jfif",
+      mimeType: "image/jpg",
+      bytes: JPEG_HEADER,
+      allowedKinds: ["jpeg"],
+    });
+    expect(jpgMimeRes).toEqual({
+      ok: true,
+      kind: "jpeg",
+      normalizedMime: "image/jpeg",
+    });
+
+    const heicRes = validateUploadFile({
+      name: "IMG_0012.HEIC",
+      mimeType: "image/heic",
+      bytes: HEIC_HEADER,
+      allowedKinds: ["jpeg", "png", "webp", "heic"],
+    });
+    expect(heicRes).toEqual({
+      ok: true,
+      kind: "heic",
+      normalizedMime: "image/heic",
+    });
+
+    const heicSeqRes = validateUploadFile({
+      name: "burst.heic",
+      mimeType: "image/heic-sequence",
+      bytes: HEIC_HEADER,
+      allowedKinds: ["heic"],
+    });
+    expect(heicSeqRes).toEqual({
+      ok: true,
+      kind: "heic",
+      normalizedMime: "image/heic",
+    });
+
+    const heifRes = validateUploadFile({
+      name: "IMG_0013.heif",
+      mimeType: "image/heif",
+      bytes: HEIF_COMPAT_HEADER,
+      allowedKinds: ["heic"],
+    });
+    expect(heifRes).toEqual({
+      ok: true,
+      kind: "heic",
+      normalizedMime: "image/heif",
+    });
+
+    const heifSeqRes = validateUploadFile({
+      name: "IMG_0014.heif",
+      mimeType: "image/heif-sequence",
+      bytes: HEIF_COMPAT_HEADER,
+      allowedKinds: ["heic"],
+    });
+    expect(heifSeqRes).toEqual({
+      ok: true,
+      kind: "heic",
+      normalizedMime: "image/heif",
+    });
+
+    const heicOctetStream = validateUploadFile({
+      name: "photo.heic",
+      mimeType: "application/octet-stream",
+      bytes: HEIC_HEADER,
+      allowedKinds: ["heic"],
+    });
+    expect(heicOctetStream).toEqual({
+      ok: true,
+      kind: "heic",
+      normalizedMime: "image/heic",
+    });
+
+    // Reject MIME/extension/magic mismatches and CSV spoofing
+    expect(
+      validateUploadFile({
+        name: "spoof.heic",
+        mimeType: "image/jpeg",
+        bytes: HEIC_HEADER,
+        allowedKinds: ["jpeg", "heic"],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateUploadFile({
+        name: "spoof.jpg",
+        mimeType: "image/heic",
+        bytes: HEIC_HEADER,
+        allowedKinds: ["jpeg", "heic"],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateUploadFile({
+        name: "spoof.webp",
+        mimeType: "image/webp",
+        bytes: PNG_HEADER,
+        allowedKinds: ["png", "webp"],
+      }).ok,
+    ).toBe(false);
+    expect(decodeCsvBytesToText(WEBP_HEADER).ok).toBe(false);
+    expect(decodeCsvBytesToText(HEIC_HEADER).ok).toBe(false);
+
+    // Reject WebP/HEIC when not in allowedKinds
+    expect(
+      validateUploadFile({
+        name: "slip.heic",
+        mimeType: "image/heic",
+        bytes: HEIC_HEADER,
+        allowedKinds: ["jpeg", "png"],
+      }).ok,
+    ).toBe(false);
+
+    expect(resolveNormalizedImageMime("jpeg", "image/jpg")).toBe("image/jpeg");
+    expect(resolveNormalizedImageMime("png", "image/png")).toBe("image/png");
+    expect(resolveNormalizedImageMime("webp", "image/webp")).toBe("image/webp");
+    expect(resolveNormalizedImageMime("heic", "image/heic")).toBe("image/heic");
+    expect(resolveNormalizedImageMime("heic", "image/heif")).toBe("image/heif");
   });
 });

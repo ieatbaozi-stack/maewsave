@@ -118,7 +118,9 @@ describe("AppShell reconciliation width & QuickInputBar", () => {
 
     expect(enHtml).toContain(enMessages.ledger.quickInputPlaceholder);
     expect(enHtml).toContain('href="/reconcile"');
-    expect(enHtml).toContain('accept="image/jpeg,image/png"');
+    expect(enHtml).toContain(
+      'accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"',
+    );
     expect(enHtml).toContain("min-h-11");
     expect(enHtml).toContain("text-base");
     expect(enHtml).not.toContain("backdrop-blur");
@@ -151,6 +153,15 @@ describe("AppShell reconciliation width & QuickInputBar", () => {
       "quickInputFileTooLarge",
     );
     expect(mapQuickParseErrorCode(400, "INVALID_FILE_TYPE")).toBe(
+      "quickInputUnsupportedFile",
+    );
+    expect(mapQuickParseErrorCode(400, "EMPTY_FILE")).toBe(
+      "quickInputUnsupportedFile",
+    );
+    expect(mapQuickParseErrorCode(502, "AI_PROVIDER_ERROR")).toBe(
+      "quickInputAiProviderError",
+    );
+    expect(mapQuickParseErrorCode(400, "VALIDATION_ERROR")).toBe(
       "quickInputGenericError",
     );
   });
@@ -196,7 +207,7 @@ describe("ReconcileView SSR and pure review helpers", () => {
     expect(html).toContain("Bank A");
     expect(html).toContain("Card A");
     expect(html).toContain(
-      'accept=".csv,.pdf,.jpg,.jpeg,.png,text/csv,application/pdf,image/jpeg,image/png"',
+      'accept=".csv,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,text/csv,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"',
     );
     expect(html).toContain("min-h-12");
     expect(html).toContain("text-base");
@@ -217,6 +228,17 @@ describe("ReconcileView SSR and pure review helpers", () => {
       classifySelectedFiles([
         { name: "s1.jpg", type: "image/jpeg" },
         { name: "s2.png", type: "image/png" },
+        { name: "s3.webp", type: "image/webp" },
+        { name: "s4.heic", type: "image/heic" },
+        { name: "s5.heif", type: "image/heif" },
+      ]),
+    ).toEqual({ ok: true, kind: "image" });
+
+    expect(
+      classifySelectedFiles([
+        { name: "ios-shot.HEIC", type: "" },
+        { name: "seq-1", type: "image/heic-sequence" },
+        { name: "seq-2", type: "image/heif-sequence" },
       ]),
     ).toEqual({ ok: true, kind: "image" });
 

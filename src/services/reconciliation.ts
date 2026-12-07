@@ -6,6 +6,7 @@ import { categories, transactions, wallets } from "@/db/finance-schema";
 import { addDaysIso } from "@/domain/billing-cycle";
 import {
   MAX_UPLOAD_PAYLOAD_BYTES,
+  resolveNormalizedImageMime,
   validateUploadFile,
 } from "@/domain/file-validation";
 import type {
@@ -202,7 +203,7 @@ function validateAndClassifyUploads(
       name: file.name,
       mimeType: file.mimeType,
       bytes: file.bytes,
-      allowedKinds: ["csv", "pdf", "jpeg", "png"],
+      allowedKinds: ["csv", "pdf", "jpeg", "png", "webp", "heic"],
     });
     if (!res.ok) {
       if (res.code === "PAYLOAD_TOO_LARGE") {
@@ -252,7 +253,13 @@ function validateAndClassifyUploads(
 
   for (let i = 0; i < validated.length; i += 1) {
     const entry = validated[i];
-    if (!entry || (entry.res.kind !== "jpeg" && entry.res.kind !== "png")) {
+    if (
+      !entry ||
+      (entry.res.kind !== "jpeg" &&
+        entry.res.kind !== "png" &&
+        entry.res.kind !== "webp" &&
+        entry.res.kind !== "heic")
+    ) {
       throw new FinanceServiceError(
         "VALIDATION_ERROR",
         "Cannot mix image screenshots with CSV or PDF files",
@@ -261,7 +268,10 @@ function validateAndClassifyUploads(
     }
     images.push({
       bytes: entry.file.bytes,
-      mimeType: entry.res.kind === "jpeg" ? "image/jpeg" : "image/png",
+      mimeType: resolveNormalizedImageMime(
+        entry.res.kind,
+        entry.res.normalizedMime,
+      ),
       batchIndex: i,
     });
   }

@@ -41,7 +41,7 @@ vi.mock("@/services/reconciliation", () => ({
 }));
 
 import { POST as confirmPost } from "../confirm/route";
-import { POST as parsePost } from "../parse/route";
+import { maxDuration as parseMaxDuration, POST as parsePost } from "../parse/route";
 
 const WALLET_A = "11111111-1111-4111-8111-111111111111";
 const TX_1 = "44444444-4444-4444-8444-444444444444";
@@ -58,7 +58,8 @@ describe("/api/reconcile routes", () => {
     });
   });
 
-  it("enforces auth, CSRF, rate limit, and payload bounds on /api/reconcile/parse", async () => {
+  it("exports maxDuration = 60 on /api/reconcile/parse and enforces auth, CSRF, rate limit, and payload bounds", async () => {
+    expect(parseMaxDuration).toBe(60);
     mockRequireSession.mockRejectedValueOnce(new UnauthorizedError());
     const unauth = await parsePost(
       new Request("http://localhost:3000/api/reconcile/parse", {
@@ -142,6 +143,37 @@ describe("/api/reconcile routes", () => {
     expect(okRes.status).toBe(200);
     expect(okRes.headers.get("cache-control")).toBe("no-store, private");
     expect(mockParseStatement).toHaveBeenCalledTimes(2);
+
+    mockParseStatement.mockRejectedValueOnce(
+      new FinanceServiceError(
+        "RATE_LIMITED",
+        "AI provider rate limit exceeded",
+        429,
+        { retryAfterSec: 60 },
+      ),
+    );
+    const heicBytes = new Uint8Array(24);
+    new DataView(heicBytes.buffer).setUint32(0, 24, false);
+    heicBytes.set(new TextEncoder().encode("ftypheic"), 4);
+    const heicForm = new FormData();
+    heicForm.append("walletId", WALLET_A);
+    heicForm.append(
+      "files",
+      new File([heicBytes], "statement.heic", { type: "image/heic" }),
+    );
+    const rateLimitedRes = await parsePost(
+      new Request("http://localhost:3000/api/reconcile/parse", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000" },
+        body: heicForm,
+      }),
+    );
+    expect(rateLimitedRes.status).toBe(429);
+    expect(rateLimitedRes.headers.get("x-retry-after")).toBe("60");
+    expect(await rateLimitedRes.json()).toEqual({
+      error: "RATE_LIMITED",
+      retryAfterSec: 60,
+    });
   });
 
   it("validates /api/reconcile/confirm payloads and returns confirm counts", async () => {

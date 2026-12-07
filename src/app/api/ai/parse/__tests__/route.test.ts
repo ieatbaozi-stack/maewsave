@@ -36,7 +36,7 @@ vi.mock("@/services/ai-parser", () => ({
     mockParseQuickInputWithAi(...args),
 }));
 
-import { POST } from "../route";
+import { maxDuration, POST } from "../route";
 
 const WALLET_A = "11111111-1111-4111-8111-111111111111";
 
@@ -210,5 +210,100 @@ describe("/api/ai/parse", () => {
         image: expect.objectContaining({ mimeType: "image/png" }),
       }),
     );
+  });
+
+  it("exports maxDuration = 60, accepts WebP/HEIC/HEIF/JFIF slips, and maps upstream 429 RATE_LIMITED with Retry-After headers", async () => {
+    expect(maxDuration).toBe(60);
+
+    const webpBytes = new TextEncoder().encode("RIFF\x24\x00\x00\x00WEBPVP8 ");
+    const heicBytes = new Uint8Array(24);
+    new DataView(heicBytes.buffer).setUint32(0, 24, false);
+    heicBytes.set(new TextEncoder().encode("ftypheic"), 4);
+    heicBytes.set(new TextEncoder().encode("mif1heic"), 16);
+    const jfifBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+    const cases = [
+      {
+        name: "slip.webp",
+        type: "image/webp",
+        bytes: webpBytes,
+        expectedMime: "image/webp",
+      },
+      {
+        name: "IMG_1001.heic",
+        type: "image/heic",
+        bytes: heicBytes,
+        expectedMime: "image/heic",
+      },
+      {
+        name: "IMG_1002.heif",
+        type: "image/heif",
+        bytes: heicBytes,
+        expectedMime: "image/heif",
+      },
+      {
+        name: "slip.jfif",
+        type: "image/jpeg",
+        bytes: jfifBytes,
+        expectedMime: "image/jpeg",
+      },
+    ] as const;
+
+    for (const item of cases) {
+      mockParseQuickInputWithAi.mockResolvedValueOnce({
+        type: "EXPENSE",
+        amountSatang: 9_900,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: null,
+        merchant: "Shop",
+        note: null,
+        transactionDate: "2026-12-07",
+        source: "AI_SLIP",
+      });
+      const form = new FormData();
+      form.append("file", new File([item.bytes], item.name, { type: item.type }));
+      const res = await POST(
+        new Request("http://localhost:3000/api/ai/parse", {
+          method: "POST",
+          headers: { origin: "http://localhost:3000" },
+          body: form,
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(mockParseQuickInputWithAi).toHaveBeenLastCalledWith(
+        {},
+        "user-1",
+        expect.objectContaining({
+          image: expect.objectContaining({ mimeType: item.expectedMime }),
+        }),
+      );
+    }
+
+    mockParseQuickInputWithAi.mockRejectedValueOnce(
+      new FinanceServiceError(
+        "RATE_LIMITED",
+        "AI provider rate limit exceeded",
+        429,
+        { retryAfterSec: 60 },
+      ),
+    );
+    const rateLimitedRes = await POST(
+      new Request("http://localhost:3000/api/ai/parse", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ text: "Coffee 50" }),
+      }),
+    );
+    expect(rateLimitedRes.status).toBe(429);
+    expect(rateLimitedRes.headers.get("x-retry-after")).toBe("60");
+    expect(rateLimitedRes.headers.get("retry-after")).toBe("60");
+    expect(await rateLimitedRes.json()).toEqual({
+      error: "RATE_LIMITED",
+      retryAfterSec: 60,
+    });
   });
 });
