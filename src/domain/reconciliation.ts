@@ -132,7 +132,7 @@ function getDbTxWalletDirection(
   walletId: string,
 ): WalletDirection | null {
   if (tx.walletId === walletId) {
-    return tx.type === "INCOME" ? "INFLOW" : "OUTFLOW";
+    return tx.type === "INCOME" || tx.type === "REFUND" ? "INFLOW" : "OUTFLOW";
   }
   if (tx.toWalletId === walletId && tx.type === "TRANSFER") {
     return "INFLOW";
@@ -141,7 +141,7 @@ function getDbTxWalletDirection(
 }
 
 function getCandidateDirection(row: StatementCandidateRow): WalletDirection {
-  if (row.type === "INCOME") {
+  if (row.type === "INCOME" || row.type === "REFUND") {
     return "INFLOW";
   }
   if (row.type === "TRANSFER") {

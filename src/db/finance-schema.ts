@@ -21,7 +21,7 @@ export type WalletType = (typeof WALLET_TYPES)[number];
 export const CATEGORY_TYPES = ["INCOME", "EXPENSE"] as const;
 export type CategoryType = (typeof CATEGORY_TYPES)[number];
 
-export const TRANSACTION_TYPES = ["INCOME", "EXPENSE", "TRANSFER"] as const;
+export const TRANSACTION_TYPES = ["INCOME", "EXPENSE", "TRANSFER", "REFUND"] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
 export const TRANSACTION_SOURCES = [

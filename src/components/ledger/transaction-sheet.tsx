@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import type { TransactionType } from "@/db/finance-schema";
+import type { CategoryType, TransactionType } from "@/db/finance-schema";
 import { isValidIsoDate } from "@/domain/billing-cycle";
 import type {
   QuickParseDraft,
@@ -18,6 +18,31 @@ import type { TransactionPayloadInput } from "@/lib/validation/finance";
 export type TransactionDraftInput = Omit<QuickParseDraft, "source"> & {
   source?: TransactionPayloadInput["source"];
 };
+
+export function getCategoryTypeForTransaction(
+  type: TransactionType,
+): CategoryType | null {
+  if (type === "TRANSFER") {
+    return null;
+  }
+  return type === "REFUND" ? "EXPENSE" : type;
+}
+
+export function resolveCategoryAfterTypeSwitch(
+  currentCategoryId: string,
+  nextType: TransactionType,
+  categories: readonly SerializedCategory[],
+): string {
+  const targetCategoryType = getCategoryTypeForTransaction(nextType);
+  if (!targetCategoryType || !currentCategoryId) {
+    return "";
+  }
+  return categories.some(
+    (c) => c.id === currentCategoryId && c.type === targetCategoryType,
+  )
+    ? currentCategoryId
+    : "";
+}
 
 interface TransactionSheetProps {
   open: boolean;
@@ -82,12 +107,14 @@ export function TransactionSheet({
 
   const initialType: TransactionType =
     editingTransaction?.type ?? initialDraft?.type ?? "EXPENSE";
+  const initialCategoryType = getCategoryTypeForTransaction(initialType);
   const draftCategoryId =
     !editingTransaction &&
     initialDraft?.categoryId &&
-    initialType !== "TRANSFER" &&
+    initialCategoryType !== null &&
     categories.some(
-      (c) => c.id === initialDraft.categoryId && c.type === initialType,
+      (c) =>
+        c.id === initialDraft.categoryId && c.type === initialCategoryType,
     )
       ? initialDraft.categoryId
       : "";
@@ -122,7 +149,10 @@ export function TransactionSheet({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const filteredCategories = categories.filter((c) => c.type === type);
+  const targetCategoryType = getCategoryTypeForTransaction(type);
+  const filteredCategories = targetCategoryType
+    ? categories.filter((c) => c.type === targetCategoryType)
+    : [];
   const destinationWallets = allowedDestinationPool.filter(
     (w) => w.id !== walletId,
   );
@@ -141,12 +171,9 @@ export function TransactionSheet({
         setToWalletId(validDestinations[0]?.id ?? "");
       }
     } else {
-      const currentCategoryStillValid = categories.some(
-        (c) => c.id === categoryId && c.type === nextType,
+      setCategoryId((prevCategoryId) =>
+        resolveCategoryAfterTypeSwitch(prevCategoryId, nextType, categories),
       );
-      if (!currentCategoryStillValid) {
-        setCategoryId("");
-      }
     }
   }
 
@@ -246,31 +273,35 @@ export function TransactionSheet({
             </div>
           )}
 
-        <div className="grid grid-cols-3 gap-2">
-          {(["EXPENSE", "INCOME", "TRANSFER"] as const).map((optionType) => {
-            const selected = type === optionType;
-            const label =
-              optionType === "EXPENSE"
-                ? t("typeExpense")
-                : optionType === "INCOME"
-                  ? t("typeIncome")
-                  : t("typeTransfer");
-            return (
-              <button
-                key={optionType}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => handleTypeSwitch(optionType)}
-                className={`min-h-11 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
-                  selected
-                    ? "bg-brand-accent text-brand-accent-fg"
-                    : "bg-elevated text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(["EXPENSE", "INCOME", "REFUND", "TRANSFER"] as const).map(
+            (optionType) => {
+              const selected = type === optionType;
+              const label =
+                optionType === "EXPENSE"
+                  ? t("typeExpense")
+                  : optionType === "INCOME"
+                    ? t("typeIncome")
+                    : optionType === "REFUND"
+                      ? t("typeRefund")
+                      : t("typeTransfer");
+              return (
+                <button
+                  key={optionType}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleTypeSwitch(optionType)}
+                  className={`min-h-11 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
+                    selected
+                      ? "bg-brand-accent text-brand-accent-fg"
+                      : "bg-elevated text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            },
+          )}
         </div>
 
         {formError && (
@@ -402,6 +433,11 @@ export function TransactionSheet({
                 </option>
               ))}
             </select>
+            {type === "REFUND" && (
+              <p className="text-[12px] text-text-secondary">
+                {t("refundCategoryHint")}
+              </p>
+            )}
           </div>
         )}
 

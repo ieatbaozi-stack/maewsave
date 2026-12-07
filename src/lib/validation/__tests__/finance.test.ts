@@ -577,8 +577,8 @@ describe("src/lib/validation/finance", () => {
       }).success,
     ).toBe(false);
 
-    // Invalid: fromWalletId on EXPENSE or INCOME
-    for (const nonTransferType of ["EXPENSE", "INCOME"] as const) {
+    // Invalid: fromWalletId on EXPENSE, INCOME, or REFUND
+    for (const nonTransferType of ["EXPENSE", "INCOME", "REFUND"] as const) {
       expect(
         reconcileConfirmSchema.safeParse({
           walletId: WALLET_A,
@@ -596,5 +596,70 @@ describe("src/lib/validation/finance", () => {
         }).success,
       ).toBe(false);
     }
+  });
+
+  it("supports REFUND across transactionPayloadSchema, ledgerQuerySchema, AI schemas, and reconcileConfirmSchema", () => {
+    expect(
+      transactionPayloadSchema.safeParse({
+        type: "REFUND",
+        amountSatang: 25_000,
+        walletId: WALLET_A,
+        categoryId: CAT_A,
+        merchant: "Friend Split Payback",
+        transactionDate: "2026-12-07",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      transactionPayloadSchema.safeParse({
+        type: "REFUND",
+        amountSatang: 25_000,
+        walletId: WALLET_A,
+        toWalletId: WALLET_B,
+        merchant: "Invalid Refund Transfer",
+        transactionDate: "2026-12-07",
+      }).success,
+    ).toBe(false);
+
+    expect(ledgerQuerySchema.safeParse({ type: "REFUND" }).success).toBe(true);
+
+    expect(
+      geminiQuickInputOutputSchema.safeParse({
+        type: "REFUND",
+        amountBaht: "250.00",
+        categoryNameOrId: "Food & Drink",
+        merchant: "Friend A",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      geminiStatementExtractionOutputSchema.safeParse({
+        transactions: [
+          {
+            type: "REFUND",
+            amountBaht: "400.00",
+            transactionDate: "2026-12-07",
+            merchant: "Merchant Refund",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "cand-refund",
+            type: "REFUND",
+            amountSatang: 40_000,
+            categoryId: CAT_A,
+            merchant: "Merchant Refund",
+            transactionDate: "2026-12-07",
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 });

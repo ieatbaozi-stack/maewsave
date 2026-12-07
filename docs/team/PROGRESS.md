@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `fa88900` (PR #25 `9877f40` & PR #26 `fa88900` merged) และ branch `feat/reconcile-inbound-transfer` (`P4_3` Ready for PR — contract `d155517`, backend `8e601c1`, frontend `ef928a4`, Tech Lead `af23fb9`, QA `0c6891e`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `7ad1e49` (PR #27 `7ad1e49` merged) และ branch `feat/refund-and-starter-categories` (`P4_4` Ready for PR — contract `ed8f7ab`, backend `5c3123a`, frontend `43f538c`, Tech Lead `d466b3b`, QA `d91bedf`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -22,18 +22,20 @@
 | **Phase 4.1 (`P4_1`)** | Neon DB Batch Latency & Passkey UX Optimization Polish | **Merged** | PR #24 (`40b70f0`) | Merge เข้า `main` เรียบร้อย (Batched ownership validation ใน `createTransaction` & `updateTransaction`, single-batch `getSettingsOverview` รวม `pushStatus` ตัด extra DB round-trip บน `/settings`, `PasskeyManagerCard` silent refresh + `403 SESSION_NOT_FRESH` localized error + Sign-In OTP concurrency guard, 58 files / 347 tests, 11/11 E2E) |
 | **Phase 4.2 (`P4_2`)** | Initial iPhone E-Slip Upload Support & Gemini Quick-Parse Tuning | **Merged** | PR #25 (`9877f40`) | Merge เข้า `main` เรียบร้อย (`fix/iphone-slip-ai-parse`: WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext ใน `file-validation.ts`, `maxDuration = 60` บน `/api/ai/parse` & `/api/reconcile/parse`, `429` -> `RATE_LIMITED` mapping, passthrough JPEG filename normalization ใน `image-compression.ts`, `QuickInputBar` iPhone picker + `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` alerts, 100% TH/EN parity) |
 | **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Merged** | PR #26 (`fa88900`) | Merge เข้า `main` เรียบร้อย (`DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"`, optional `GEMINI_MODEL` env `/^[a-zA-Z0-9._-]{1,80}$/`, `thinkingConfig: { thinkingLevel: "MINIMAL" }`, Thai e-slip prompt rules, sanitized non-PII `UPSTREAM_*` `detail` diagnostics, `ReconcileView` WebP/HEIC/HEIF picker, 100% TH/EN parity, 59 files / 363 tests) |
-| **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Ready for PR / Pending `boss` Merge** | `feat/reconcile-inbound-transfer` (contract `d155517`, code `8e601c1` + `ef928a4`, Tech Lead `af23fb9`, QA `0c6891e`) | `StatementCandidateRow.transferDirection` (`OUTBOUND`/`INBOUND`), `getCandidateDirection` (`TRANSFER`+`INBOUND` → `INFLOW` 1-to-1 matching `toWalletId`), `parseCsvStatementTransactions(..., { walletType })` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` classification (card bill payments → `TRANSFER`+`INBOUND`, cashback/refunds → `INCOME`), `reconcileConfirmActionSchema` XOR `fromWalletId`/`toWalletId` + `confirmReconciliation` active counterparty ownership & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & `fromWalletId`/`toWalletId` pickers + `!canTransfer` `SKIP` default, 100% TH/EN parity (`431` leaf keys), `59` test files / `374` tests, `7/7` DB-free Playwright E2E, Tech Lead `APPROVE WITH NOTES` (`af23fb9`), QA `PASS` (`0c6891e`), Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Merged** | PR #27 (`7ad1e49`) | Merge เข้า `main` เรียบร้อย (`StatementCandidateRow.transferDirection`, `getCandidateDirection` `INFLOW`, `parseCsvStatementTransactions` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context, XOR `fromWalletId`/`toWalletId` validation & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & pickers, 100% TH/EN parity, 59 files / 374 tests) |
+| **Phase 4.4 (`P4_4`)** | Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) | **Ready for PR / Pending `boss` Merge** | `feat/refund-and-starter-categories` (contract `ed8f7ab`, backend `5c3123a`, frontend `43f538c`, Tech Lead `d466b3b`, QA `d91bedf`) | `TRANSACTION_TYPES` + `"REFUND"` (no SQL migration), 13 bilingual `STARTER_CATEGORY_TEMPLATES` (`11 EXPENSE` + `2 INCOME`), pure `REFUND` math (`money.ts` net expense & category breakdown, `billing-cycle.ts`, `ledger-optimistic.ts`, `reconciliation.ts` `INFLOW`, `statement-parser.ts` `CREDIT_CARD` refund/reversal), strict `EXPENSE`-only category ownership validation + AI split-bill/refund prompts, `TransactionSheet` / `LedgerView` / `ReconcileView` `REFUND` UI, 100% TH/EN parity (`437` leaf keys), `61` test files / `391` tests, `drizzle-kit check` PASS, `7/7` DB-free Playwright E2E, Tech Lead `APPROVE WITH NOTES` (`d466b3b`), QA `PASS` (`d91bedf`), Security `PASS` (`0` CRIT/HIGH/MED) |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`feat/reconcile-inbound-transfer` — `P4_3` @ `0c6891e`)
+## 2. Verification Baseline ล่าสุด (`feat/refund-and-starter-categories` — `P4_4` @ `d91bedf`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`59 test files, 374 tests`)
+- `npm run test`: PASS (`61 test files, 391 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `7.8s` on iPhone 15 `390x844` Chromium)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_3-review.md` @ `af23fb9` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_3.md` @ `0c6891e` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx drizzle-kit check`: PASS (`Everything's fine`)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `5.0s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_4-review.md` @ `d466b3b` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_4.md` @ `d91bedf` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -48,4 +50,4 @@
 ---
 
 ## 4. Next Step
-- **PR Ready (`feat/reconcile-inbound-transfer` → `main`):** Main push `feat/reconcile-inbound-transfer` และเปิด PR สำหรับ `P4_3` (`Credit Card Bill Payment & Inbound Transfer Reconciliation`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **PR Ready (`feat/refund-and-starter-categories` → `main`):** Main push `feat/refund-and-starter-categories` และเปิด PR สำหรับ `P4_4` (`Real-Life Starter Categories (13 Templates) & REFUND`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge

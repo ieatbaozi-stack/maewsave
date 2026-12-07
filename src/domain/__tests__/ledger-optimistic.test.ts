@@ -223,4 +223,66 @@ describe("src/domain/ledger-optimistic", () => {
     expect(state.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(20_000);
     expect(state.creditCardSummaries[0]?.outstandingBalanceSatang).toBe(55_000);
   });
+
+  it("applies and reverts REFUND mutations across asset wallets, credit cards, monthlyTotals, and cycle spend", () => {
+    const dinnerExpense = makeTx({
+      id: "tx-dinner",
+      type: "EXPENSE",
+      amountSatang: 100_000,
+      walletId: "bank-a",
+      merchant: "Dinner",
+      transactionDate: "2026-11-18",
+    });
+    const splitRefundBank = makeTx({
+      id: "tx-split-bank",
+      type: "REFUND",
+      amountSatang: 50_000,
+      walletId: "bank-a",
+      merchant: "Friend Split Payback",
+      transactionDate: "2026-11-19",
+    });
+    const cardPurchase = makeTx({
+      id: "tx-card-buy",
+      type: "EXPENSE",
+      amountSatang: 80_000,
+      walletId: "card-a",
+      merchant: "Online Store",
+      transactionDate: "2026-11-20",
+    });
+    const cardRefund = makeTx({
+      id: "tx-card-refund",
+      type: "REFUND",
+      amountSatang: 30_000,
+      walletId: "card-a",
+      merchant: "Merchant Refund",
+      transactionDate: "2026-11-22",
+    });
+
+    let state = applyTransactionMutationToOverview(baseOverview, null, dinnerExpense);
+    state = applyTransactionMutationToOverview(state, null, splitRefundBank);
+    state = applyTransactionMutationToOverview(state, null, cardPurchase);
+    state = applyTransactionMutationToOverview(state, null, cardRefund);
+
+    expect(state.walletBalances["bank-a"]).toBe(950_000);
+    expect(state.walletBalances["card-a"]).toBe(50_000);
+    expect(state.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(50_000);
+    expect(state.creditCardSummaries[0]?.currentCyclePaymentSatang).toBe(0);
+    expect(state.creditCardSummaries[0]?.outstandingBalanceSatang).toBe(50_000);
+    expect(state.monthlyTotals).toEqual({
+      incomeSatang: 0,
+      expenseSatang: 100_000, // (100_000 - 50_000) + (80_000 - 30_000)
+      transferSatang: 0,
+      netCashFlowSatang: -100_000,
+    });
+
+    // Undo card refund and bank split refund cleanly
+    state = applyTransactionMutationToOverview(state, cardRefund, null);
+    state = applyTransactionMutationToOverview(state, splitRefundBank, null);
+
+    expect(state.walletBalances["bank-a"]).toBe(900_000);
+    expect(state.walletBalances["card-a"]).toBe(80_000);
+    expect(state.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(80_000);
+    expect(state.monthlyTotals.expenseSatang).toBe(180_000);
+    expect(state.monthlyTotals.incomeSatang).toBe(0);
+  });
 });

@@ -533,15 +533,35 @@ function sanitizeMerchant(raw: string): string {
 const CREDIT_CARD_BILL_PAYMENT_RE =
   /\b(?:payment\s+received|payment\s*-\s*thank\s*you|thank\s*you\s*payment|autopay|direct\s+debit\s+payment)\b/i;
 const CREDIT_CARD_BILL_PAYMENT_TH_RE = /ชำระค่าบัตร|รับชำระค่าบัตร|รับชำระเงิน/;
-const CREDIT_CARD_REWARD_OR_REFUND_RE =
-  /\b(?:cash\s*back|redemption|rewards?|points?|refund|reversal)\b/i;
-const CREDIT_CARD_REWARD_OR_REFUND_TH_RE = /คืนเงิน|แลกคะแนน|แคชแบ็ก/;
+const CREDIT_CARD_REWARD_RE =
+  /\b(?:cash\s*back|redemption|rewards?|points?)\b/i;
+const CREDIT_CARD_REWARD_TH_RE = /แลกคะแนน|แคชแบ็ก|เครดิตเงินคืน/;
+const CREDIT_CARD_REFUND_RE = /\b(?:refund|reversal)\b/i;
+const CREDIT_CARD_REFUND_TH_RE = /คืนเงิน/;
+
+function isCreditCardRewardDescription(description: string): boolean {
+  return (
+    CREDIT_CARD_REWARD_RE.test(description) ||
+    CREDIT_CARD_REWARD_TH_RE.test(description)
+  );
+}
+
+function isCreditCardMerchantRefundDescription(description: string): boolean {
+  if (isCreditCardRewardDescription(description)) {
+    return false;
+  }
+  return (
+    CREDIT_CARD_REFUND_RE.test(description) ||
+    CREDIT_CARD_REFUND_TH_RE.test(description)
+  );
+}
 
 function isCreditCardBillPaymentDescription(description: string): boolean {
-  const isRewardOrRefund =
-    CREDIT_CARD_REWARD_OR_REFUND_RE.test(description) ||
-    CREDIT_CARD_REWARD_OR_REFUND_TH_RE.test(description);
-  if (isRewardOrRefund) {
+  if (
+    isCreditCardRewardDescription(description) ||
+    CREDIT_CARD_REFUND_RE.test(description) ||
+    CREDIT_CARD_REFUND_TH_RE.test(description)
+  ) {
     return false;
   }
   return (
@@ -651,13 +671,13 @@ export function parseCsvStatementTransactions(
     }
 
     let transferDirection: "OUTBOUND" | "INBOUND" | undefined;
-    if (
-      options?.walletType === "CREDIT_CARD" &&
-      type === "INCOME" &&
-      isCreditCardBillPaymentDescription(merchant)
-    ) {
-      type = "TRANSFER";
-      transferDirection = "INBOUND";
+    if (options?.walletType === "CREDIT_CARD" && type === "INCOME") {
+      if (isCreditCardBillPaymentDescription(merchant)) {
+        type = "TRANSFER";
+        transferDirection = "INBOUND";
+      } else if (isCreditCardMerchantRefundDescription(merchant)) {
+        type = "REFUND";
+      }
     }
 
     results.push({

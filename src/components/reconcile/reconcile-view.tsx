@@ -22,6 +22,10 @@ import {
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
 import { compressImageFileForUpload } from "@/components/ledger/image-compression";
 import { sanitizeDiagnosticDetail } from "@/components/ledger/quick-input-bar";
+import {
+  getCategoryTypeForTransaction,
+  resolveCategoryAfterTypeSwitch,
+} from "@/components/ledger/transaction-sheet";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 import type { TransactionType, WalletType } from "@/db/finance-schema";
 import { formatShortTransactionDate, isValidIsoDate } from "@/domain/billing-cycle";
@@ -1499,7 +1503,10 @@ export function EditableReconcileFields({
   onChange,
 }: EditableReconcileFieldsProps) {
   const t = useTranslations("reconcile");
-  const filteredCategories = categories.filter((c) => c.type === draft.type);
+  const targetCategoryType = getCategoryTypeForTransaction(draft.type);
+  const filteredCategories = targetCategoryType
+    ? categories.filter((c) => c.type === targetCategoryType)
+    : [];
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -1599,11 +1606,11 @@ export function EditableReconcileFields({
               return {
                 ...prev,
                 type: nextType,
-                categoryId: categories.some(
-                  (c) => c.id === prev.categoryId && c.type === nextType,
-                )
-                  ? prev.categoryId
-                  : "",
+                categoryId: resolveCategoryAfterTypeSwitch(
+                  prev.categoryId,
+                  nextType,
+                  categories,
+                ),
                 fromWalletId: "",
                 toWalletId: "",
               };
@@ -1613,6 +1620,7 @@ export function EditableReconcileFields({
         >
           <option value="EXPENSE">{t("typeExpense")}</option>
           <option value="INCOME">{t("typeIncome")}</option>
+          <option value="REFUND">{t("typeRefund")}</option>
           {(canTransfer || draft.type === "TRANSFER") && (
             <option value="TRANSFER">{t("typeTransfer")}</option>
           )}

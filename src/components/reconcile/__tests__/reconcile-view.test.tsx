@@ -878,4 +878,103 @@ describe("ReconcileView SSR and pure review helpers", () => {
     expect(outboundHtmlEn).toContain(enMessages.reconcile.toWalletLabel);
     expect(outboundHtmlEn).not.toContain(enMessages.reconcile.fromWalletLabel);
   });
+
+  it("supports REFUND type option, EXPENSE category filtering, and CREATE payload emission", () => {
+    const catIncome: SerializedCategory = {
+      id: "44444444-4444-4444-8444-444444444444",
+      name: "Salary",
+      type: "INCOME",
+      icon: "briefcase",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const refundItems: ReconcileReviewItem[] = [
+      {
+        candidateId: "cand-refund",
+        status: "NEW",
+        candidate: {
+          rowIndex: 0,
+          batchIndex: 0,
+          type: "REFUND",
+          amountSatang: 35_000,
+          transactionDate: "2026-12-06",
+          merchant: "Hotel Refund",
+          note: "Partial cancellation",
+          suggestedCategoryId: CAT_FOOD.id,
+        },
+        matchedTransactionId: null,
+        matchedTransaction: null,
+        dateDiffDays: null,
+        candidates: [],
+      },
+    ];
+
+    const drafts = buildInitialReviewDrafts(refundItems);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]?.type).toBe("REFUND");
+    expect(drafts[0]?.categoryId).toBe(CAT_FOOD.id);
+
+    const validated = validateAndBuildConfirmActions(drafts, WALLET_CARD.id);
+    expect(validated.valid).toBe(true);
+    expect(validated.actions).toEqual([
+      {
+        action: "CREATE",
+        candidateId: "cand-refund",
+        type: "REFUND",
+        amountSatang: 35_000,
+        fromWalletId: null,
+        toWalletId: null,
+        categoryId: CAT_FOOD.id,
+        merchant: "Hotel Refund",
+        note: "Partial cancellation",
+        transactionDate: "2026-12-06",
+      },
+    ]);
+
+    const draft = drafts[0];
+    if (!draft) {
+      throw new Error("Expected refund draft");
+    }
+
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <EditableReconcileFields
+          draft={draft}
+          categories={[CAT_FOOD, catIncome]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain('<option value="REFUND"');
+    expect(enHtml).toContain(enMessages.reconcile.typeRefund);
+    expect(enHtml).toContain("Food &amp; Drink");
+    expect(enHtml).not.toContain("Salary");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <EditableReconcileFields
+          draft={draft}
+          categories={[CAT_FOOD, catIncome]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain(thMessages.reconcile.typeRefund);
+  });
 });

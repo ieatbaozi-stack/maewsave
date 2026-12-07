@@ -29,11 +29,15 @@ interface StarterCategoryTemplate {
 const STARTER_CATEGORY_TEMPLATES: readonly StarterCategoryTemplate[] = [
   { nameTh: "อาหารและเครื่องดื่ม", nameEn: "Food & Drink", type: "EXPENSE", icon: "utensils" },
   { nameTh: "กาแฟและของว่าง", nameEn: "Coffee & Snacks", type: "EXPENSE", icon: "coffee" },
-  { nameTh: "เดินทาง", nameEn: "Transport", type: "EXPENSE", icon: "car" },
+  { nameTh: "เดินทางและรถ", nameEn: "Transport & Auto", type: "EXPENSE", icon: "car" },
   { nameTh: "ช้อปปิ้ง", nameEn: "Shopping", type: "EXPENSE", icon: "shopping-bag" },
   { nameTh: "ที่พักและสาธารณูปโภค", nameEn: "Housing & Utilities", type: "EXPENSE", icon: "home" },
   { nameTh: "สุขภาพ", nameEn: "Health", type: "EXPENSE", icon: "heart-pulse" },
   { nameTh: "ความบันเทิงและสมาชิก", nameEn: "Subscriptions & Fun", type: "EXPENSE", icon: "tv" },
+  { nameTh: "สัตว์เลี้ยง", nameEn: "Pets", type: "EXPENSE", icon: "heart-pulse" },
+  { nameTh: "ซ่อมบำรุงและอุปกรณ์", nameEn: "Maintenance & Gear", type: "EXPENSE", icon: "zap" },
+  { nameTh: "ทำบุญและของขวัญ", nameEn: "Donations & Gifts", type: "EXPENSE", icon: "gift" },
+  { nameTh: "ออมและลงทุน", nameEn: "Savings & Investment", type: "EXPENSE", icon: "wallet" },
   { nameTh: "เงินเดือน", nameEn: "Salary", type: "INCOME", icon: "briefcase" },
   { nameTh: "รายได้เสริมและคืนเงิน", nameEn: "Other Income & Cashback", type: "INCOME", icon: "gift" },
 ] as const;

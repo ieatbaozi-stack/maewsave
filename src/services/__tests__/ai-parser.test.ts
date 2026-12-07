@@ -758,4 +758,189 @@ describe("src/services/ai-parser", () => {
       "INBOUND",
     ]);
   });
+
+  it("resolves REFUND categoryNameOrId against EXPENSE categories only and includes REFUND in AI schemas/instructions", async () => {
+    mockGetServerEnv.mockReturnValue({
+      GEMINI_API_KEY: "test-gemini-key-placeholder",
+    });
+    const now = new Date("2026-12-07T00:00:00.000Z");
+
+    const db = createBatchDb(
+      [
+        {
+          id: WALLET_CASH,
+          userId: USER_1,
+          alias: "Bank A",
+          type: "BANK_CASH",
+          statementDay: null,
+          dueDay: null,
+          initialBalanceSatang: 0,
+          isActive: true,
+          createdAt: now,
+        },
+      ],
+      [
+        {
+          id: CAT_FOOD,
+          userId: USER_1,
+          name: "Food & Drink",
+          type: "EXPENSE",
+          icon: "utensils",
+          createdAt: now,
+        },
+        {
+          id: CAT_INCOME,
+          userId: USER_1,
+          name: "Salary",
+          type: "INCOME",
+          icon: "briefcase",
+          createdAt: now,
+        },
+      ],
+    );
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        type: "REFUND",
+                        amountBaht: "250.00",
+                        walletAliasOrId: "Bank A",
+                        categoryNameOrId: "Food & Drink",
+                        merchant: "Friend A",
+                        note: "เพื่อนโอนคืนค่าข้าว",
+                        transactionDate: "2026-12-07",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        transactions: [
+                          {
+                            type: "REFUND",
+                            transferDirection: null,
+                            amountBaht: "400.00",
+                            transactionDate: "2026-12-07",
+                            merchant: "Merchant Refund",
+                            categoryNameOrId: "Food & Drink",
+                          },
+                          {
+                            type: "REFUND",
+                            transferDirection: null,
+                            amountBaht: "100.00",
+                            transactionDate: "2026-12-07",
+                            merchant: "Wrong Income Cat Refund",
+                            categoryNameOrId: CAT_INCOME, // Must be dropped!
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const quickDraft = await parseQuickInputWithAi(db, USER_1, {
+      text: "เพื่อนโอนคืนค่าข้าว 250",
+      referenceDateIso: "2026-12-07",
+    });
+
+    expect(quickDraft).toMatchObject({
+      type: "REFUND",
+      amountSatang: 25_000,
+      walletId: WALLET_CASH,
+      categoryId: CAT_FOOD,
+      merchant: "Friend A",
+    });
+
+    const [, quickInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const quickReq = JSON.parse(String(quickInit.body)) as {
+      systemInstruction: { parts: Array<{ text: string }> };
+      generationConfig: {
+        responseSchema: { properties: { type: { enum: string[] } } };
+      };
+    };
+    expect(quickReq.generationConfig.responseSchema.properties.type.enum).toContain(
+      "REFUND",
+    );
+    expect(quickReq.systemInstruction.parts[0]?.text).toContain("REFUND");
+    expect(quickReq.systemInstruction.parts[0]?.text).toContain("เพื่อนโอนคืน");
+
+    const statementRows = await extractStatementRowsWithAi({
+      kind: "text",
+      text: "2026-12-07 Merchant Refund 400.00 CR",
+      walletType: "CREDIT_CARD",
+      categories: [
+        {
+          id: CAT_FOOD,
+          name: "Food & Drink",
+          type: "EXPENSE",
+          icon: "utensils",
+          createdAt: now.toISOString(),
+        },
+        {
+          id: CAT_INCOME,
+          name: "Salary",
+          type: "INCOME",
+          icon: "briefcase",
+          createdAt: now.toISOString(),
+        },
+      ],
+    });
+
+    expect(statementRows).toHaveLength(2);
+    expect(statementRows[0]).toMatchObject({
+      type: "REFUND",
+      suggestedCategoryId: CAT_FOOD,
+    });
+    expect(statementRows[1]).toMatchObject({
+      type: "REFUND",
+      suggestedCategoryId: null,
+    });
+
+    const [, stmtInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    const stmtReq = JSON.parse(String(stmtInit.body)) as {
+      systemInstruction: { parts: Array<{ text: string }> };
+      generationConfig: {
+        responseSchema: {
+          properties: {
+            transactions: {
+              items: { properties: { type: { enum: string[] } } };
+            };
+          };
+        };
+      };
+    };
+    expect(
+      stmtReq.generationConfig.responseSchema.properties.transactions.items.properties
+        .type.enum,
+    ).toContain("REFUND");
+    expect(stmtReq.systemInstruction.parts[0]?.text).toContain("REFUND");
+  });
 });
