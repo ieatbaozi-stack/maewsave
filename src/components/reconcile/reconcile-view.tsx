@@ -21,6 +21,7 @@ import {
 } from "react";
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
 import { compressImageFileForUpload } from "@/components/ledger/image-compression";
+import { sanitizeDiagnosticDetail } from "@/components/ledger/quick-input-bar";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 import type { TransactionType } from "@/db/finance-schema";
 import { formatShortTransactionDate, isValidIsoDate } from "@/domain/billing-cycle";
@@ -172,6 +173,25 @@ export function mapReconcileParseError(
     return { errorKey: "errorParseFailed", revealPassword: false };
   }
   return { errorKey: "errorGeneric", revealPassword: false };
+}
+
+export function resolveReconcileParseError(
+  status: number,
+  data: { error?: unknown; detail?: unknown } | null | undefined,
+): {
+  errorKey: ReconcileClientErrorKey;
+  errorDetail: string | null;
+  revealPassword: boolean;
+} {
+  const errorCode = typeof data?.error === "string" ? data.error : null;
+  const mapped = mapReconcileParseError(status, errorCode);
+  return {
+    ...mapped,
+    errorDetail:
+      mapped.errorKey === "errorGeneric"
+        ? sanitizeDiagnosticDetail(data?.detail)
+        : null,
+  };
 }
 
 export function buildInitialReviewDrafts(
@@ -351,12 +371,16 @@ interface ReconcileViewProps {
   initialWallets: SerializedWallet[];
   initialCategories: SerializedCategory[];
   locale: "th" | "en";
+  initialParseErrorKey?: ReconcileClientErrorKey | null;
+  initialParseErrorDetail?: string | null;
 }
 
 export function ReconcileView({
   initialWallets,
   initialCategories,
   locale,
+  initialParseErrorKey = null,
+  initialParseErrorDetail = null,
 }: ReconcileViewProps) {
   const router = useRouter();
   const t = useTranslations("reconcile");
@@ -375,7 +399,12 @@ export function ReconcileView({
 
   const [isParsing, setIsParsing] = useState(false);
   const [parseErrorKey, setParseErrorKey] =
-    useState<ReconcileClientErrorKey | null>(null);
+    useState<ReconcileClientErrorKey | null>(initialParseErrorKey);
+  const [parseErrorDetail, setParseErrorDetail] = useState<string | null>(() =>
+    initialParseErrorKey === "errorGeneric"
+      ? sanitizeDiagnosticDetail(initialParseErrorDetail)
+      : null,
+  );
 
   const [preview, setPreview] = useState<ReconcileParseResult | null>(null);
   const [drafts, setDrafts] = useState<ReconcileDraftEntry[]>([]);
@@ -435,10 +464,12 @@ export function ReconcileView({
     const classified = classifySelectedFiles(files);
     if (!classified.ok) {
       setParseErrorKey(classified.errorKey);
+      setParseErrorDetail(null);
       return;
     }
 
     setParseErrorKey(null);
+    setParseErrorDetail(null);
     setSelectedFiles(files);
     setUploadKind(classified.kind);
     setShowPdfPasswordField(classified.kind === "pdf");
@@ -462,6 +493,7 @@ export function ReconcileView({
     setPdfPassword("");
     setShowPdfPasswordField(false);
     setParseErrorKey(null);
+    setParseErrorDetail(null);
     setPreview(null);
     setDrafts([]);
     setInvalidCandidateIds(new Set());
@@ -477,17 +509,20 @@ export function ReconcileView({
   async function runParseStatement() {
     if (!walletId) {
       setParseErrorKey("clientErrorNoWallet");
+      setParseErrorDetail(null);
       return;
     }
 
     const classified = classifySelectedFiles(selectedFiles);
     if (!classified.ok) {
       setParseErrorKey(classified.errorKey);
+      setParseErrorDetail(null);
       return;
     }
 
     setIsParsing(true);
     setParseErrorKey(null);
+    setParseErrorDetail(null);
     setConfirmResult(null);
     setConfirmError(null);
 
@@ -505,6 +540,7 @@ export function ReconcileView({
       }
       if (totalBytes > MAX_UPLOAD_PAYLOAD_BYTES) {
         setParseErrorKey("clientErrorPayloadTooLarge");
+        setParseErrorDetail(null);
         return;
       }
 
@@ -526,12 +562,13 @@ export function ReconcileView({
       });
 
       const data = (await res.json().catch(() => null)) as
-        | { result?: ReconcileParseResult; error?: string }
+        | { result?: ReconcileParseResult; error?: string; detail?: string }
         | null;
 
       if (!res.ok || !data?.result) {
-        const mapped = mapReconcileParseError(res.status, data?.error);
+        const mapped = resolveReconcileParseError(res.status, data);
         setParseErrorKey(mapped.errorKey);
+        setParseErrorDetail(mapped.errorDetail);
         if (mapped.revealPassword) {
           setShowPdfPasswordField(true);
         }
@@ -550,6 +587,7 @@ export function ReconcileView({
       setInvalidCandidateIds(new Set());
     } catch {
       setParseErrorKey("errorGeneric");
+      setParseErrorDetail(null);
     } finally {
       setIsParsing(false);
     }
@@ -819,6 +857,7 @@ export function ReconcileView({
                   setPreview(null);
                   setDrafts([]);
                   setParseErrorKey(null);
+                  setParseErrorDetail(null);
                   setConfirmError(null);
                   setInvalidCandidateIds(new Set());
                   partialConfirmTotalsRef.current = {
@@ -950,7 +989,10 @@ export function ReconcileView({
                 <span>
                   {parseErrorKey === "clientErrorTooManyFiles"
                     ? t(parseErrorKey, { max: MAX_RECONCILE_SCREENSHOT_FILES })
-                    : t(parseErrorKey)}
+                    : parseErrorKey === "errorGeneric" &&
+                        parseErrorDetail !== null
+                      ? `${t(parseErrorKey)} (${parseErrorDetail})`
+                      : t(parseErrorKey)}
                 </span>
               </div>
 

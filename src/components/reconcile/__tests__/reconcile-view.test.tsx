@@ -22,6 +22,7 @@ import {
   classifySelectedFiles,
   mapReconcileParseError,
   ReconcileView,
+  resolveReconcileParseError,
   validateAndBuildConfirmActions,
 } from "../reconcile-view";
 
@@ -287,6 +288,48 @@ describe("ReconcileView SSR and pure review helpers", () => {
       errorKey: "errorRateLimited",
       revealPassword: false,
     });
+
+    expect(
+      resolveReconcileParseError(502, {
+        error: "AI_PROVIDER_ERROR",
+        detail: "UPSTREAM_400_INVALID_ARGUMENT",
+      }),
+    ).toEqual({
+      errorKey: "errorGeneric",
+      errorDetail: "UPSTREAM_400_INVALID_ARGUMENT",
+      revealPassword: false,
+    });
+
+    expect(
+      resolveReconcileParseError(502, {
+        error: "AI_PROVIDER_ERROR",
+        detail: "secret key <script>",
+      }),
+    ).toEqual({
+      errorKey: "errorGeneric",
+      errorDetail: null,
+      revealPassword: false,
+    });
+
+    const alertHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <ReconcileView
+          initialWallets={[WALLET_BANK]}
+          initialCategories={[CAT_FOOD]}
+          locale="en"
+          initialParseErrorKey="errorGeneric"
+          initialParseErrorDetail="UPSTREAM_400_INVALID_ARGUMENT"
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(alertHtml).toContain('role="alert"');
+    expect(alertHtml).toContain(
+      `${enMessages.reconcile.errorGeneric} (UPSTREAM_400_INVALID_ARGUMENT)`,
+    );
   });
 
   it("builds initial drafts and validates confirm actions for MATCHED, POSSIBLE_MATCH, and NEW", () => {
