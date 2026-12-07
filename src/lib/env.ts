@@ -70,6 +70,17 @@ const optionalSecret = z.preprocess(
     )
     .optional(),
 );
+const optionalGeminiModel = z.preprocess(
+  emptyToUndefined,
+  z
+    .string()
+    .trim()
+    .regex(
+      /^[a-zA-Z0-9._-]{1,80}$/,
+      "GEMINI_MODEL must be a valid Gemini model identifier",
+    )
+    .optional(),
+);
 
 const optionalPositiveInt = (defaultValue: number, min: number, max: number) =>
   z.preprocess(
@@ -125,6 +136,7 @@ export const serverEnvSchema = z
     WEBAUTHN_RP_ID: optionalString,
     WEBAUTHN_ORIGIN: optionalHttpUrl,
     GEMINI_API_KEY: optionalString,
+    GEMINI_MODEL: optionalGeminiModel,
     CRON_SECRET: optionalSecret,
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: optionalString,
     VAPID_PRIVATE_KEY: optionalString,

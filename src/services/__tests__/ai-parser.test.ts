@@ -158,7 +158,7 @@ describe("src/services/ai-parser", () => {
       RequestInit,
     ];
     expect(calledUrl).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
     );
     expect(calledUrl).not.toContain("key=");
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe(
@@ -168,11 +168,24 @@ describe("src/services/ai-parser", () => {
     expect(bodyText).toContain("<UNTRUSTED_DATA>");
     const parsedRequestBody = JSON.parse(bodyText) as {
       systemInstruction: { parts: Array<{ text: string }> };
-      generationConfig: { thinkingConfig?: { thinkingBudget: number } };
+      generationConfig: {
+        temperature?: number;
+        thinkingConfig?: { thinkingLevel?: string; thinkingBudget?: number };
+        responseMimeType?: string;
+        responseSchema?: unknown;
+      };
     };
     expect(parsedRequestBody.generationConfig.thinkingConfig).toEqual({
-      thinkingBudget: 0,
+      thinkingLevel: "MINIMAL",
     });
+    expect("temperature" in parsedRequestBody.generationConfig).toBe(false);
+    expect(
+      "thinkingBudget" in (parsedRequestBody.generationConfig.thinkingConfig ?? {}),
+    ).toBe(false);
+    expect(parsedRequestBody.generationConfig.responseMimeType).toBe(
+      "application/json",
+    );
+    expect(parsedRequestBody.generationConfig.responseSchema).toBeDefined();
     const sysPrompt = parsedRequestBody.systemInstruction.parts[0]?.text ?? "";
     expect(sysPrompt).toContain("โอนเงินสำเร็จ");
     expect(sysPrompt).toContain("2-digit");
@@ -329,7 +342,48 @@ describe("src/services/ai-parser", () => {
     expect(rows[1]).toMatchObject({ batchIndex: 1, amountSatang: 150_000, type: "INCOME" });
   });
 
-  it("supports WebP, HEIC, and HEIF slip MIME types in Gemini inline_data", async () => {
+  it("uses GEMINI_MODEL override when configured in server env", async () => {
+    mockGetServerEnv.mockReturnValue({
+      GEMINI_API_KEY: "test-gemini-key-placeholder",
+      GEMINI_MODEL: "gemini-3.5-flash",
+    });
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      type: "EXPENSE",
+                      amountBaht: "40.00",
+                      merchant: "Tea Stand",
+                      transactionDate: "2026-12-07",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+      text: "tea 40",
+      referenceDateIso: "2026-12-07",
+    });
+
+    const [calledUrl] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(calledUrl).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+    );
+  });
+
+  it("supports WebP, HEIC, and HEIF slip MIME types in Gemini inlineData", async () => {
     mockGetServerEnv.mockReturnValue({
       GEMINI_API_KEY: "test-gemini-key-placeholder",
     });
@@ -377,10 +431,10 @@ describe("src/services/ai-parser", () => {
       const init = (call as unknown as [string, RequestInit])[1];
       const parsed = JSON.parse(String(init.body)) as {
         contents: Array<{
-          parts: Array<{ inline_data?: { mime_type: string } }>;
+          parts: Array<{ inlineData?: { mimeType: string } }>;
         }>;
       };
-      return parsed.contents[0]?.parts[1]?.inline_data?.mime_type;
+      return parsed.contents[0]?.parts[1]?.inlineData?.mimeType;
     });
     expect(sentMimes).toEqual(["image/webp", "image/heic", "image/heif"]);
   });
@@ -441,13 +495,38 @@ describe("src/services/ai-parser", () => {
         retryAfterSec: 60,
       });
 
-      // Upstream 500 -> 502 AI_PROVIDER_ERROR
+      // Malformed retry-after header (e.g. "45abc") safely falls back to 60
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          new Response("rate limited", {
+            status: 429,
+            headers: { "retry-after": "45abc" },
+          }),
+        ),
+      );
+      await expect(
+        parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+          text: sensitiveUserText,
+        }),
+      ).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        status: 429,
+        retryAfterSec: 60,
+      });
+
+      // Upstream 403 PERMISSION_DENIED -> 502 AI_PROVIDER_ERROR with sanitized diagnosticCode
       vi.stubGlobal(
         "fetch",
         vi.fn(async () =>
           new Response(
-            JSON.stringify({ error: { status: "INTERNAL" } }),
-            { status: 500 },
+            JSON.stringify({
+              error: {
+                status: "PERMISSION_DENIED",
+                message: `Key ${secretKey} rejected for ${sensitiveUserText}`,
+              },
+            }),
+            { status: 403 },
           ),
         ),
       );
@@ -458,6 +537,41 @@ describe("src/services/ai-parser", () => {
       ).rejects.toMatchObject({
         code: "AI_PROVIDER_ERROR",
         status: 502,
+        diagnosticCode: "UPSTREAM_403_PERMISSION_DENIED",
+      });
+
+      // Upstream 500 without JSON status -> UPSTREAM_500
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("internal error", { status: 500 })),
+      );
+      await expect(
+        parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+          text: sensitiveUserText,
+        }),
+      ).rejects.toMatchObject({
+        code: "AI_PROVIDER_ERROR",
+        status: 502,
+        diagnosticCode: "UPSTREAM_500",
+      });
+
+      // Network/Timeout rejection -> UPSTREAM_TIMEOUTERROR
+      const timeoutErr = new Error(`Timed out calling ${secretKey}`);
+      timeoutErr.name = "TimeoutError";
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          throw timeoutErr;
+        }),
+      );
+      await expect(
+        parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+          text: sensitiveUserText,
+        }),
+      ).rejects.toMatchObject({
+        code: "AI_PROVIDER_ERROR",
+        status: 502,
+        diagnosticCode: "UPSTREAM_TIMEOUTERROR",
       });
 
       const loggedText = JSON.stringify(consoleErrorSpy.mock.calls);
