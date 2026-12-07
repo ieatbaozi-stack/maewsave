@@ -166,6 +166,17 @@ describe("src/services/ai-parser", () => {
     );
     const bodyText = String(init.body);
     expect(bodyText).toContain("<UNTRUSTED_DATA>");
+    const parsedRequestBody = JSON.parse(bodyText) as {
+      systemInstruction: { parts: Array<{ text: string }> };
+      generationConfig: { thinkingConfig?: { thinkingBudget: number } };
+    };
+    expect(parsedRequestBody.generationConfig.thinkingConfig).toEqual({
+      thinkingBudget: 0,
+    });
+    const sysPrompt = parsedRequestBody.systemInstruction.parts[0]?.text ?? "";
+    expect(sysPrompt).toContain("โอนเงินสำเร็จ");
+    expect(sysPrompt).toContain("2-digit");
+    expect(sysPrompt).toContain("TRANSFER");
 
     expect(draft).toEqual({
       type: "EXPENSE",
@@ -316,5 +327,144 @@ describe("src/services/ai-parser", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ batchIndex: 0, amountSatang: 4_500, type: "EXPENSE" });
     expect(rows[1]).toMatchObject({ batchIndex: 1, amountSatang: 150_000, type: "INCOME" });
+  });
+
+  it("supports WebP, HEIC, and HEIF slip MIME types in Gemini inline_data", async () => {
+    mockGetServerEnv.mockReturnValue({
+      GEMINI_API_KEY: "test-gemini-key-placeholder",
+    });
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      type: "EXPENSE",
+                      amountBaht: "89.00",
+                      merchant: "Cafe B",
+                      transactionDate: "2026-12-07",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    for (const mimeType of ["image/webp", "image/heic", "image/heif"] as const) {
+      const db = createBatchDb([], []);
+      const draft = await parseQuickInputWithAi(db, USER_1, {
+        image: {
+          bytes: Uint8Array.from([0x00, 0x00, 0x00, 0x18]),
+          mimeType,
+        },
+        referenceDateIso: "2026-12-07",
+      });
+      expect(draft.source).toBe("AI_SLIP");
+      expect(draft.amountSatang).toBe(8_900);
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const sentMimes = fetchMock.mock.calls.map((call) => {
+      const init = (call as unknown as [string, RequestInit])[1];
+      const parsed = JSON.parse(String(init.body)) as {
+        contents: Array<{
+          parts: Array<{ inline_data?: { mime_type: string } }>;
+        }>;
+      };
+      return parsed.contents[0]?.parts[1]?.inline_data?.mime_type;
+    });
+    expect(sentMimes).toEqual(["image/webp", "image/heic", "image/heif"]);
+  });
+
+  it("maps upstream HTTP 429 to RATE_LIMITED (429) and logs only non-PII error diagnostics", async () => {
+    const secretKey = "secret-api-key-never-log";
+    const sensitiveUserText = "SensitiveUserMemo 1234";
+    mockGetServerEnv.mockReturnValue({
+      GEMINI_API_KEY: secretKey,
+    });
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 429,
+                status: "RESOURCE_EXHAUSTED",
+                message: `Quota exceeded for key ${secretKey} and input ${sensitiveUserText}`,
+              },
+            }),
+            { status: 429, headers: { "retry-after": "45" } },
+          ),
+        ),
+      );
+
+      const db429 = createBatchDb([], []);
+      await expect(
+        parseQuickInputWithAi(db429, USER_1, { text: sensitiveUserText }),
+      ).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        status: 429,
+        retryAfterSec: 45,
+      });
+
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "[ai-parser] Gemini upstream error",
+        { status: 429, code: "RESOURCE_EXHAUSTED" },
+      );
+
+      // Default retryAfterSec = 60 when retry-after header is missing
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("rate limited", { status: 429 })),
+      );
+      await expect(
+        parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+          text: sensitiveUserText,
+        }),
+      ).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        status: 429,
+        retryAfterSec: 60,
+      });
+
+      // Upstream 500 -> 502 AI_PROVIDER_ERROR
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          new Response(
+            JSON.stringify({ error: { status: "INTERNAL" } }),
+            { status: 500 },
+          ),
+        ),
+      );
+      await expect(
+        parseQuickInputWithAi(createBatchDb([], []), USER_1, {
+          text: sensitiveUserText,
+        }),
+      ).rejects.toMatchObject({
+        code: "AI_PROVIDER_ERROR",
+        status: 502,
+      });
+
+      const loggedText = JSON.stringify(consoleErrorSpy.mock.calls);
+      expect(loggedText).not.toContain(secretKey);
+      expect(loggedText).not.toContain(sensitiveUserText);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
   });
 });

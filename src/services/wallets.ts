@@ -14,6 +14,7 @@ export type FinanceErrorCode =
   | "IN_USE"
   | "CONFLICT"
   | "LIMIT_REACHED"
+  | "RATE_LIMITED"
   | "PUSH_NOT_CONFIGURED"
   | "NO_PUSH_SUBSCRIPTIONS"
   | "AI_NOT_CONFIGURED"
@@ -27,12 +28,19 @@ export type FinanceErrorCode =
 export class FinanceServiceError extends Error {
   readonly code: FinanceErrorCode;
   readonly status: number;
+  readonly retryAfterSec?: number;
 
-  constructor(code: FinanceErrorCode, message: string, status: number) {
+  constructor(
+    code: FinanceErrorCode,
+    message: string,
+    status: number,
+    options?: { retryAfterSec?: number },
+  ) {
     super(message);
     this.name = "FinanceServiceError";
     this.code = code;
     this.status = status;
+    this.retryAfterSec = options?.retryAfterSec;
   }
 }
 

@@ -17,6 +17,7 @@ import {
 } from "@/services/reconciliation";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_MULTIPART_BODY_BYTES = 4_500_000;
 

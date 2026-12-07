@@ -253,6 +253,55 @@ describe("src/services/reconciliation", () => {
     ).rejects.toMatchObject({ code: "INVALID_FILE_TYPE", status: 400 });
   });
 
+  it("accepts WebP and HEIC/HEIF iPhone screenshots for statement reconciliation", async () => {
+    const webpBytes = new TextEncoder().encode("RIFF\x24\x00\x00\x00WEBPVP8 ");
+    const heicBytes = new Uint8Array(24);
+    const view = new DataView(heicBytes.buffer);
+    view.setUint32(0, 24, false);
+    heicBytes.set(new TextEncoder().encode("ftypheic"), 4);
+    heicBytes.set(new TextEncoder().encode("mif1heic"), 16);
+
+    mockExtractStatementRowsWithAi.mockResolvedValueOnce([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "EXPENSE",
+        amountSatang: 15_000,
+        transactionDate: "2026-12-07",
+        merchant: "Store X",
+        note: null,
+      },
+    ]);
+
+    const db = {
+      select: createSelectChain([
+        [{ id: WALLET_A, isActive: true }],
+        [],
+        [],
+      ]),
+    } as unknown as Database;
+
+    const result = await parseStatementForReconciliation(db, USER_1, {
+      walletId: WALLET_A,
+      files: [
+        { name: "shot1.webp", mimeType: "image/webp", bytes: webpBytes },
+        { name: "shot2.heif", mimeType: "image/heif", bytes: heicBytes },
+      ],
+    });
+
+    expect(result.fileType).toBe("image");
+    expect(result.summary.newCount).toBe(1);
+    expect(mockExtractStatementRowsWithAi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "images",
+        images: [
+          expect.objectContaining({ mimeType: "image/webp", batchIndex: 0 }),
+          expect.objectContaining({ mimeType: "image/heif", batchIndex: 1 }),
+        ],
+      }),
+    );
+  });
+
   it("executes confirmReconciliation atomically via db.batch and blocks cross-tenant/mismatched IDs", async () => {
     // Reject cross-tenant LINK transaction
     const dbForeignTx = {

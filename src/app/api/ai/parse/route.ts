@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import {
   MAX_UPLOAD_PAYLOAD_BYTES,
+  resolveNormalizedImageMime,
   validateUploadFile,
 } from "@/domain/file-validation";
 import { RATE_LIMIT_RULES } from "@/domain/rate-limit";
@@ -17,6 +18,7 @@ import { aiTextParseSchema } from "@/lib/validation/finance";
 import { parseQuickInputWithAi } from "@/services/ai-parser";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_MULTIPART_BODY_BYTES = 4_500_000;
 
@@ -162,7 +164,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       name: rawFile.name ?? "slip.jpg",
       mimeType: rawFile.type ?? "",
       bytes,
-      allowedKinds: ["jpeg", "png"],
+      allowedKinds: ["jpeg", "png", "webp", "heic"],
     });
 
     if (!validatedFile.ok) {
@@ -173,12 +175,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    if (
+      validatedFile.kind !== "jpeg" &&
+      validatedFile.kind !== "png" &&
+      validatedFile.kind !== "webp" &&
+      validatedFile.kind !== "heic"
+    ) {
+      return NextResponse.json(
+        { error: "INVALID_FILE_TYPE" },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
+    }
+
     try {
       const draft = await parseQuickInputWithAi(db, auth.session.userId, {
         text: textHint,
         image: {
           bytes,
-          mimeType: validatedFile.kind === "png" ? "image/png" : "image/jpeg",
+          mimeType: resolveNormalizedImageMime(
+            validatedFile.kind,
+            validatedFile.normalizedMime,
+          ),
         },
       });
       return NextResponse.json(
