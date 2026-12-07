@@ -8,12 +8,12 @@
 ## 1. Current State Snapshot
 - **Last Updated:** `2026-12-08`
 - **Last Active Harness:** `Antigravity`
-- **Main Branch HEAD:** `fa88900` (PR #25 `9877f40` & PR #26 `fa88900` merged — `P4_2` + `P4_2 (Amendment)`)
-- **Active Feature Branch:** `feat/reconcile-inbound-transfer` (Ready for PR / Pending `boss` Merge — branched from `main` @ `fa88900`: contract `d155517`, backend `8e601c1`, frontend `ef928a4`, Tech Lead `af23fb9`, QA `0c6891e`, plus `secretary` doc-sync post `0c6891e`)
-- **Open PRs:** None currently open (`PR #25` merged as `9877f40`, `PR #26` merged as `fa88900`); `feat/reconcile-inbound-transfer` is Ready for PR to `main` (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
+- **Main Branch HEAD:** `7ad1e49` (PR #27 `7ad1e49` merged — `P4_3`)
+- **Active Feature Branch:** `feat/refund-and-starter-categories` (Ready for PR / Pending `boss` Merge — branched from `main` @ `7ad1e49`: contract `ed8f7ab`, backend `5c3123a`, frontend `43f538c`, Tech Lead `d466b3b`, QA `d91bedf`, plus `secretary` doc-sync post `d91bedf`)
+- **Open PRs:** None currently open (`PR #27` merged as `7ad1e49`); `feat/refund-and-starter-categories` is Ready for PR to `main` (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
 - **External Env Note:** Vercel Function Region aligned to `sin1` (Singapore) in `vercel.json` to match Neon PostgreSQL (`ap-southeast-1`). `CRON_SECRET` is configured since Phase 0; iOS Web Push uses `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:...`); `GEMINI_API_KEY` on Vercel is optional for live Gemini AI Quick Input & PDF/Screenshot/AI-column fallback from Phase 3 (deterministic `.csv` reconciliation works without `GEMINI_API_KEY`), and `GEMINI_MODEL` is optional (defaults to `"gemini-3.5-flash-lite"` when unset, validated against `/^[a-zA-Z0-9._-]{1,80}$/`); `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGIN` are optional on Vercel if using a custom domain (by default `src/domain/webauthn.ts` falls back cleanly from `BETTER_AUTH_URL`).
 
-## 2. Completed Phases (0–4.2) & Ready for PR (`P4_3`)
+## 2. Completed Phases (0–4.3) & Ready for PR (`P4_4`)
 - **PR #4** (`f366bdd`) — Phase 0: Foundation, Passwordless Invite-Only Auth (Google + 6-digit Email OTP + Account Linking), Super Admin `404`, Multi-user isolation, CI/CodeQL/Gitleaks.
 - **PR #5** (`c94264f`) — Phase 1: Core Ledger, Virtual Wallets, Categories & Billing Cycles (Tab 1).
 - **PR #6** (`2fd036a`) — Initial Multi-Agent Team & Governance setup.
@@ -30,26 +30,28 @@
 - **PR #24** (`40b70f0`) — `P4_1` (`P4_1_CONTRACT.md`): Neon DB Batch Latency & Passkey UX Optimization Polish (batched ownership validation in `createTransaction` & `updateTransaction` via single `db.batch([...])` round-trip, `buildPushSubscriptionCountQuery` + `buildPushStatusFromCount` folded into `getSettingsOverview` single `db.batch([...])` call removing `/settings` extra DB round-trip, `PasskeyManagerCard` `{ silent: true }` refresh eliminating post-mutation skeleton flash + `403 SESSION_NOT_FRESH` localized error `passkeySessionNotFreshError`, `SignInCardActions` Passkey CTA OTP concurrency guard `isRequestingOtp || isVerifyingOtp`, and 100% TH/EN key parity).
 - **PR #25** (`9877f40`) — `P4_2` (`P4_2_CONTRACT.md`, merged from `fix/iphone-slip-ai-parse`): Initial iPhone E-Slip Upload Support & Gemini Quick-Parse Tuning (WebP `RIFF....WEBP` + HEIC/HEIF ISO BMFF `ftyp` Magic Bytes validation and `.jfif` JPEG mapping in `src/domain/file-validation.ts`, `maxDuration = 60` on `/api/ai/parse` & `/api/reconcile/parse`, `429` -> `RATE_LIMITED` mapping, passthrough JPEG filename normalization in `image-compression.ts`, expanded `QuickInputBar` iPhone image picker, dedicated `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` TH/EN alerts, and 100% TH/EN key parity).
 - **PR #26** (`fa88900`) — `P4_2 (Amendment)` (`P4_2_CONTRACT.md` amended, merged from `fix/gemini-3-5-flash-lite`): Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker (`DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"` + optional `GEMINI_MODEL` env validated against `/^[a-zA-Z0-9._-]{1,80}$/`, `thinkingConfig: { thinkingLevel: "MINIMAL" }` without deprecated `temperature`/`thinkingBudget`, Thai e-slip prompt rules for payee/memo & 2/4-digit BE-to-CE dates, sanitized non-PII `UPSTREAM_*` diagnostic codes (`detail`) via `FinanceServiceError`/`mapFinanceErrorToResponse`, expanded `ReconcileView` WebP/HEIC/HEIF picker, `QuickInputBar` sanitized `detail` diagnostic tags, and 100% TH/EN key parity; `59` test files / `363` tests).
-- **Ready for PR / Pending `boss` Merge (`feat/reconcile-inbound-transfer`)** — `P4_3` (`P4_3_CONTRACT.md`): Credit Card Bill Payment & Inbound Transfer Reconciliation (`StatementCandidateRow.transferDirection` `"OUTBOUND" | "INBOUND"`, `getCandidateDirection` resolving `TRANSFER` + `INBOUND` to `"INFLOW"` to match `tx.toWalletId === walletId` 1-to-1, `parseCsvStatementTransactions(..., { walletType })` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context classifying credit card bill payments as `TRANSFER` (`INBOUND`) while keeping cashback/redemptions/refunds as `INCOME`, `reconcileCreateActionSchema` XOR `fromWalletId`/`toWalletId` validation & `confirmReconciliation` active counterparty ownership check + atomic `{ walletId: fromWalletId, toWalletId: input.walletId }`, `ReconcileView` `INBOUND`/`OUTBOUND` direction selector & dynamic `fromWalletId`/`toWalletId` pickers + `!canTransfer` `SKIP` default + `CREDIT_CARD` smart `INBOUND` default, 100% TH/EN parity across `431` leaf keys; `59` test files / `374` tests).
+- **PR #27** (`7ad1e49`) — `P4_3` (`P4_3_CONTRACT.md`): Credit Card Bill Payment & Inbound Transfer Reconciliation (`StatementCandidateRow.transferDirection` `"OUTBOUND" | "INBOUND"`, `getCandidateDirection` resolving `TRANSFER` + `INBOUND` to `"INFLOW"` to match `tx.toWalletId === walletId` 1-to-1, `parseCsvStatementTransactions(..., { walletType })` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context classifying credit card bill payments as `TRANSFER` (`INBOUND`) while keeping cashback/redemptions/refunds as `INCOME`, `reconcileCreateActionSchema` XOR `fromWalletId`/`toWalletId` validation & `confirmReconciliation` active counterparty ownership check + atomic `{ walletId: fromWalletId, toWalletId: input.walletId }`, `ReconcileView` `INBOUND`/`OUTBOUND` direction selector & dynamic `fromWalletId`/`toWalletId` pickers + `!canTransfer` `SKIP` default + `CREDIT_CARD` smart `INBOUND` default, 100% TH/EN parity across `431` leaf keys; `59` test files / `374` tests).
+- **Ready for PR / Pending `boss` Merge (`feat/refund-and-starter-categories`)** — `P4_4` (`P4_4_CONTRACT.md`): Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) (`TRANSACTION_TYPES` extended with `"REFUND"` in `varchar(15)` with zero SQL migration, 13 bilingual `STARTER_CATEGORY_TEMPLATES` (`11 EXPENSE` + `2 INCOME`) seeded idempotently via `seedStarterCategories`, pure `REFUND` net-expense & `BigInt` category-breakdown math in `src/domain/money.ts`, `CREDIT_CARD`/`BANK_CASH`/`EWALLET` refund balance & cycle-spend math in `billing-cycle.ts` & `ledger-optimistic.ts`, `"INFLOW"` reconciliation matching in `reconciliation.ts`, `CREDIT_CARD` CSV refund/reversal detection in `statement-parser.ts`, strict `EXPENSE`-only category ownership validation + `toWalletId === null` in `transactions.ts` & `reconciliation.ts`, AI split-bill payback & merchant refund prompts in `ai-parser.ts`, `TransactionSheet` / `LedgerView` / `ReconcileView` `REFUND` UI with semantic tokens & `>= 44px` tap targets, and 100% TH/EN parity across `437` leaf keys; `61` test files / `391` tests).
 
-## 3. Verified Baseline on `feat/reconcile-inbound-transfer` (`P4_3` @ `0c6891e`)
+## 3. Verified Baseline on `feat/refund-and-starter-categories` (`P4_4` @ `d91bedf`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`59` test files, `374` tests)
+- `npm run test`: PASS (`61` test files, `391` tests)
 - `npm run build`: PASS (`Next.js 16.4.6 Turbopack, 16/16 static pages, 28 routes`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `7.8s` on iPhone 15 `390x844` Chromium)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_3-review.md` @ `af23fb9` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_3.md` @ `0c6891e` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx drizzle-kit check`: PASS (`Everything's fine`)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `5.0s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_4-review.md` @ `d466b3b` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_4.md` @ `d91bedf` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL`, `0 HIGH`, `0 MEDIUM`)
 
-## 4. Immediate Next Queue (`P4_3` → PR & Merge Readiness)
-1. **PR (`feat/reconcile-inbound-transfer` → `main`):**
-   - Main pushes `feat/reconcile-inbound-transfer`, opens the PR (`P4_3`: Credit Card Bill Payment & Inbound Transfer Reconciliation), confirms green CI/CodeQL/Gitleaks/Playwright E2E checks, and stops for `boss` review/merge.
+## 4. Immediate Next Queue (`P4_4` → PR & Merge Readiness)
+1. **PR (`feat/refund-and-starter-categories` → `main`):**
+   - Main pushes `feat/refund-and-starter-categories`, opens the PR (`P4_4`: Real-Life Starter Categories (13 Templates) & `REFUND`), confirms green CI/CodeQL/Gitleaks/Playwright E2E checks, and stops for `boss` review/merge.
 2. **Post-Merge:**
-   - All Roadmap phases (0 through 4) plus `P4_1`, `P4_2` (PR #25 merged), `P4_2 (Amendment)` (PR #26 merged), and `P4_3` inbound transfer & credit card bill payment reconciliation are complete once `boss` reviews and merges the `feat/reconcile-inbound-transfer` PR.
+   - All Roadmap phases (0 through 4) plus `P4_1`, `P4_2` (PR #25 merged), `P4_2 (Amendment)` (PR #26 merged), `P4_3` (PR #27 merged), and `P4_4` real-life starter categories & `REFUND` expense offset are complete once `boss` reviews and merges the `feat/refund-and-starter-categories` PR.
 
 ## 5. Resume Protocol for Next Session (Claude Code or Antigravity)
-1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `fa88900` + `feat/reconcile-inbound-transfer` PR status).
-2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P4_3_CONTRACT.md`, `docs/reviews/P4_3-review.md`, and `docs/reports/qa-P4_3.md` as needed).
+1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `7ad1e49` + `feat/refund-and-starter-categories` PR status).
+2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P4_4_CONTRACT.md`, `docs/reviews/P4_4-review.md`, and `docs/reports/qa-P4_4.md` as needed).
 3. Never commit or push directly to `main`; follow `1 Contract = 1 Branch = 1 PR` and the full `Dev → Tech Lead → QA ∥ Security → Secretary → Main Verify → PR → STOP` gate loop.
 4. Update this file (`docs/team/HANDOFF.md`) before ending the session or switching harnesses.
