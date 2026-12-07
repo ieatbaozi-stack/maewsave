@@ -14,12 +14,7 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import {
-  AnimatedGradientBackground,
-  HERO_CARD_GRADIENT_COLORS,
-  HERO_CARD_GRADIENT_STOPS,
-  usePrefersReducedMotion,
-} from "@/components/ui/animated-gradient-background";
+import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-background";
 import {
   formatMonthYearLabel,
   formatShortDayMonth,
@@ -93,20 +88,9 @@ export function MiniSummaryWidget({
             ? { duration: 0 }
             : { duration: 0.35, ease: [0.22, 1, 0.36, 1] }
         }
-        className="relative isolate overflow-hidden rounded-2xl border border-border-subtle bg-surface p-4"
+        className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4"
       >
-        <AnimatedGradientBackground
-          Breathing={true}
-          gradientColors={HERO_CARD_GRADIENT_COLORS}
-          gradientStops={HERO_CARD_GRADIENT_STOPS}
-          startingGap={135}
-          topOffset={15}
-          breathingRange={4}
-          animationSpeed={0.012}
-        />
-
-        <div className="relative z-10 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <button
             type="button"
             disabled={isLoadingMonth}
@@ -148,20 +132,20 @@ export function MiniSummaryWidget({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 border-t border-border-subtle pt-3">
-          <div className="space-y-1">
+        <div className="grid min-w-0 grid-cols-2 gap-3 border-t border-border-subtle pt-3 sm:grid-cols-3">
+          <div className="min-w-0 space-y-1">
             <p className="text-[12px] text-text-secondary">
               {t("monthlyIncomeLabel")}
             </p>
             {isLoadingMonth ? (
               <div className="h-5 w-20 animate-pulse rounded bg-elevated" />
             ) : (
-              <p className="truncate text-[14px] font-semibold tabular-nums text-status-income">
+              <p className="text-[14px] font-semibold tabular-nums text-status-income">
                 {formatSatang(monthlyTotals.incomeSatang)}
               </p>
             )}
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <p className="text-[12px] text-text-secondary">
               {t("netCashFlowLabel")}
             </p>
@@ -169,7 +153,7 @@ export function MiniSummaryWidget({
               <div className="h-5 w-20 animate-pulse rounded bg-elevated" />
             ) : (
               <p
-                className={`truncate text-[14px] font-semibold tabular-nums ${
+                className={`text-[14px] font-semibold tabular-nums ${
                   monthlyTotals.netCashFlowSatang >= 0
                     ? "text-text-primary"
                     : "text-status-expense"
@@ -179,14 +163,14 @@ export function MiniSummaryWidget({
               </p>
             )}
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <p className="text-[12px] text-text-secondary">
               {t("monthlyTransferLabel")}
             </p>
             {isLoadingMonth ? (
               <div className="h-5 w-20 animate-pulse rounded bg-elevated" />
             ) : (
-              <p className="truncate text-[14px] font-semibold tabular-nums text-status-transfer">
+              <p className="text-[14px] font-semibold tabular-nums text-status-transfer">
                 {formatSatang(monthlyTotals.transferSatang)}
               </p>
             )}
@@ -246,7 +230,7 @@ export function MiniSummaryWidget({
                             return (
                               <li
                                 key={wallet.id}
-                                className="flex items-center justify-between gap-2 rounded-xl bg-elevated px-3 py-2"
+                                className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-elevated px-3 py-2"
                               >
                                 <div className="flex min-w-0 items-center gap-2 text-text-primary">
                                   {wallet.type === "EWALLET" ? (
@@ -291,9 +275,9 @@ export function MiniSummaryWidget({
                               ? (categoryMap.get(entry.categoryId) ?? t("uncategorized"))
                               : t("uncategorized");
                             return (
-                              <li key={entry.categoryId ?? "none"} className="space-y-1">
-                                <div className="flex items-center justify-between gap-2 text-[13px]">
-                                  <span className="truncate font-medium text-text-primary">
+                              <li key={entry.categoryId ?? "none"} className="min-w-0 space-y-1">
+                                <div className="flex min-w-0 items-center justify-between gap-2 text-[13px]">
+                                  <span className="min-w-0 truncate font-medium text-text-primary">
                                     {label}
                                   </span>
                                   <span className="shrink-0 tabular-nums text-text-secondary">
@@ -320,7 +304,6 @@ export function MiniSummaryWidget({
             </AnimatePresence>
           </div>
         )}
-        </div>
       </motion.section>
 
       {upcomingManualBills.length > 0 && (
@@ -368,7 +351,7 @@ export function MiniSummaryWidget({
               return (
                 <li
                   key={bill.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-elevated px-3 py-2"
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-elevated px-3 py-2"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <p className="truncate text-[14px] font-medium text-text-primary">
@@ -411,9 +394,9 @@ export function MiniSummaryWidget({
               return (
                 <li
                   key={card.walletId}
-                  className="rounded-xl border border-border-subtle bg-elevated p-3 space-y-2"
+                  className="min-w-0 rounded-xl border border-border-subtle bg-elevated p-3 space-y-2"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <CreditCard
                         className="h-4 w-4 shrink-0 text-brand-accent"
@@ -440,8 +423,8 @@ export function MiniSummaryWidget({
                       : ""}
                   </p>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-2">
-                    <div>
+                  <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-border-subtle pt-2">
+                    <div className="min-w-0">
                       <p className="text-[12px] text-text-secondary">
                         {t("cycleSpendLabel")}
                       </p>
@@ -449,7 +432,7 @@ export function MiniSummaryWidget({
                         {formatSatang(card.currentCycleSpendSatang)}
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="min-w-0 text-right">
                       <p className="text-[12px] text-text-secondary">
                         {t("outstandingLabel")}
                       </p>

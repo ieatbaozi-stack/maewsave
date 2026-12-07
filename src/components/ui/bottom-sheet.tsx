@@ -68,6 +68,7 @@ export interface ScrollLockSnapshot {
 }
 
 const DISMISS_THRESHOLD_PX = 84;
+const MAX_DRAG_OFFSET_PX = 240;
 const FOCUS_SCROLL_PADDING_PX = 12;
 const SNAP_BACK_CLEANUP_MS = 180;
 
@@ -210,6 +211,31 @@ export function computeScrollContainerDelta(
   return 0;
 }
 
+/**
+ * Computes downward drag offset only when vertical movement dominates horizontal
+ * movement, preventing diagonal swipe jitter on mobile touch handles.
+ */
+export function computeVerticalDragOffset(
+  deltaX: number,
+  deltaY: number,
+  maxDragPx = MAX_DRAG_OFFSET_PX,
+): number {
+  if (
+    !Number.isFinite(deltaX) ||
+    !Number.isFinite(deltaY) ||
+    !Number.isFinite(maxDragPx) ||
+    maxDragPx <= 0
+  ) {
+    return 0;
+  }
+
+  if (Math.abs(deltaX) > Math.abs(deltaY) || deltaY <= 0) {
+    return 0;
+  }
+
+  return Math.min(deltaY, maxDragPx);
+}
+
 function isFormInputControl(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -232,6 +258,7 @@ export function BottomSheet({
   const [isSnappingBack, setIsSnappingBack] = useState(false);
 
   const onCloseRef = useRef(onClose);
+  const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const dragOffsetRef = useRef(0);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -294,6 +321,11 @@ export function BottomSheet({
     });
 
     sheetRef.current?.focus({ preventScroll: true });
+
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+      scrollBodyRef.current.scrollLeft = 0;
+    }
 
     const syncViewportBounds = () => {
       const overlay = overlayRef.current;
@@ -374,6 +406,7 @@ export function BottomSheet({
     if (!firstTouch) {
       return;
     }
+    touchStartXRef.current = firstTouch.clientX;
     touchStartYRef.current = firstTouch.clientY;
     dragOffsetRef.current = 0;
     setIsSnappingBack(false);
@@ -382,21 +415,23 @@ export function BottomSheet({
   }
 
   function handleTouchMove(event: React.TouchEvent<HTMLDivElement>) {
-    if (touchStartYRef.current === null) {
+    if (touchStartXRef.current === null || touchStartYRef.current === null) {
       return;
     }
     const firstTouch = event.touches[0];
     if (!firstTouch) {
       return;
     }
-    const delta = firstTouch.clientY - touchStartYRef.current;
-    const clamped = delta > 0 ? Math.min(delta, 240) : 0;
+    const deltaX = firstTouch.clientX - touchStartXRef.current;
+    const deltaY = firstTouch.clientY - touchStartYRef.current;
+    const clamped = computeVerticalDragOffset(deltaX, deltaY);
     dragOffsetRef.current = clamped;
     setDragOffsetPx(clamped);
   }
 
   function handleTouchEnd() {
     const finalOffset = dragOffsetRef.current;
+    touchStartXRef.current = null;
     touchStartYRef.current = null;
     dragOffsetRef.current = 0;
     setDragOffsetPx(0);
@@ -411,12 +446,19 @@ export function BottomSheet({
 
   function handleTouchCancel() {
     const hadOffset = dragOffsetRef.current > 0;
+    touchStartXRef.current = null;
     touchStartYRef.current = null;
     dragOffsetRef.current = 0;
     setDragOffsetPx(0);
     setIsDragging(false);
     if (hadOffset) {
       setIsSnappingBack(true);
+    }
+  }
+
+  function handleBodyScroll(event: React.UIEvent<HTMLDivElement>) {
+    if (event.currentTarget.scrollLeft !== 0) {
+      event.currentTarget.scrollLeft = 0;
     }
   }
 
@@ -457,7 +499,7 @@ export function BottomSheet({
             ? { transform: `translateY(${dragOffsetPx}px)` }
             : undefined
         }
-        className={`relative z-10 flex max-h-[min(90svh,calc(100%-env(safe-area-inset-top,0px)-0.75rem))] w-full max-w-[480px] flex-col rounded-t-3xl border border-border-subtle bg-surface outline-none sm:rounded-2xl ${
+        className={`relative z-10 flex max-h-[min(90svh,calc(100%-env(safe-area-inset-top,0px)-0.75rem))] w-full min-w-0 max-w-[480px] flex-col overflow-hidden rounded-t-3xl border border-border-subtle bg-surface outline-none sm:rounded-2xl ${
           shouldAnimateSnapBack ? "transition-transform duration-150" : ""
         }`}
       >
@@ -489,8 +531,9 @@ export function BottomSheet({
 
         <div
           ref={scrollBodyRef}
+          onScroll={handleBodyScroll}
           onFocusCapture={handleBodyFocusCapture}
-          className="overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
+          className="min-w-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain overscroll-x-none touch-pan-y px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
         >
           {children}
         </div>

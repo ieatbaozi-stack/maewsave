@@ -107,11 +107,28 @@
     line-height: 1.35;
   }
 
-  /* Prevent iOS Safari auto-zoom on form controls */
+  /* Prevent iOS Safari auto-zoom and WebKit width overflow on form controls */
   input,
   textarea,
   select {
     font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Contain iOS Safari native date controls within padded column bounds */
+  input[type="date"] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
   }
 
   a:focus-visible,

@@ -167,7 +167,8 @@ describe("LedgerView REFUND rendering & daily netting", () => {
       </NextIntlClientProvider>,
     );
 
-    expect(enHtml).toContain("grid-cols-3 gap-2 sm:grid-cols-5");
+    expect(enHtml).toContain("flex flex-wrap gap-2");
+    expect(enHtml).toContain("min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium");
     expect(enHtml).toContain(enMessages.ledger.filterRefund);
     expect(enHtml).toContain(enMessages.ledger.refundBadge);
     expect(enHtml).toContain("+฿30.00");

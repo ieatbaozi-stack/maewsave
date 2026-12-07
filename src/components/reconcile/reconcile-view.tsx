@@ -798,9 +798,9 @@ export function ReconcileView({
   const draftById = new Map(drafts.map((d) => [d.candidateId, d]));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 space-y-1">
           <h1 className="text-[22px] font-semibold text-text-primary">
             {t("pageTitle")}
           </h1>
@@ -832,25 +832,25 @@ export function ReconcileView({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-elevated p-3 text-center">
-              <p className="text-[12px] text-text-secondary">
+          <div className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
+            <div className="min-w-0 rounded-xl bg-elevated p-3 text-center">
+              <p className="break-words text-[12px] text-text-secondary">
                 {t("successLinked")}
               </p>
               <p className="text-[20px] font-bold tabular-nums text-status-income">
                 {confirmResult.linkedCount}
               </p>
             </div>
-            <div className="rounded-xl bg-elevated p-3 text-center">
-              <p className="text-[12px] text-text-secondary">
+            <div className="min-w-0 rounded-xl bg-elevated p-3 text-center">
+              <p className="break-words text-[12px] text-text-secondary">
                 {t("successCreated")}
               </p>
               <p className="text-[20px] font-bold tabular-nums text-status-transfer">
                 {confirmResult.createdCount}
               </p>
             </div>
-            <div className="rounded-xl bg-elevated p-3 text-center">
-              <p className="text-[12px] text-text-secondary">
+            <div className="min-w-0 rounded-xl bg-elevated p-3 text-center">
+              <p className="break-words text-[12px] text-text-secondary">
                 {t("successSkipped")}
               </p>
               <p className="text-[20px] font-bold tabular-nums text-text-primary">
@@ -878,10 +878,10 @@ export function ReconcileView({
       ) : (
         <form
           onSubmit={handleParseSubmit}
-          className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-4"
+          className="min-w-0 rounded-2xl border border-border-subtle bg-surface p-4 space-y-4"
         >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="min-w-0 space-y-2">
               <label
                 htmlFor="reconcile-wallet"
                 className="block text-[13px] font-medium text-text-secondary"
@@ -906,7 +906,7 @@ export function ReconcileView({
                     skippedCount: 0,
                   };
                 }}
-                className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
+                className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
               >
                 {activeWallets.map((wallet) => (
                   <option key={wallet.id} value={wallet.id}>
@@ -916,7 +916,7 @@ export function ReconcileView({
               </select>
             </div>
 
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <label
                 htmlFor="reconcile-file-input"
                 className="block text-[13px] font-medium text-text-secondary"
@@ -1096,29 +1096,29 @@ export function ReconcileView({
             </section>
           ) : (
             <>
-              <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
+              <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface p-4 space-y-3">
                 <h2 className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">
                   {t("summaryTitle")}
                 </h2>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl bg-elevated p-3">
-                    <p className="text-[12px] text-text-secondary">
+                <div className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
+                  <div className="min-w-0 rounded-xl bg-elevated p-3">
+                    <p className="break-words text-[12px] text-text-secondary">
                       {t("summaryMatched")}
                     </p>
                     <p className="text-[20px] font-bold tabular-nums text-status-income">
                       {preview.summary.matchedCount}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-elevated p-3">
-                    <p className="text-[12px] text-text-secondary">
+                  <div className="min-w-0 rounded-xl bg-elevated p-3">
+                    <p className="break-words text-[12px] text-text-secondary">
                       {t("summaryPossible")}
                     </p>
                     <p className="text-[20px] font-bold tabular-nums text-status-warning">
                       {preview.summary.possibleMatchCount}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-elevated p-3">
-                    <p className="text-[12px] text-text-secondary">
+                  <div className="min-w-0 rounded-xl bg-elevated p-3">
+                    <p className="break-words text-[12px] text-text-secondary">
                       {t("summaryNew")}
                     </p>
                     <p className="text-[20px] font-bold tabular-nums text-status-transfer">
@@ -1156,14 +1156,14 @@ export function ReconcileView({
                       return (
                         <article
                           key={item.candidateId}
-                          className={`rounded-2xl border bg-surface p-4 space-y-3 ${
+                          className={`min-w-0 rounded-2xl border bg-surface p-4 space-y-3 ${
                             isInvalid
                               ? "border-status-expense"
                               : "border-status-warning"
                           }`}
                         >
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div className="rounded-xl bg-elevated p-3 space-y-1">
+                          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="min-w-0 rounded-xl bg-elevated p-3 space-y-1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
                                   {t("statementEntryLabel")}
@@ -1193,7 +1193,7 @@ export function ReconcileView({
                             </div>
 
                             {selectedCandidate && (
-                              <div className="rounded-xl bg-elevated p-3 space-y-1">
+                              <div className="min-w-0 rounded-xl bg-elevated p-3 space-y-1">
                                 <span className="text-[12px] font-semibold uppercase tracking-wider text-text-secondary">
                                   {t("ledgerCandidateLabel")}
                                 </span>
@@ -1216,7 +1216,7 @@ export function ReconcileView({
                           </div>
 
                           {item.candidates.length > 1 && draft.action === "LINK" && (
-                            <div className="space-y-1.5">
+                            <div className="min-w-0 space-y-1.5">
                               <label
                                 htmlFor={`cand-select-${item.candidateId}`}
                                 className="block text-[12px] font-medium text-text-secondary"
@@ -1232,7 +1232,7 @@ export function ReconcileView({
                                     selectedTransactionId: event.target.value,
                                   }))
                                 }
-                                className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+                                className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
                               >
                                 {item.candidates.map((cand) => (
                                   <option key={cand.id} value={cand.id}>
@@ -1244,7 +1244,7 @@ export function ReconcileView({
                             </div>
                           )}
 
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="flex flex-wrap gap-2">
                             {(
                               [
                                 { value: "LINK", label: t("actionLink") },
@@ -1268,7 +1268,7 @@ export function ReconcileView({
                                       action: option.value,
                                     }))
                                   }
-                                  className={`min-h-11 rounded-xl px-3 text-[13px] font-semibold transition-colors disabled:opacity-40 ${
+                                  className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:basis-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors disabled:opacity-40 ${
                                     selected
                                       ? "bg-brand-accent text-brand-accent-fg"
                                       : "bg-elevated text-text-secondary hover:text-text-primary"
@@ -1321,13 +1321,13 @@ export function ReconcileView({
                       return (
                         <article
                           key={item.candidateId}
-                          className={`rounded-2xl border bg-surface p-4 space-y-3 ${
+                          className={`min-w-0 rounded-2xl border bg-surface p-4 space-y-3 ${
                             isInvalid
                               ? "border-status-expense"
                               : "border-border-subtle"
                           }`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                             <span className="text-[13px] font-semibold tabular-nums text-text-secondary">
                               {formatShortTransactionDate(
                                 item.candidate.transactionDate,
@@ -1509,8 +1509,8 @@ export function EditableReconcileFields({
     : [];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className="space-y-1 lg:col-span-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="min-w-0 space-y-1 lg:col-span-2">
         <label
           htmlFor={`reconcile-merchant-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1525,11 +1525,11 @@ export function EditableReconcileFields({
           onChange={(event) =>
             onChange((prev) => ({ ...prev, merchant: event.target.value }))
           }
-          className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+          className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <label
           htmlFor={`reconcile-amount-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1544,11 +1544,11 @@ export function EditableReconcileFields({
           onChange={(event) =>
             onChange((prev) => ({ ...prev, amountInput: event.target.value }))
           }
-          className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+          className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <label
           htmlFor={`reconcile-date-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1565,11 +1565,11 @@ export function EditableReconcileFields({
               transactionDate: event.target.value,
             }))
           }
-          className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+          className="min-h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <label
           htmlFor={`reconcile-type-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1616,7 +1616,7 @@ export function EditableReconcileFields({
               };
             });
           }}
-          className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+          className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
         >
           <option value="EXPENSE">{t("typeExpense")}</option>
           <option value="INCOME">{t("typeIncome")}</option>
@@ -1628,9 +1628,9 @@ export function EditableReconcileFields({
       </div>
 
       {draft.type === "TRANSFER" ? (
-        <div className="space-y-3 sm:col-span-2 lg:col-span-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+        <div className="min-w-0 space-y-3 sm:col-span-2 lg:col-span-5">
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
               <label
                 htmlFor={`reconcile-transfer-direction-${draft.candidateId}`}
                 className="block text-[12px] font-medium text-text-secondary"
@@ -1672,7 +1672,7 @@ export function EditableReconcileFields({
                     };
                   });
                 }}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+                className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
               >
                 <option value="INBOUND">{t("transferDirectionInbound")}</option>
                 <option value="OUTBOUND">{t("transferDirectionOutbound")}</option>
@@ -1680,7 +1680,7 @@ export function EditableReconcileFields({
             </div>
 
             {draft.transferDirection === "INBOUND" ? (
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label
                   htmlFor={`reconcile-from-wallet-${draft.candidateId}`}
                   className="block text-[12px] font-medium text-text-secondary"
@@ -1697,7 +1697,7 @@ export function EditableReconcileFields({
                       fromWalletId: event.target.value,
                     }))
                   }
-                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
                 >
                   <option value="">{t("selectWalletPlaceholder")}</option>
                   {destinationWallets.map((wallet) => (
@@ -1708,7 +1708,7 @@ export function EditableReconcileFields({
                 </select>
               </div>
             ) : (
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label
                   htmlFor={`reconcile-to-wallet-${draft.candidateId}`}
                   className="block text-[12px] font-medium text-text-secondary"
@@ -1725,7 +1725,7 @@ export function EditableReconcileFields({
                       toWalletId: event.target.value,
                     }))
                   }
-                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
                 >
                   <option value="">{t("selectWalletPlaceholder")}</option>
                   {destinationWallets.map((wallet) => (
@@ -1745,7 +1745,7 @@ export function EditableReconcileFields({
           )}
         </div>
       ) : (
-        <div className="space-y-1 sm:col-span-2 lg:col-span-5">
+        <div className="min-w-0 space-y-1 sm:col-span-2 lg:col-span-5">
           <label
             htmlFor={`reconcile-category-${draft.candidateId}`}
             className="block text-[12px] font-medium text-text-secondary"
@@ -1758,7 +1758,7 @@ export function EditableReconcileFields({
             onChange={(event) =>
               onChange((prev) => ({ ...prev, categoryId: event.target.value }))
             }
-            className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+            className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
           >
             <option value="">{t("noCategoryOption")}</option>
             {filteredCategories.map((cat) => (
