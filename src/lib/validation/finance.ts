@@ -490,6 +490,11 @@ export const geminiQuickInputOutputSchema = z.object({
 
 export const geminiStatementRowSchema = z.object({
   type: z.enum(TRANSACTION_TYPES),
+  transferDirection: z
+    .enum(["OUTBOUND", "INBOUND"])
+    .nullable()
+    .optional()
+    .default(null),
   amountBaht: z.union([
     z.string().trim().min(1).max(32),
     z.number().finite().positive().max(1_000_000_000),
@@ -520,6 +525,7 @@ export const reconcileCreateActionSchema = z.object({
   candidateId: z.string().trim().min(1).max(100),
   type: z.enum(TRANSACTION_TYPES),
   amountSatang: z.number().int().min(1).max(MAX_SAFE_SATANG),
+  fromWalletId: z.string().uuid().nullable().optional().default(null),
   toWalletId: z.string().uuid().nullable().optional().default(null),
   categoryId: z.string().uuid().nullable().optional().default(null),
   merchant: z.string().trim().min(1).max(120),
@@ -547,11 +553,20 @@ export const reconcileConfirmActionSchema = z
   .superRefine((item, ctx) => {
     if (item.action === "CREATE") {
       if (item.type === "TRANSFER") {
-        if (!item.toWalletId) {
+        const hasFrom = item.fromWalletId !== null;
+        const hasTo = item.toWalletId !== null;
+        if (hasFrom && hasTo) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["fromWalletId"],
+            message:
+              "Provide either source or destination wallet for transfer, not both",
+          });
+        } else if (!hasFrom && !hasTo) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["toWalletId"],
-            message: "Destination wallet is required for transfers",
+            message: "Source or destination wallet is required for transfers",
           });
         }
         if (item.categoryId !== null) {
@@ -561,12 +576,21 @@ export const reconcileConfirmActionSchema = z
             message: "Transfers cannot have a category",
           });
         }
-      } else if (item.toWalletId !== null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["toWalletId"],
-          message: "Destination wallet is only allowed for transfers",
-        });
+      } else {
+        if (item.toWalletId !== null) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["toWalletId"],
+            message: "Destination wallet is only allowed for transfers",
+          });
+        }
+        if (item.fromWalletId !== null) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["fromWalletId"],
+            message: "Source wallet is only allowed for transfers",
+          });
+        }
       }
     }
   });
@@ -583,16 +607,21 @@ export const reconcileConfirmSchema = z
       if (!act) {
         continue;
       }
-      if (
-        act.action === "CREATE" &&
-        act.type === "TRANSFER" &&
-        act.toWalletId === data.walletId
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["actions", i, "toWalletId"],
-          message: "Source and destination wallets must be different",
-        });
+      if (act.action === "CREATE" && act.type === "TRANSFER") {
+        if (act.toWalletId === data.walletId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["actions", i, "toWalletId"],
+            message: "Source and destination wallets must be different",
+          });
+        }
+        if (act.fromWalletId === data.walletId) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["actions", i, "fromWalletId"],
+            message: "Source and destination wallets must be different",
+          });
+        }
       }
       if (act.action === "LINK") {
         if (seenLinkIds.has(act.transactionId)) {
@@ -618,5 +647,17 @@ export type GeminiStatementExtractionOutput = z.infer<
   typeof geminiStatementExtractionOutputSchema
 >;
 export type ReconcileParseFieldsInput = z.infer<typeof reconcileParseFieldsSchema>;
-export type ReconcileConfirmActionInput = z.infer<typeof reconcileConfirmActionSchema>;
-export type ReconcileConfirmInput = z.infer<typeof reconcileConfirmSchema>;
+export type ReconcileCreateActionInput = Omit<
+  z.infer<typeof reconcileCreateActionSchema>,
+  "fromWalletId"
+> & {
+  fromWalletId?: string | null;
+};
+export type ReconcileConfirmActionInput =
+  | z.infer<typeof reconcileLinkActionSchema>
+  | ReconcileCreateActionInput
+  | z.infer<typeof reconcileSkipActionSchema>;
+export interface ReconcileConfirmInput {
+  walletId: string;
+  actions: ReconcileConfirmActionInput[];
+}

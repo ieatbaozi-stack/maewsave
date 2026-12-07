@@ -581,4 +581,181 @@ describe("src/services/ai-parser", () => {
       consoleErrorSpy.mockRestore();
     }
   });
+
+  it("includes walletType context and transferDirection schema for CREDIT_CARD vs BANK_CASH statement extraction", async () => {
+    mockGetServerEnv.mockReturnValue({
+      GEMINI_API_KEY: "test-gemini-key-placeholder",
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        transactions: [
+                          {
+                            type: "TRANSFER",
+                            transferDirection: "INBOUND",
+                            amountBaht: "5000.00",
+                            transactionDate: "2026-12-01",
+                            merchant: "Payment received from Bank A",
+                          },
+                          {
+                            type: "TRANSFER",
+                            // Omitted transferDirection on CREDIT_CARD must default to INBOUND
+                            amountBaht: "1200.00",
+                            transactionDate: "2026-12-02",
+                            merchant: "Autopay",
+                          },
+                          {
+                            type: "INCOME",
+                            transferDirection: null,
+                            amountBaht: "200.00",
+                            transactionDate: "2026-12-03",
+                            merchant: "Redemption as Cashback",
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        transactions: [
+                          {
+                            type: "TRANSFER",
+                            // Omitted transferDirection on BANK_CASH defaults to OUTBOUND
+                            amountBaht: "5000.00",
+                            transactionDate: "2026-12-01",
+                            merchant: "Card Bill Payment",
+                          },
+                          {
+                            type: "TRANSFER",
+                            transferDirection: "INBOUND",
+                            amountBaht: "1000.00",
+                            transactionDate: "2026-12-02",
+                            merchant: "Own Transfer In",
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cardRows = await extractStatementRowsWithAi({
+      kind: "text",
+      text: "2026-12-01 Payment received 5000.00",
+      walletType: "CREDIT_CARD",
+      referenceDateIso: "2026-12-07",
+    });
+
+    const [, cardInit] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    const cardReqBody = JSON.parse(String(cardInit.body)) as {
+      systemInstruction: { parts: Array<{ text: string }> };
+      contents: Array<{ parts: Array<{ text?: string }> }>;
+      generationConfig: {
+        responseSchema: {
+          properties: {
+            transactions: {
+              items: {
+                properties: {
+                  transferDirection?: unknown;
+                };
+              };
+            };
+          };
+        };
+      };
+    };
+    expect(cardReqBody.systemInstruction.parts[0]?.text).toContain("CREDIT_CARD");
+    expect(cardReqBody.systemInstruction.parts[0]?.text).toContain(
+      "transferDirection='INBOUND'",
+    );
+    expect(cardReqBody.contents[0]?.parts[0]?.text).toContain(
+      "Statement wallet type: CREDIT_CARD",
+    );
+    expect(
+      cardReqBody.generationConfig.responseSchema.properties.transactions.items
+        .properties.transferDirection,
+    ).toEqual({
+      type: "STRING",
+      enum: ["OUTBOUND", "INBOUND"],
+      nullable: true,
+    });
+
+    expect(cardRows).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 500_000,
+        transactionDate: "2026-12-01",
+        merchant: "Payment received from Bank A",
+        note: null,
+        suggestedCategoryId: null,
+      },
+      {
+        rowIndex: 1,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 120_000,
+        transactionDate: "2026-12-02",
+        merchant: "Autopay",
+        note: null,
+        suggestedCategoryId: null,
+      },
+      {
+        rowIndex: 2,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 20_000,
+        transactionDate: "2026-12-03",
+        merchant: "Redemption as Cashback",
+        note: null,
+        suggestedCategoryId: null,
+      },
+    ]);
+
+    const bankRows = await extractStatementRowsWithAi({
+      kind: "text",
+      text: "2026-12-01 Card Bill Payment 5000.00",
+      walletType: "BANK_CASH",
+      referenceDateIso: "2026-12-07",
+    });
+    expect(bankRows.map((r) => r.transferDirection)).toEqual([
+      "OUTBOUND",
+      "INBOUND",
+    ]);
+  });
 });

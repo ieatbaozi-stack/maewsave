@@ -44,6 +44,7 @@ import { POST as confirmPost } from "../confirm/route";
 import { maxDuration as parseMaxDuration, POST as parsePost } from "../parse/route";
 
 const WALLET_A = "11111111-1111-4111-8111-111111111111";
+const WALLET_B = "22222222-2222-4222-8222-222222222222";
 const TX_1 = "44444444-4444-4444-8444-444444444444";
 
 describe("/api/reconcile routes", () => {
@@ -226,5 +227,103 @@ describe("/api/reconcile routes", () => {
     expect(await okRes.json()).toEqual({
       result: { linkedCount: 1, createdCount: 1, skippedCount: 0 },
     });
+  });
+
+  it("accepts inbound TRANSFER (fromWalletId) and rejects invalid transfer wallet combinations on /api/reconcile/confirm", async () => {
+    mockConfirmReconciliation.mockResolvedValueOnce({
+      linkedCount: 0,
+      createdCount: 1,
+      skippedCount: 0,
+    });
+
+    const inboundRes = await confirmPost(
+      new Request("http://localhost:3000/api/reconcile/confirm", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          walletId: WALLET_A,
+          actions: [
+            {
+              action: "CREATE",
+              candidateId: "c-in",
+              type: "TRANSFER",
+              amountSatang: 500_000,
+              fromWalletId: WALLET_B,
+              toWalletId: null,
+              merchant: "Payment received",
+              transactionDate: "2026-11-25",
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(inboundRes.status).toBe(200);
+    expect(mockConfirmReconciliation).toHaveBeenCalledWith(
+      expect.anything(),
+      "user-1",
+      expect.objectContaining({
+        walletId: WALLET_A,
+        actions: [
+          expect.objectContaining({
+            action: "CREATE",
+            type: "TRANSFER",
+            fromWalletId: WALLET_B,
+            toWalletId: null,
+          }),
+        ],
+      }),
+    );
+
+    for (const invalidAction of [
+      {
+        action: "CREATE",
+        candidateId: "c-both",
+        type: "TRANSFER",
+        amountSatang: 500_000,
+        fromWalletId: WALLET_B,
+        toWalletId: WALLET_B,
+        merchant: "Both set",
+        transactionDate: "2026-11-25",
+      },
+      {
+        action: "CREATE",
+        candidateId: "c-neither",
+        type: "TRANSFER",
+        amountSatang: 500_000,
+        fromWalletId: null,
+        toWalletId: null,
+        merchant: "Neither set",
+        transactionDate: "2026-11-25",
+      },
+      {
+        action: "CREATE",
+        candidateId: "c-self",
+        type: "TRANSFER",
+        amountSatang: 500_000,
+        fromWalletId: WALLET_A,
+        toWalletId: null,
+        merchant: "Self transfer",
+        transactionDate: "2026-11-25",
+      },
+    ]) {
+      const badRes = await confirmPost(
+        new Request("http://localhost:3000/api/reconcile/confirm", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+          },
+          body: JSON.stringify({
+            walletId: WALLET_A,
+            actions: [invalidAction],
+          }),
+        }),
+      );
+      expect(badRes.status).toBe(400);
+    }
   });
 });

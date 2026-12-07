@@ -102,6 +102,8 @@ export function deduplicateStatementRows(
         prev.transactionDate === row.transactionDate &&
         prev.amountSatang === row.amountSatang &&
         prev.type === row.type &&
+        (prev.transferDirection ?? "OUTBOUND") ===
+          (row.transferDirection ?? "OUTBOUND") &&
         hasMerchantTokenOverlap(prev.merchant, row.merchant)
       ) {
         matchedKeptIndex = i;
@@ -139,7 +141,13 @@ function getDbTxWalletDirection(
 }
 
 function getCandidateDirection(row: StatementCandidateRow): WalletDirection {
-  return row.type === "INCOME" ? "INFLOW" : "OUTFLOW";
+  if (row.type === "INCOME") {
+    return "INFLOW";
+  }
+  if (row.type === "TRANSFER") {
+    return row.transferDirection === "INBOUND" ? "INFLOW" : "OUTFLOW";
+  }
+  return "OUTFLOW";
 }
 
 interface PoolCandidate {

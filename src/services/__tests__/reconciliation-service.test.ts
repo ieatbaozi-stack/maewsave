@@ -67,7 +67,7 @@ describe("src/services/reconciliation", () => {
 
     const db = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [
           {
             id: TX_1,
@@ -139,7 +139,7 @@ describe("src/services/reconciliation", () => {
     const pdfBytes = new TextEncoder().encode("%PDF-1.7\n%encrypted");
 
     const dbNeedPw = {
-      select: createSelectChain([[{ id: WALLET_A, isActive: true }]]),
+      select: createSelectChain([[{ id: WALLET_A, type: "BANK_CASH", isActive: true }]]),
     } as unknown as Database;
 
     mockGetDocumentProxy.mockRejectedValueOnce(
@@ -159,7 +159,7 @@ describe("src/services/reconciliation", () => {
     ).rejects.toMatchObject({ code: "PDF_PASSWORD_REQUIRED", status: 401 });
 
     const dbWrongPw = {
-      select: createSelectChain([[{ id: WALLET_A, isActive: true }]]),
+      select: createSelectChain([[{ id: WALLET_A, type: "BANK_CASH", isActive: true }]]),
     } as unknown as Database;
 
     mockGetDocumentProxy.mockRejectedValueOnce(
@@ -204,7 +204,7 @@ describe("src/services/reconciliation", () => {
 
     const dbUnlocked = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [],
         [],
       ]),
@@ -236,7 +236,7 @@ describe("src/services/reconciliation", () => {
 
   it("rejects spoofed SVG/mixed uploads with 400 INVALID_FILE_TYPE", async () => {
     const db = {
-      select: createSelectChain([[{ id: WALLET_A, isActive: true }]]),
+      select: createSelectChain([[{ id: WALLET_A, type: "BANK_CASH", isActive: true }]]),
     } as unknown as Database;
 
     await expect(
@@ -275,7 +275,7 @@ describe("src/services/reconciliation", () => {
 
     const db = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [],
         [],
       ]),
@@ -306,7 +306,7 @@ describe("src/services/reconciliation", () => {
     // Reject cross-tenant LINK transaction
     const dbForeignTx = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [],
       ]),
       batch: vi.fn(),
@@ -323,7 +323,7 @@ describe("src/services/reconciliation", () => {
     // Reject mismatched category type on CREATE
     const dbBadCat = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [{ id: CAT_INCOME, type: "INCOME" }],
       ]),
       batch: vi.fn(),
@@ -355,7 +355,7 @@ describe("src/services/reconciliation", () => {
 
     const dbHappy = {
       select: createSelectChain([
-        [{ id: WALLET_A, isActive: true }],
+        [{ id: WALLET_A, type: "BANK_CASH", isActive: true }],
         [{ id: TX_1, walletId: WALLET_A, toWalletId: null }],
         [{ id: WALLET_B, isActive: true }],
         [{ id: CAT_EXPENSE, type: "EXPENSE" }],
@@ -422,6 +422,190 @@ describe("src/services/reconciliation", () => {
         source: "STATEMENT",
         isReconciled: true,
         amountSatang: 50_000,
+      }),
+    ]);
+  });
+
+  it("passes CREDIT_CARD walletType to CSV & AI parsers and reconciles inbound bill payments", async () => {
+    const csv = [
+      "Date,Description,Debit,Credit",
+      "2026-11-25,Payment received from Bank A,,5000.00",
+      "2026-11-26,Redemption as Cashback,,200.00",
+    ].join("\n");
+
+    const dbCsv = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [
+          {
+            id: TX_1,
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            walletId: WALLET_A,
+            toWalletId: WALLET_B,
+            categoryId: null,
+            merchant: "Pay Card B",
+            note: null,
+            transactionDate: "2026-11-25",
+            source: "MANUAL",
+            isReconciled: false,
+          },
+        ],
+      ]),
+    } as unknown as Database;
+
+    const csvResult = await parseStatementForReconciliation(dbCsv, USER_1, {
+      walletId: WALLET_B,
+      files: [
+        {
+          name: "card.csv",
+          mimeType: "text/csv",
+          bytes: new TextEncoder().encode(csv),
+        },
+      ],
+    });
+
+    expect(csvResult.items[0]?.candidate).toMatchObject({
+      type: "TRANSFER",
+      transferDirection: "INBOUND",
+      amountSatang: 500_000,
+    });
+    expect(csvResult.items[0]).toMatchObject({
+      status: "MATCHED",
+      matchedTransactionId: TX_1,
+    });
+    expect(csvResult.items[1]?.candidate).toMatchObject({
+      type: "INCOME",
+      amountSatang: 20_000,
+    });
+    expect(csvResult.items[1]?.status).toBe("NEW");
+
+    // Image / AI path forwards walletType: "CREDIT_CARD"
+    const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    mockExtractStatementRowsWithAi.mockResolvedValueOnce([]);
+    const dbImg = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [],
+      ]),
+    } as unknown as Database;
+
+    await parseStatementForReconciliation(dbImg, USER_1, {
+      walletId: WALLET_B,
+      files: [{ name: "shot.png", mimeType: "image/png", bytes: pngBytes }],
+    });
+
+    expect(mockExtractStatementRowsWithAi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "images",
+        walletType: "CREDIT_CARD",
+      }),
+    );
+  });
+
+  it("validates fromWalletId ownership/active state and persists inbound TRANSFER as fromWalletId -> walletId", async () => {
+    // Reject foreign/missing fromWalletId
+    const dbMissingSource = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [],
+      ]),
+      batch: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      confirmReconciliation(dbMissingSource, USER_1, {
+        walletId: WALLET_B,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "c-in-1",
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            fromWalletId: WALLET_A,
+            toWalletId: null,
+            categoryId: null,
+            merchant: "Payment received",
+            note: null,
+            transactionDate: "2026-11-25",
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+
+    // Reject archived fromWalletId
+    const dbArchivedSource = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [{ id: WALLET_A, isActive: false }],
+      ]),
+      batch: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      confirmReconciliation(dbArchivedSource, USER_1, {
+        walletId: WALLET_B,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "c-in-2",
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            fromWalletId: WALLET_A,
+            toWalletId: null,
+            categoryId: null,
+            merchant: "Payment received",
+            note: null,
+            transactionDate: "2026-11-25",
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+
+    // Happy path: inbound TRANSFER writes walletId = fromWalletId, toWalletId = input.walletId
+    const insertValuesMock = vi.fn(() => "insert-stmt");
+    const batchMock = vi.fn(async () => [[]]);
+    const dbHappyInbound = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [{ id: WALLET_A, isActive: true }],
+      ]),
+      insert: vi.fn(() => ({ values: insertValuesMock })),
+      batch: batchMock,
+    } as unknown as Database;
+
+    const res = await confirmReconciliation(dbHappyInbound, USER_1, {
+      walletId: WALLET_B,
+      actions: [
+        {
+          action: "CREATE",
+          candidateId: "c-in-3",
+          type: "TRANSFER",
+          amountSatang: 500_000,
+          fromWalletId: WALLET_A,
+          toWalletId: null,
+          categoryId: null,
+          merchant: "Payment received",
+          note: "Bill payment",
+          transactionDate: "2026-11-25",
+        },
+      ],
+    });
+
+    expect(res).toEqual({ linkedCount: 0, createdCount: 1, skippedCount: 0 });
+    expect(batchMock).toHaveBeenCalledTimes(1);
+    expect(insertValuesMock).toHaveBeenCalledWith([
+      expect.objectContaining({
+        userId: USER_1,
+        type: "TRANSFER",
+        amountSatang: 500_000,
+        walletId: WALLET_A,
+        toWalletId: WALLET_B,
+        categoryId: null,
+        merchant: "Payment received",
+        note: "Bill payment",
+        source: "STATEMENT",
+        isReconciled: true,
       }),
     ]);
   });

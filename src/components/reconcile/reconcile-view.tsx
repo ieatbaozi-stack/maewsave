@@ -23,7 +23,7 @@ import { MaewsaveMark } from "@/components/brand/maewsave-mark";
 import { compressImageFileForUpload } from "@/components/ledger/image-compression";
 import { sanitizeDiagnosticDetail } from "@/components/ledger/quick-input-bar";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
-import type { TransactionType } from "@/db/finance-schema";
+import type { TransactionType, WalletType } from "@/db/finance-schema";
 import { formatShortTransactionDate, isValidIsoDate } from "@/domain/billing-cycle";
 import { MAX_UPLOAD_PAYLOAD_BYTES } from "@/domain/file-validation";
 import type {
@@ -66,10 +66,12 @@ export interface ReconcileDraftEntry {
   action: "LINK" | "CREATE" | "SKIP";
   selectedTransactionId: string;
   type: TransactionType;
+  transferDirection: "OUTBOUND" | "INBOUND";
   amountInput: string;
   merchant: string;
   transactionDate: string;
   categoryId: string;
+  fromWalletId: string;
   toWalletId: string;
   note: string;
 }
@@ -196,9 +198,12 @@ export function resolveReconcileParseError(
 
 export function buildInitialReviewDrafts(
   items: readonly ReconcileReviewItem[],
+  options?: { canTransfer?: boolean },
 ): ReconcileDraftEntry[] {
+  const canTransfer = options?.canTransfer !== false;
+
   return items.map((item) => {
-    const defaultAction: ReconcileDraftEntry["action"] =
+    const baseAction: ReconcileDraftEntry["action"] =
       item.status === "MATCHED"
         ? "SKIP"
         : item.status === "POSSIBLE_MATCH"
@@ -206,6 +211,10 @@ export function buildInitialReviewDrafts(
             ? "LINK"
             : "CREATE"
           : "CREATE";
+    const defaultAction: ReconcileDraftEntry["action"] =
+      item.candidate.type === "TRANSFER" && !canTransfer
+        ? "SKIP"
+        : baseAction;
 
     return {
       candidateId: item.candidateId,
@@ -214,6 +223,7 @@ export function buildInitialReviewDrafts(
       selectedTransactionId:
         item.matchedTransactionId ?? item.candidates[0]?.id ?? "",
       type: item.candidate.type,
+      transferDirection: item.candidate.transferDirection ?? "OUTBOUND",
       amountInput: satangToInputString(item.candidate.amountSatang),
       merchant: item.candidate.merchant,
       transactionDate: item.candidate.transactionDate,
@@ -221,6 +231,7 @@ export function buildInitialReviewDrafts(
         item.candidate.type === "TRANSFER"
           ? ""
           : (item.candidate.suggestedCategoryId ?? ""),
+      fromWalletId: "",
       toWalletId: "",
       note: item.candidate.note ?? "",
     };
@@ -280,9 +291,12 @@ export function validateAndBuildConfirmActions(
     const amountSatang = parseBahtToSatang(draft.amountInput);
     const trimmedMerchant = draft.merchant.trim();
     const trimmedNote = draft.note.trim();
+    const isInboundTransfer = draft.transferDirection === "INBOUND";
     const isTransferValid =
       draft.type !== "TRANSFER" ||
-      (draft.toWalletId.length > 0 && draft.toWalletId !== walletId);
+      (isInboundTransfer
+        ? draft.fromWalletId.length > 0 && draft.fromWalletId !== walletId
+        : draft.toWalletId.length > 0 && draft.toWalletId !== walletId);
 
     if (
       amountSatang === null ||
@@ -302,7 +316,14 @@ export function validateAndBuildConfirmActions(
       candidateId: draft.candidateId,
       type: draft.type,
       amountSatang,
-      toWalletId: draft.type === "TRANSFER" ? draft.toWalletId : null,
+      fromWalletId:
+        draft.type === "TRANSFER" && isInboundTransfer
+          ? draft.fromWalletId
+          : null,
+      toWalletId:
+        draft.type === "TRANSFER" && !isInboundTransfer
+          ? draft.toWalletId
+          : null,
       categoryId:
         draft.type === "TRANSFER" || draft.categoryId.length === 0
           ? null
@@ -427,6 +448,13 @@ export function ReconcileView({
   const categoryMap = useMemo(
     () => new Map(initialCategories.map((c) => [c.id, c])),
     [initialCategories],
+  );
+
+  const selectedWallet = useMemo(
+    () =>
+      activeWallets.find((w) => w.id === (preview?.walletId ?? walletId)) ??
+      null,
+    [activeWallets, preview, walletId],
   );
 
   const destinationWallets = useMemo(
@@ -582,8 +610,16 @@ export function ReconcileView({
         createdCount: 0,
         skippedCount: 0,
       };
-      setPreview(data.result);
-      setDrafts(buildInitialReviewDrafts(data.result.items));
+      const parsedResult = data.result;
+      const parsedCanTransfer = activeWallets.some(
+        (w) => w.id !== parsedResult.walletId,
+      );
+      setPreview(parsedResult);
+      setDrafts(
+        buildInitialReviewDrafts(parsedResult.items, {
+          canTransfer: parsedCanTransfer,
+        }),
+      );
       setInvalidCandidateIds(new Set());
     } catch {
       setParseErrorKey("errorGeneric");
@@ -1245,6 +1281,7 @@ export function ReconcileView({
                               draft={draft}
                               categories={initialCategories}
                               destinationWallets={destinationWallets}
+                              selectedWalletType={selectedWallet?.type ?? null}
                               canTransfer={canTransfer}
                               onChange={(updater) =>
                                 updateDraft(item.candidateId, updater)
@@ -1332,6 +1369,7 @@ export function ReconcileView({
                               draft={draft}
                               categories={initialCategories}
                               destinationWallets={destinationWallets}
+                              selectedWalletType={selectedWallet?.type ?? null}
                               canTransfer={canTransfer}
                               onChange={(updater) =>
                                 updateDraft(item.candidateId, updater)
@@ -1443,18 +1481,20 @@ export function ReconcileView({
   );
 }
 
-interface EditableReconcileFieldsProps {
+export interface EditableReconcileFieldsProps {
   draft: ReconcileDraftEntry;
   categories: readonly SerializedCategory[];
   destinationWallets: readonly SerializedWallet[];
+  selectedWalletType?: WalletType | null;
   canTransfer: boolean;
   onChange: (updater: (prev: ReconcileDraftEntry) => ReconcileDraftEntry) => void;
 }
 
-function EditableReconcileFields({
+export function EditableReconcileFields({
   draft,
   categories,
   destinationWallets,
+  selectedWalletType = null,
   canTransfer,
   onChange,
 }: EditableReconcileFieldsProps) {
@@ -1534,54 +1574,167 @@ function EditableReconcileFields({
           value={draft.type}
           onChange={(event) => {
             const nextType = event.target.value as TransactionType;
-            onChange((prev) => ({
-              ...prev,
-              type: nextType,
-              categoryId:
-                nextType === "TRANSFER"
-                  ? ""
-                  : categories.some(
-                        (c) => c.id === prev.categoryId && c.type === nextType,
-                      )
-                    ? prev.categoryId
-                    : "",
-              toWalletId:
-                nextType === "TRANSFER"
-                  ? prev.toWalletId || destinationWallets[0]?.id || ""
+            onChange((prev) => {
+              if (nextType === "TRANSFER") {
+                const nextDirection: "OUTBOUND" | "INBOUND" =
+                  prev.type === "INCOME" || selectedWalletType === "CREDIT_CARD"
+                    ? "INBOUND"
+                    : prev.transferDirection || "OUTBOUND";
+                const defaultCounterpartyId = destinationWallets[0]?.id ?? "";
+                return {
+                  ...prev,
+                  type: nextType,
+                  categoryId: "",
+                  transferDirection: nextDirection,
+                  fromWalletId:
+                    nextDirection === "INBOUND"
+                      ? prev.fromWalletId || defaultCounterpartyId
+                      : "",
+                  toWalletId:
+                    nextDirection === "OUTBOUND"
+                      ? prev.toWalletId || defaultCounterpartyId
+                      : "",
+                };
+              }
+              return {
+                ...prev,
+                type: nextType,
+                categoryId: categories.some(
+                  (c) => c.id === prev.categoryId && c.type === nextType,
+                )
+                  ? prev.categoryId
                   : "",
-            }));
+                fromWalletId: "",
+                toWalletId: "",
+              };
+            });
           }}
           className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
         >
           <option value="EXPENSE">{t("typeExpense")}</option>
           <option value="INCOME">{t("typeIncome")}</option>
-          {canTransfer && <option value="TRANSFER">{t("typeTransfer")}</option>}
+          {(canTransfer || draft.type === "TRANSFER") && (
+            <option value="TRANSFER">{t("typeTransfer")}</option>
+          )}
         </select>
       </div>
 
       {draft.type === "TRANSFER" ? (
-        <div className="space-y-1 sm:col-span-2 lg:col-span-5">
-          <label
-            htmlFor={`reconcile-to-wallet-${draft.candidateId}`}
-            className="block text-[12px] font-medium text-text-secondary"
-          >
-            {t("toWalletLabel")}
-          </label>
-          <select
-            id={`reconcile-to-wallet-${draft.candidateId}`}
-            value={draft.toWalletId}
-            onChange={(event) =>
-              onChange((prev) => ({ ...prev, toWalletId: event.target.value }))
-            }
-            className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
-          >
-            <option value="">{t("selectWalletPlaceholder")}</option>
-            {destinationWallets.map((wallet) => (
-              <option key={wallet.id} value={wallet.id}>
-                {wallet.alias}
-              </option>
-            ))}
-          </select>
+        <div className="space-y-3 sm:col-span-2 lg:col-span-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label
+                htmlFor={`reconcile-transfer-direction-${draft.candidateId}`}
+                className="block text-[12px] font-medium text-text-secondary"
+              >
+                {t("transferDirectionLabel")}
+              </label>
+              <select
+                id={`reconcile-transfer-direction-${draft.candidateId}`}
+                value={draft.transferDirection}
+                onChange={(event) => {
+                  const nextDirection = event.target.value as
+                    | "OUTBOUND"
+                    | "INBOUND";
+                  onChange((prev) => {
+                    if (nextDirection === prev.transferDirection) {
+                      return prev;
+                    }
+                    const defaultCounterpartyId =
+                      destinationWallets[0]?.id ?? "";
+                    if (nextDirection === "INBOUND") {
+                      return {
+                        ...prev,
+                        transferDirection: "INBOUND",
+                        fromWalletId:
+                          prev.fromWalletId ||
+                          prev.toWalletId ||
+                          defaultCounterpartyId,
+                        toWalletId: "",
+                      };
+                    }
+                    return {
+                      ...prev,
+                      transferDirection: "OUTBOUND",
+                      toWalletId:
+                        prev.toWalletId ||
+                        prev.fromWalletId ||
+                        defaultCounterpartyId,
+                      fromWalletId: "",
+                    };
+                  });
+                }}
+                className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary"
+              >
+                <option value="INBOUND">{t("transferDirectionInbound")}</option>
+                <option value="OUTBOUND">{t("transferDirectionOutbound")}</option>
+              </select>
+            </div>
+
+            {draft.transferDirection === "INBOUND" ? (
+              <div className="space-y-1">
+                <label
+                  htmlFor={`reconcile-from-wallet-${draft.candidateId}`}
+                  className="block text-[12px] font-medium text-text-secondary"
+                >
+                  {t("fromWalletLabel")}
+                </label>
+                <select
+                  id={`reconcile-from-wallet-${draft.candidateId}`}
+                  value={draft.fromWalletId}
+                  disabled={!canTransfer}
+                  onChange={(event) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      fromWalletId: event.target.value,
+                    }))
+                  }
+                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
+                >
+                  <option value="">{t("selectWalletPlaceholder")}</option>
+                  {destinationWallets.map((wallet) => (
+                    <option key={wallet.id} value={wallet.id}>
+                      {wallet.alias}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <label
+                  htmlFor={`reconcile-to-wallet-${draft.candidateId}`}
+                  className="block text-[12px] font-medium text-text-secondary"
+                >
+                  {t("toWalletLabel")}
+                </label>
+                <select
+                  id={`reconcile-to-wallet-${draft.candidateId}`}
+                  value={draft.toWalletId}
+                  disabled={!canTransfer}
+                  onChange={(event) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      toWalletId: event.target.value,
+                    }))
+                  }
+                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary disabled:opacity-60"
+                >
+                  <option value="">{t("selectWalletPlaceholder")}</option>
+                  {destinationWallets.map((wallet) => (
+                    <option key={wallet.id} value={wallet.id}>
+                      {wallet.alias}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {!canTransfer && (
+            <p className="rounded-xl bg-elevated px-3 py-2 text-[12px] text-status-warning">
+              {t("needTwoWalletsHint")}
+            </p>
+          )}
         </div>
       ) : (
         <div className="space-y-1 sm:col-span-2 lg:col-span-5">

@@ -1,4 +1,4 @@
-import type { TransactionType } from "@/db/finance-schema";
+import type { TransactionType, WalletType } from "@/db/finance-schema";
 import { formatIsoDate, parseIsoDate } from "./billing-cycle";
 import type { StatementCandidateRow } from "./ledger-types";
 import { parseBahtToSatang } from "./money";
@@ -530,12 +530,37 @@ function sanitizeMerchant(raw: string): string {
   return collapsed.slice(0, MAX_MERCHANT_LENGTH);
 }
 
+const CREDIT_CARD_BILL_PAYMENT_RE =
+  /\b(?:payment\s+received|payment\s*-\s*thank\s*you|thank\s*you\s*payment|autopay|direct\s+debit\s+payment)\b/i;
+const CREDIT_CARD_BILL_PAYMENT_TH_RE = /ชำระค่าบัตร|รับชำระค่าบัตร|รับชำระเงิน/;
+const CREDIT_CARD_REWARD_OR_REFUND_RE =
+  /\b(?:cash\s*back|redemption|rewards?|points?|refund|reversal)\b/i;
+const CREDIT_CARD_REWARD_OR_REFUND_TH_RE = /คืนเงิน|แลกคะแนน|แคชแบ็ก/;
+
+function isCreditCardBillPaymentDescription(description: string): boolean {
+  const isRewardOrRefund =
+    CREDIT_CARD_REWARD_OR_REFUND_RE.test(description) ||
+    CREDIT_CARD_REWARD_OR_REFUND_TH_RE.test(description);
+  if (isRewardOrRefund) {
+    return false;
+  }
+  return (
+    CREDIT_CARD_BILL_PAYMENT_RE.test(description) ||
+    CREDIT_CARD_BILL_PAYMENT_TH_RE.test(description)
+  );
+}
+
+export interface ParseCsvStatementOptions {
+  walletType?: WalletType;
+}
+
 /**
  * Parses CSV statement text into integer-satang StatementCandidateRow items.
  * Returns [] if the CSV lacks recognizable statement columns.
  */
 export function parseCsvStatementTransactions(
   csvText: string,
+  options?: ParseCsvStatementOptions,
 ): StatementCandidateRow[] {
   const rows = tokenizeCsv(csvText);
   if (rows.length < 2) {
@@ -625,10 +650,21 @@ export function parseCsvStatementTransactions(
       continue;
     }
 
+    let transferDirection: "OUTBOUND" | "INBOUND" | undefined;
+    if (
+      options?.walletType === "CREDIT_CARD" &&
+      type === "INCOME" &&
+      isCreditCardBillPaymentDescription(merchant)
+    ) {
+      type = "TRANSFER";
+      transferDirection = "INBOUND";
+    }
+
     results.push({
       rowIndex: results.length,
       batchIndex: 0,
       type,
+      ...(transferDirection ? { transferDirection } : {}),
       amountSatang,
       transactionDate,
       merchant,
