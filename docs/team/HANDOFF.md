@@ -8,12 +8,12 @@
 ## 1. Current State Snapshot
 - **Last Updated:** `2026-12-07`
 - **Last Active Harness:** `Antigravity`
-- **Main Branch HEAD:** `727a26c` (PR #23 merged — Phase 4: Hardening, Passkey (Face ID), Playwright Mobile E2E & Pen-Test)
-- **Active Feature Branch:** `feat/phase-4-1-optimize` @ `55c64a2` (code @ `d854ba3`, Tech Lead `fdf9959`, QA `55c64a2`, plus `secretary` doc-sync)
-- **Open PRs:** Ready to open `feat/phase-4-1-optimize` → `main` after final Main verification (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
+- **Main Branch HEAD:** `40b70f0` (PR #24 merged — `P4_1`: Neon DB Batch Latency & Passkey UX Optimization Polish)
+- **Active Feature Branch:** `fix/iphone-slip-ai-parse` (post `b3ebfb3`, ready for PR — code `ec90ecd` + `692ac6f`, Tech Lead `03cfa9e`, QA `b3ebfb3`, plus `secretary` doc-sync)
+- **Open PRs:** Ready to open `fix/iphone-slip-ai-parse` → `main` after final Main verification (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
 - **External Env Note:** Vercel Function Region aligned to `sin1` (Singapore) in `vercel.json` to match Neon PostgreSQL (`ap-southeast-1`). `CRON_SECRET` is configured since Phase 0; iOS Web Push uses `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:...`); `GEMINI_API_KEY` on Vercel is optional for live Gemini AI Quick Input & PDF/Screenshot/AI-column fallback from Phase 3 (deterministic `.csv` reconciliation works without `GEMINI_API_KEY`); `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGIN` are optional on Vercel if using a custom domain (by default `src/domain/webauthn.ts` falls back cleanly from `BETTER_AUTH_URL`).
 
-## 2. Completed Phases (0–4) & Ready for PR (`P4_1`)
+## 2. Completed Phases (0–4.1) & Ready for PR (`P4_2`)
 - **PR #4** (`f366bdd`) — Phase 0: Foundation, Passwordless Invite-Only Auth (Google + 6-digit Email OTP + Account Linking), Super Admin `404`, Multi-user isolation, CI/CodeQL/Gitleaks.
 - **PR #5** (`c94264f`) — Phase 1: Core Ledger, Virtual Wallets, Categories & Billing Cycles (Tab 1).
 - **PR #6** (`2fd036a`) — Initial Multi-Agent Team & Governance setup.
@@ -27,29 +27,27 @@
 - **PR #21** (`f0b8838`) — Zero Manual Handoff Governance: codified Zero Manual Handoff + automatic `npm run db:migrate` and CI closure before PR handoff across `TEAM.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/agents/dev-backend.md`, and `.agents/skills/pre-pr-gate/SKILL.md`.
 - **PR #22** (`d2fcf50`) — Phase 3 (`P3_CONTRACT.md`): AI Quick Input & Statement Reconciliation (`unpdf@^2.2.3`, pure `file-validation.ts` / `statement-parser.ts` / `reconciliation.ts`, Gemini REST structured output + `<UNTRUSTED_DATA>` delimiter + `503 AI_NOT_CONFIGURED` fallback, `POST /api/ai/parse`, RAM-only `POST /api/reconcile/parse` & Neon HTTP `db.batch([...])` `/confirm`, client Canvas image compression, Tab 1 `QuickInputBar` + Optimistic Save `[Edit]`/`[Undo]`, `/reconcile` `max-w-4xl` desktop review, TH/EN 100% key parity, 53 files / 309 tests).
 - **PR #23** (`727a26c`) — Phase 4 (`P4_CONTRACT.md`): Hardening, Passkey (Face ID), Playwright Mobile E2E & Pen-Test (`@better-auth/passkey@^1.7.29`, `@playwright/test@^1.65.2`, `drizzle/0004_passkey_table.sql` migrated, pure `src/domain/webauthn.ts`, Better Auth `passkey()` + PostgreSQL `rate_limits` on `/passkey/*` + same-origin WebAuthn `Permissions-Policy`, Settings `PasskeyManagerCard` + `/sign-in` Passkey CTA with TH/EN 100% parity, `playwright.config.ts` + `tests/e2e/*.spec.ts` iPhone 15 `390x844` E2E suite, `scripts/pentest-probe.ts`, and `.github/workflows/ci.yml` `Playwright Mobile E2E` job).
-- **Ready for PR (`feat/phase-4-1-optimize` @ `55c64a2`, code `d854ba3`)** — `P4_1` (`P4_1_CONTRACT.md`): Neon DB Batch Latency & Passkey UX Optimization Polish (batched ownership validation in `createTransaction` & `updateTransaction` via single `db.batch([...])` round-trip, `buildPushSubscriptionCountQuery` + `buildPushStatusFromCount` folded into `getSettingsOverview` single `db.batch([...])` call removing `/settings` extra DB round-trip, `PasskeyManagerCard` `{ silent: true }` refresh eliminating post-mutation skeleton flash + `403 SESSION_NOT_FRESH` localized error `passkeySessionNotFreshError`, `SignInCardActions` Passkey CTA OTP concurrency guard `isRequestingOtp || isVerifyingOtp`, and 100% TH/EN key parity).
+- **PR #24** (`40b70f0`) — `P4_1` (`P4_1_CONTRACT.md`): Neon DB Batch Latency & Passkey UX Optimization Polish (batched ownership validation in `createTransaction` & `updateTransaction` via single `db.batch([...])` round-trip, `buildPushSubscriptionCountQuery` + `buildPushStatusFromCount` folded into `getSettingsOverview` single `db.batch([...])` call removing `/settings` extra DB round-trip, `PasskeyManagerCard` `{ silent: true }` refresh eliminating post-mutation skeleton flash + `403 SESSION_NOT_FRESH` localized error `passkeySessionNotFreshError`, `SignInCardActions` Passkey CTA OTP concurrency guard `isRequestingOtp || isVerifyingOtp`, and 100% TH/EN key parity).
+- **Ready for PR (`fix/iphone-slip-ai-parse` post `b3ebfb3`, code `ec90ecd` + `692ac6f`)** — `P4_2` (`P4_2_CONTRACT.md`): iPhone E-Slip Upload Support & Gemini Quick-Parse Reliability (WebP `RIFF....WEBP` + HEIC/HEIF ISO BMFF `ftyp` Magic Bytes validation and `.jfif` JPEG mapping in `src/domain/file-validation.ts`; `maxDuration = 60` on `/api/ai/parse` & `/api/reconcile/parse`, `thinkingConfig: { thinkingBudget: 0 }` in `callGeminiStructuredJson`, Thai e-slip prompt rules for payee/memo & 2/4-digit BE-to-CE dates, sanitized non-PII upstream error logs & `429` -> `RATE_LIMITED` mapping via `FinanceServiceError`/`mapFinanceErrorToResponse`; client passthrough JPEG filename normalization in `image-compression.ts`, expanded `QuickInputBar` & `ReconcileView` iPhone image acceptors, dedicated `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` TH/EN alerts, and 100% TH/EN key parity).
 
-## 3. Verified Baseline on `feat/phase-4-1-optimize` (`55c64a2` / code `d854ba3`)
+## 3. Verified Baseline on `fix/iphone-slip-ai-parse` (`b3ebfb3` / code `692ac6f`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`58 files, 347 tests`)
-- `npm run db:check`: PASS (`drizzle-kit check`; `Everything's fine`)
+- `npm run test`: PASS (`59 files, 358 tests`)
 - `npm run build`: PASS (`Next.js 16.4.6 Turbopack, 16/16 static pages, 28 routes`)
-- `npm audit --audit-level=high`: PASS (`0 high/critical vulnerabilities`; 1 low dev-only transitive `minimatch`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests on iPhone 15 `390x844` Chromium)
-- `npm run test:e2e`: PASS (`11/11` E2E tests in `13.7s` on iPhone 15 `390x844` Chromium against live PostgreSQL, plus 0 remaining `e2e-*` rows post-cleanup)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_1-review.md` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 4 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_1.md` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `6.1s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_2-review.md` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 3 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_2.md` — 0 `CRITICAL`, 0 `HIGH`, 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL`, `0 HIGH`, `0 MEDIUM`)
 
-## 4. Immediate Next Queue (`P4_1` PR → Merge Readiness)
-1. **`P4_1` PR (`feat/phase-4-1-optimize` → `main`):**
-   - Main pushes `feat/phase-4-1-optimize`, opens the PR, confirms green CI/CodeQL/Gitleaks/Playwright E2E checks, and stops for `boss` review/merge.
+## 4. Immediate Next Queue (`P4_2` PR → Merge Readiness)
+1. **`P4_2` PR (`fix/iphone-slip-ai-parse` → `main`):**
+   - Main pushes `fix/iphone-slip-ai-parse`, opens the PR, confirms green CI/CodeQL/Gitleaks/Playwright E2E checks, and stops for `boss` review/merge.
 2. **Post-Merge:**
-   - All Roadmap phases (0 through 4) plus `P4_1` optimization polish are complete once `boss` reviews and merges the `P4_1` PR.
+   - All Roadmap phases (0 through 4) plus `P4_1` optimization polish and `P4_2` iPhone slip / Gemini parse reliability fix are complete once `boss` reviews and merges the `P4_2` PR.
 
 ## 5. Resume Protocol for Next Session (Claude Code or Antigravity)
-1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `727a26c` + `feat/phase-4-1-optimize` PR status).
-2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P4_1_CONTRACT.md`, `docs/reviews/P4_1-review.md`, and `docs/reports/qa-P4_1.md` as needed).
+1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `40b70f0` + `fix/iphone-slip-ai-parse` PR status).
+2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P4_2_CONTRACT.md`, `docs/reviews/P4_2-review.md`, and `docs/reports/qa-P4_2.md` as needed).
 3. Never commit or push directly to `main`; follow `1 Contract = 1 Branch = 1 PR` and the full `Dev → Tech Lead → QA ∥ Security → Secretary → Main Verify → PR → STOP` gate loop.
 4. Update this file (`docs/team/HANDOFF.md`) before ending the session or switching harnesses.
