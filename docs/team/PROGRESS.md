@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `9877f40` (PR #25 merged) และ branch `fix/gemini-3-5-flash-lite` (Ready for PR — code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`, initial doc-sync `e5cdf2f`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `fa88900` (PR #25 `9877f40` & PR #26 `fa88900` merged) และ branch `feat/reconcile-inbound-transfer` (`P4_3` Ready for PR — contract `d155517`, backend `8e601c1`, frontend `ef928a4`, Tech Lead `af23fb9`, QA `0c6891e`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -21,18 +21,19 @@
 | **Phase 4 (`P4`)** | Hardening, Passkey, E2E & Pen-Test | **Merged** | PR #23 (`727a26c`) | Merge เข้า `main` เรียบร้อย (`Passkey/Face ID` `@better-auth/passkey`, `drizzle/0004_passkey_table.sql`, `Playwright Mobile E2E` iPhone 15, `security:pentest`, 58 test files / 340 tests, Security Audit/Hardening) |
 | **Phase 4.1 (`P4_1`)** | Neon DB Batch Latency & Passkey UX Optimization Polish | **Merged** | PR #24 (`40b70f0`) | Merge เข้า `main` เรียบร้อย (Batched ownership validation ใน `createTransaction` & `updateTransaction`, single-batch `getSettingsOverview` รวม `pushStatus` ตัด extra DB round-trip บน `/settings`, `PasskeyManagerCard` silent refresh + `403 SESSION_NOT_FRESH` localized error + Sign-In OTP concurrency guard, 58 files / 347 tests, 11/11 E2E) |
 | **Phase 4.2 (`P4_2`)** | Initial iPhone E-Slip Upload Support & Gemini Quick-Parse Tuning | **Merged** | PR #25 (`9877f40`) | Merge เข้า `main` เรียบร้อย (`fix/iphone-slip-ai-parse`: WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext ใน `file-validation.ts`, `maxDuration = 60` บน `/api/ai/parse` & `/api/reconcile/parse`, `429` -> `RATE_LIMITED` mapping, passthrough JPEG filename normalization ใน `image-compression.ts`, `QuickInputBar` iPhone picker + `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` alerts, 100% TH/EN parity) |
-| **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Ready for PR / Pending `boss` Merge** | `fix/gemini-3-5-flash-lite` (code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`, doc-sync `e5cdf2f`) | `DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"` + optional `GEMINI_MODEL` env (`/^[a-zA-Z0-9._-]{1,80}$/`) + `thinkingConfig: { thinkingLevel: "MINIMAL" }` without deprecated `temperature`/`thinkingBudget`, Thai e-slip prompt rules (payee/memo & 2/4-digit BE-to-CE dates), sanitized non-PII `UPSTREAM_*` diagnostic `detail` codes (`FinanceServiceError` / `mapFinanceErrorToResponse`), `ReconcileView` & `QuickInputBar` sanitized `detail` tag + WebP/HEIC/HEIF reconcile picker, 100% TH/EN parity, `59` test files / `363` tests, `7/7` DB-free Playwright E2E tests, Tech Lead `APPROVE WITH NOTES` (`098da7d`), QA `PASS` (`a317911`), Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Merged** | PR #26 (`fa88900`) | Merge เข้า `main` เรียบร้อย (`DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"`, optional `GEMINI_MODEL` env `/^[a-zA-Z0-9._-]{1,80}$/`, `thinkingConfig: { thinkingLevel: "MINIMAL" }`, Thai e-slip prompt rules, sanitized non-PII `UPSTREAM_*` `detail` diagnostics, `ReconcileView` WebP/HEIC/HEIF picker, 100% TH/EN parity, 59 files / 363 tests) |
+| **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Ready for PR / Pending `boss` Merge** | `feat/reconcile-inbound-transfer` (contract `d155517`, code `8e601c1` + `ef928a4`, Tech Lead `af23fb9`, QA `0c6891e`) | `StatementCandidateRow.transferDirection` (`OUTBOUND`/`INBOUND`), `getCandidateDirection` (`TRANSFER`+`INBOUND` → `INFLOW` 1-to-1 matching `toWalletId`), `parseCsvStatementTransactions(..., { walletType })` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` classification (card bill payments → `TRANSFER`+`INBOUND`, cashback/refunds → `INCOME`), `reconcileConfirmActionSchema` XOR `fromWalletId`/`toWalletId` + `confirmReconciliation` active counterparty ownership & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & `fromWalletId`/`toWalletId` pickers + `!canTransfer` `SKIP` default, 100% TH/EN parity (`431` leaf keys), `59` test files / `374` tests, `7/7` DB-free Playwright E2E, Tech Lead `APPROVE WITH NOTES` (`af23fb9`), QA `PASS` (`0c6891e`), Security `PASS` (`0` CRIT/HIGH/MED) |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`fix/gemini-3-5-flash-lite` — code `912af27` + `b686d2b`, Tech Lead `098da7d`, QA `a317911`)
+## 2. Verification Baseline ล่าสุด (`feat/reconcile-inbound-transfer` — `P4_3` @ `0c6891e`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`59 test files, 363 tests`)
+- `npm run test`: PASS (`59 test files, 374 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `5.5s` on iPhone 15 `390x844` Chromium)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_2-review.md` @ `098da7d` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_2.md` @ `a317911` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 1 non-blocking `LOW` note group)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `7.8s` on iPhone 15 `390x844` Chromium)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_3-review.md` @ `af23fb9` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_3.md` @ `0c6891e` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -47,4 +48,4 @@
 ---
 
 ## 4. Next Step
-- **Follow-up PR Ready (`fix/gemini-3-5-flash-lite` → `main`):** Main push `fix/gemini-3-5-flash-lite` และเปิด follow-up PR (`P4_2 (Amendment)`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **PR Ready (`feat/reconcile-inbound-transfer` → `main`):** Main push `feat/reconcile-inbound-transfer` และเปิด PR สำหรับ `P4_3` (`Credit Card Bill Payment & Inbound Transfer Reconciliation`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
