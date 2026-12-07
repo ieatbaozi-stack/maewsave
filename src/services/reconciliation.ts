@@ -2,7 +2,7 @@ import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { extractText, getDocumentProxy } from "unpdf";
 import type { Database } from "@/db";
-import { categories, transactions, wallets } from "@/db/finance-schema";
+import { categories, transactions, wallets, type WalletType } from "@/db/finance-schema";
 import { addDaysIso } from "@/domain/billing-cycle";
 import {
   MAX_UPLOAD_PAYLOAD_BYTES,
@@ -79,9 +79,9 @@ async function assertUserOwnsActiveWallet(
   db: Database,
   userId: string,
   walletId: string,
-): Promise<void> {
+): Promise<{ id: string; type: WalletType }> {
   const rows = await db
-    .select({ id: wallets.id, isActive: wallets.isActive })
+    .select({ id: wallets.id, type: wallets.type, isActive: wallets.isActive })
     .from(wallets)
     .where(and(eq(wallets.id, walletId), eq(wallets.userId, userId)))
     .limit(1);
@@ -97,6 +97,7 @@ async function assertUserOwnsActiveWallet(
       400,
     );
   }
+  return { id: found.id, type: found.type };
 }
 
 async function extractTextFromPdfInRam(
@@ -288,7 +289,7 @@ export async function parseStatementForReconciliation(
   userId: string,
   input: ParseStatementInput,
 ): Promise<ReconcileParseResult> {
-  await assertUserOwnsActiveWallet(db, userId, input.walletId);
+  const ownedWallet = await assertUserOwnsActiveWallet(db, userId, input.walletId);
 
   const classified = validateAndClassifyUploads(input.files);
   let userCategories: SerializedCategory[] = [];
@@ -296,13 +297,16 @@ export async function parseStatementForReconciliation(
   let usedAiFallback = false;
 
   if (classified.mode === "csv") {
-    rawRows = parseCsvStatementTransactions(classified.csvText);
+    rawRows = parseCsvStatementTransactions(classified.csvText, {
+      walletType: ownedWallet.type,
+    });
     if (rawRows.length === 0 && getServerEnv().GEMINI_API_KEY) {
       userCategories = await listCategories(db, userId);
       rawRows = await extractStatementRowsWithAi({
         kind: "text",
         text: classified.csvText,
         categories: userCategories,
+        walletType: ownedWallet.type,
       });
       usedAiFallback = true;
     }
@@ -318,6 +322,7 @@ export async function parseStatementForReconciliation(
         kind: "text",
         text: extractedText,
         categories: userCategories,
+        walletType: ownedWallet.type,
       });
     } else if (input.pdfPassword && input.pdfPassword.length > 0) {
       throw new FinanceServiceError(
@@ -330,6 +335,7 @@ export async function parseStatementForReconciliation(
         kind: "pdf",
         pdfBytes: classified.pdfBytes,
         categories: userCategories,
+        walletType: ownedWallet.type,
       });
     }
   } else {
@@ -338,6 +344,7 @@ export async function parseStatementForReconciliation(
       kind: "images",
       images: classified.images,
       categories: userCategories,
+      walletType: ownedWallet.type,
     });
   }
 
@@ -507,34 +514,65 @@ export async function confirmReconciliation(
     }
   }
 
-  // Verify ownership of all destination wallets and categories for CREATE actions
-  const toWalletIds = Array.from(
+  // Verify ownership of all counterparty wallets (toWalletId / fromWalletId) and categories for CREATE actions
+  for (const action of createActions) {
+    if (action.type === "TRANSFER") {
+      const hasTo = Boolean(action.toWalletId);
+      const hasFrom = Boolean(action.fromWalletId);
+      if (hasTo === hasFrom) {
+        throw new FinanceServiceError(
+          "VALIDATION_ERROR",
+          "Transfer must specify either source or destination wallet",
+          400,
+        );
+      }
+    }
+  }
+
+  const counterpartyWalletIds = Array.from(
     new Set(
-      createActions
-        .filter((a) => a.type === "TRANSFER" && a.toWalletId)
-        .map((a) => a.toWalletId as string),
+      createActions.flatMap((a) => {
+        if (a.type !== "TRANSFER") {
+          return [];
+        }
+        const ids: string[] = [];
+        if (a.toWalletId) {
+          ids.push(a.toWalletId);
+        }
+        if (a.fromWalletId) {
+          ids.push(a.fromWalletId);
+        }
+        return ids;
+      }),
     ),
   );
-  if (toWalletIds.length > 0) {
-    const ownedDestWallets = await db
+  if (counterpartyWalletIds.length > 0) {
+    const ownedCounterpartyWallets = await db
       .select({ id: wallets.id, isActive: wallets.isActive })
       .from(wallets)
-      .where(and(eq(wallets.userId, userId), inArray(wallets.id, toWalletIds)));
+      .where(
+        and(
+          eq(wallets.userId, userId),
+          inArray(wallets.id, counterpartyWalletIds),
+        ),
+      );
 
-    const destMap = new Map(ownedDestWallets.map((w) => [w.id, w]));
-    for (const destId of toWalletIds) {
-      const found = destMap.get(destId);
+    const counterpartyMap = new Map(
+      ownedCounterpartyWallets.map((w) => [w.id, w]),
+    );
+    for (const counterpartyId of counterpartyWalletIds) {
+      const found = counterpartyMap.get(counterpartyId);
       if (!found) {
         throw new FinanceServiceError(
           "NOT_FOUND",
-          "Destination wallet not found",
+          "Counterparty wallet not found",
           404,
         );
       }
-      if (!found.isActive || destId === input.walletId) {
+      if (!found.isActive || counterpartyId === input.walletId) {
         throw new FinanceServiceError(
           "VALIDATION_ERROR",
-          "Invalid destination wallet for transfer",
+          "Invalid counterparty wallet for transfer",
           400,
         );
       }
@@ -592,19 +630,34 @@ export async function confirmReconciliation(
   if (createActions.length > 0) {
     batchQueries.push(
       db.insert(transactions).values(
-        createActions.map((action) => ({
-          userId,
-          type: action.type,
-          amountSatang: action.amountSatang,
-          walletId: input.walletId,
-          toWalletId: action.type === "TRANSFER" ? action.toWalletId : null,
-          categoryId: action.type === "TRANSFER" ? null : action.categoryId,
-          merchant: action.merchant,
-          note: action.note ?? null,
-          transactionDate: action.transactionDate,
-          source: "STATEMENT" as const,
-          isReconciled: true,
-        })),
+        createActions.map((action) => {
+          const isInboundTransfer =
+            action.type === "TRANSFER" && Boolean(action.fromWalletId);
+          const walletId =
+            isInboundTransfer && action.fromWalletId
+              ? action.fromWalletId
+              : input.walletId;
+          const toWalletId =
+            action.type === "TRANSFER"
+              ? isInboundTransfer
+                ? input.walletId
+                : action.toWalletId
+              : null;
+
+          return {
+            userId,
+            type: action.type,
+            amountSatang: action.amountSatang,
+            walletId,
+            toWalletId,
+            categoryId: action.type === "TRANSFER" ? null : action.categoryId,
+            merchant: action.merchant,
+            note: action.note ?? null,
+            transactionDate: action.transactionDate,
+            source: "STATEMENT" as const,
+            isReconciled: true,
+          };
+        }),
       ),
     );
   }

@@ -100,6 +100,7 @@ export interface StatementCandidateRow {
   rowIndex: number;
   batchIndex: number;
   type: TransactionType;
+  transferDirection?: "OUTBOUND" | "INBOUND";
   amountSatang: number;
   transactionDate: string;
   merchant: string;

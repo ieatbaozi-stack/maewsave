@@ -315,4 +315,149 @@ describe("src/domain/reconciliation", () => {
       "ปู่ ใจดี",
     ]);
   });
+
+  it("matches TRANSFER candidates with transferDirection INBOUND against toWalletId and OUTBOUND against walletId", () => {
+    const dbInboundTransfer = makeDbTx({
+      id: "tx-inbound-card-pay",
+      type: "TRANSFER",
+      walletId: WALLET_A,
+      toWalletId: WALLET_B,
+      transactionDate: "2026-11-25",
+      amountSatang: 500_000,
+      merchant: "Pay Card B",
+    });
+
+    const dbOutboundTransfer = makeDbTx({
+      id: "tx-outbound-from-b",
+      type: "TRANSFER",
+      walletId: WALLET_B,
+      toWalletId: WALLET_A,
+      transactionDate: "2026-11-26",
+      amountSatang: 200_000,
+      merchant: "Transfer Out",
+    });
+
+    // Inbound transfer on WALLET_B matches tx.toWalletId === WALLET_B (exact & ±1d possible)
+    const inboundExact = makeRow({
+      rowIndex: 0,
+      type: "TRANSFER",
+      transferDirection: "INBOUND",
+      transactionDate: "2026-11-25",
+      amountSatang: 500_000,
+      merchant: "Payment Received",
+    });
+    const inboundPossible = makeRow({
+      rowIndex: 1,
+      type: "TRANSFER",
+      transferDirection: "INBOUND",
+      transactionDate: "2026-11-26",
+      amountSatang: 500_000,
+      merchant: "Payment Received",
+    });
+    // Inbound transfer of 200_000 must NOT match dbOutboundTransfer (walletId === WALLET_B)
+    const inboundWrongDirection = makeRow({
+      rowIndex: 2,
+      type: "TRANSFER",
+      transferDirection: "INBOUND",
+      transactionDate: "2026-11-26",
+      amountSatang: 200_000,
+      merchant: "Transfer Out",
+    });
+    // Outbound transfer on WALLET_B matches dbOutboundTransfer (walletId === WALLET_B), NOT dbInboundTransfer
+    const outboundMatch = makeRow({
+      rowIndex: 3,
+      type: "TRANSFER",
+      transferDirection: "OUTBOUND",
+      transactionDate: "2026-11-26",
+      amountSatang: 200_000,
+      merchant: "Transfer Out",
+    });
+    // Omitted transferDirection defaults to OUTBOUND -> must NOT match toWalletId === WALLET_B
+    const omittedDirNoMatch = makeRow({
+      rowIndex: 4,
+      type: "TRANSFER",
+      transactionDate: "2026-11-25",
+      amountSatang: 500_000,
+      merchant: "Payment Received",
+    });
+
+    const exactRes = reconcileStatementEntries(
+      [inboundExact, inboundWrongDirection, outboundMatch, omittedDirNoMatch],
+      [dbInboundTransfer, dbOutboundTransfer],
+      { walletId: WALLET_B },
+    );
+
+    expect(exactRes[0]).toMatchObject({
+      status: "MATCHED",
+      matchedTransactionId: "tx-inbound-card-pay",
+      dateDiffDays: 0,
+    });
+    expect(exactRes[1]).toMatchObject({
+      status: "NEW",
+      matchedTransactionId: null,
+    });
+    expect(exactRes[2]).toMatchObject({
+      status: "MATCHED",
+      matchedTransactionId: "tx-outbound-from-b",
+      dateDiffDays: 0,
+    });
+    expect(exactRes[3]).toMatchObject({
+      status: "NEW",
+      matchedTransactionId: null,
+    });
+
+    // Separate run for ±1 day POSSIBLE_MATCH on INBOUND transfer
+    const possibleRes = reconcileStatementEntries(
+      [inboundPossible],
+      [dbInboundTransfer],
+      { walletId: WALLET_B },
+    );
+    expect(possibleRes[0]).toMatchObject({
+      status: "POSSIBLE_MATCH",
+      matchedTransactionId: "tx-inbound-card-pay",
+      dateDiffDays: 1,
+    });
+  });
+
+  it("preserves distinct transferDirection across batches and deduplicates matching INBOUND rows across batches", () => {
+    const rows: StatementCandidateRow[] = [
+      makeRow({
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        transactionDate: "2026-11-25",
+        amountSatang: 500_000,
+        merchant: "Payment Received",
+      }),
+      // Same batchIndex, different direction -> kept
+      makeRow({
+        rowIndex: 0,
+        batchIndex: 1,
+        type: "TRANSFER",
+        transferDirection: "OUTBOUND",
+        transactionDate: "2026-11-25",
+        amountSatang: 500_000,
+        merchant: "Payment Received",
+      }),
+      // Cross-batch duplicate INBOUND transfer -> deduplicated
+      makeRow({
+        rowIndex: 1,
+        batchIndex: 1,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        transactionDate: "2026-11-25",
+        amountSatang: 500_000,
+        merchant: "Payment Received From Bank",
+      }),
+    ];
+
+    const dedup = deduplicateStatementRows(rows);
+    expect(dedup.dedupRemovedCount).toBe(1);
+    expect(dedup.rows).toHaveLength(2);
+    expect(dedup.rows.map((r) => r.transferDirection)).toEqual([
+      "INBOUND",
+      "OUTBOUND",
+    ]);
+  });
 });

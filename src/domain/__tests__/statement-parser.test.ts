@@ -246,4 +246,157 @@ describe("src/domain/statement-parser", () => {
       },
     ]);
   });
+
+  it("classifies CREDIT_CARD bill payments as TRANSFER INBOUND while keeping cashback/redemptions/refunds as INCOME", () => {
+    const creditCardCsv = [
+      "Date,Description,Amount",
+      "2026-11-05,Coffee Shop A,180.00",
+      "2026-11-10,Payment received from Bank A,5000.00 CR",
+      "2026-11-11,Payment - Thank You,2500.00 CR",
+      "2026-11-12,AUTOPAY DIRECT DEBIT PAYMENT,+1200.00",
+      "2026-11-13,ชำระค่าบัตรเครดิตผ่านแอป,3000.00 CR",
+      "2026-11-14,รับชำระเงิน,1500.00 CR",
+      "2026-11-15,Redemption as Cashback,200.00 CR",
+      "2026-11-16,Points Redemption Reward,150.00 CR",
+      "2026-11-17,Merchant Refund,400.00 CR",
+      "2026-11-18,คืนเงินค่าสินค้า Payment Reversal,300.00 CR",
+    ].join("\n");
+
+    const parsed = parseCsvStatementTransactions(creditCardCsv, {
+      walletType: "CREDIT_CARD",
+    });
+
+    expect(parsed).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "EXPENSE",
+        amountSatang: 18_000,
+        transactionDate: "2026-11-05",
+        merchant: "Coffee Shop A",
+        note: null,
+      },
+      {
+        rowIndex: 1,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 500_000,
+        transactionDate: "2026-11-10",
+        merchant: "Payment received from Bank A",
+        note: null,
+      },
+      {
+        rowIndex: 2,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 250_000,
+        transactionDate: "2026-11-11",
+        merchant: "Payment - Thank You",
+        note: null,
+      },
+      {
+        rowIndex: 3,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 120_000,
+        transactionDate: "2026-11-12",
+        merchant: "AUTOPAY DIRECT DEBIT PAYMENT",
+        note: null,
+      },
+      {
+        rowIndex: 4,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 300_000,
+        transactionDate: "2026-11-13",
+        merchant: "ชำระค่าบัตรเครดิตผ่านแอป",
+        note: null,
+      },
+      {
+        rowIndex: 5,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 150_000,
+        transactionDate: "2026-11-14",
+        merchant: "รับชำระเงิน",
+        note: null,
+      },
+      {
+        rowIndex: 6,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 20_000,
+        transactionDate: "2026-11-15",
+        merchant: "Redemption as Cashback",
+        note: null,
+      },
+      {
+        rowIndex: 7,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 15_000,
+        transactionDate: "2026-11-16",
+        merchant: "Points Redemption Reward",
+        note: null,
+      },
+      {
+        rowIndex: 8,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 40_000,
+        transactionDate: "2026-11-17",
+        merchant: "Merchant Refund",
+        note: null,
+      },
+      {
+        rowIndex: 9,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 30_000,
+        transactionDate: "2026-11-18",
+        merchant: "คืนเงินค่าสินค้า Payment Reversal",
+        note: null,
+      },
+    ]);
+
+    // Credit row with "Payment - Thank You" on CREDIT_CARD -> TRANSFER INBOUND
+    const thankYouCr = parseCsvStatementTransactions(
+      "Date,Description,Credit\n2026-11-11,Payment - Thank You,2500.00\n",
+      { walletType: "CREDIT_CARD" },
+    );
+    expect(thankYouCr).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "TRANSFER",
+        transferDirection: "INBOUND",
+        amountSatang: 250_000,
+        transactionDate: "2026-11-11",
+        merchant: "Payment - Thank You",
+        note: null,
+      },
+    ]);
+
+    // Same CSV on BANK_CASH keeps "Payment received" as INCOME
+    const bankParsed = parseCsvStatementTransactions(
+      "Date,Description,Credit\n2026-11-10,Payment received from Client,5000.00\n",
+      { walletType: "BANK_CASH" },
+    );
+    expect(bankParsed).toEqual([
+      {
+        rowIndex: 0,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 500_000,
+        transactionDate: "2026-11-10",
+        merchant: "Payment received from Client",
+        note: null,
+      },
+    ]);
+  });
 });

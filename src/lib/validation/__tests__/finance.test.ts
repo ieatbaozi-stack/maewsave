@@ -446,7 +446,7 @@ describe("src/lib/validation/finance", () => {
       }).success,
     ).toBe(false);
 
-    // Reject self-transfer in CREATE
+    // Reject self-transfer in CREATE (toWalletId === walletId)
     expect(
       reconcileConfirmSchema.safeParse({
         walletId: WALLET_A,
@@ -463,5 +463,138 @@ describe("src/lib/validation/finance", () => {
         ],
       }).success,
     ).toBe(false);
+  });
+
+  it("validates inbound/outbound TRANSFER direction and geminiStatementRowSchema transferDirection", () => {
+    const aiParsed = geminiStatementExtractionOutputSchema.parse({
+      transactions: [
+        {
+          type: "TRANSFER",
+          transferDirection: "INBOUND",
+          amountBaht: "5000.00",
+          transactionDate: "2026-11-25",
+          merchant: "Payment received",
+        },
+        {
+          type: "EXPENSE",
+          amountBaht: "65.50",
+          transactionDate: "2026-11-25",
+          merchant: "Coffee",
+        },
+      ],
+    });
+    expect(aiParsed.transactions[0]?.transferDirection).toBe("INBOUND");
+    expect(aiParsed.transactions[1]?.transferDirection).toBeNull();
+
+    // Valid inbound transfer (fromWalletId only)
+    const inboundValid = reconcileConfirmSchema.safeParse({
+      walletId: WALLET_A,
+      actions: [
+        {
+          action: "CREATE",
+          candidateId: "cand-in",
+          type: "TRANSFER",
+          amountSatang: 500_000,
+          fromWalletId: WALLET_B,
+          toWalletId: null,
+          merchant: "Payment received",
+          transactionDate: "2026-11-25",
+        },
+      ],
+    });
+    expect(inboundValid.success).toBe(true);
+
+    // Valid outbound transfer (toWalletId only)
+    const outboundValid = reconcileConfirmSchema.safeParse({
+      walletId: WALLET_A,
+      actions: [
+        {
+          action: "CREATE",
+          candidateId: "cand-out",
+          type: "TRANSFER",
+          amountSatang: 500_000,
+          toWalletId: WALLET_B,
+          merchant: "Transfer to Card",
+          transactionDate: "2026-11-25",
+        },
+      ],
+    });
+    expect(outboundValid.success).toBe(true);
+
+    // Invalid: both fromWalletId and toWalletId set
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "cand-both",
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            fromWalletId: WALLET_B,
+            toWalletId: WALLET_B,
+            merchant: "Both set",
+            transactionDate: "2026-11-25",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Invalid: neither fromWalletId nor toWalletId set
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "cand-neither",
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            fromWalletId: null,
+            toWalletId: null,
+            merchant: "Neither set",
+            transactionDate: "2026-11-25",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Invalid: fromWalletId === walletId
+    expect(
+      reconcileConfirmSchema.safeParse({
+        walletId: WALLET_A,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "cand-self-from",
+            type: "TRANSFER",
+            amountSatang: 500_000,
+            fromWalletId: WALLET_A,
+            merchant: "Self from",
+            transactionDate: "2026-11-25",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Invalid: fromWalletId on EXPENSE or INCOME
+    for (const nonTransferType of ["EXPENSE", "INCOME"] as const) {
+      expect(
+        reconcileConfirmSchema.safeParse({
+          walletId: WALLET_A,
+          actions: [
+            {
+              action: "CREATE",
+              candidateId: "cand-non-transfer",
+              type: nonTransferType,
+              amountSatang: 10_000,
+              fromWalletId: WALLET_B,
+              merchant: "Non transfer",
+              transactionDate: "2026-11-25",
+            },
+          ],
+        }).success,
+      ).toBe(false);
+    }
   });
 });

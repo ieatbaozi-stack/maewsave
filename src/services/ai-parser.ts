@@ -1,5 +1,5 @@
 import type { Database } from "@/db";
-import type { TransactionType } from "@/db/finance-schema";
+import type { TransactionType, WalletType } from "@/db/finance-schema";
 import { getBangkokTodayIso, isValidIsoDate } from "@/domain/billing-cycle";
 import type { NormalizedImageMime } from "@/domain/file-validation";
 import type {
@@ -57,6 +57,7 @@ export interface ExtractStatementRowsParams {
   }>;
   categories?: readonly SerializedCategory[];
   referenceDateIso?: string;
+  walletType?: WalletType;
 }
 
 interface GeminiResponsePayload {
@@ -119,6 +120,11 @@ const STATEMENT_EXTRACTION_RESPONSE_SCHEMA = {
           type: {
             type: "STRING",
             enum: ["INCOME", "EXPENSE", "TRANSFER"],
+          },
+          transferDirection: {
+            type: "STRING",
+            enum: ["OUTBOUND", "INBOUND"],
+            nullable: true,
           },
           amountBaht: {
             type: "STRING",
@@ -394,6 +400,10 @@ const STATEMENT_SYSTEM_INSTRUCTION = [
   "Skip header rows, opening/closing balance lines, and summary totals.",
   "Convert Buddhist Era years (>= 2500) to CE years by subtracting 543, and format transactionDate as YYYY-MM-DD.",
   "Output amountBaht as a positive decimal string (no commas, no currency symbols), and classify each row as EXPENSE, INCOME, or TRANSFER.",
+  "Use Statement wallet type context to classify transfers accurately:",
+  "When Statement wallet type is CREDIT_CARD: classify credit card bill payments and repayments (such as 'Payment received...', 'Payment - Thank You', 'Autopay', 'ชำระค่าบัตร', 'รับชำระเงิน') as type='TRANSFER' with transferDirection='INBOUND' (NOT INCOME), while keeping rewards/points cashback, redemptions, and merchant refunds (such as 'Redemption as Cashback', 'Points Redemption', 'Cashback', 'Refund', 'คืนเงิน') as type='INCOME' with transferDirection=null.",
+  "When Statement wallet type is BANK_CASH or EWALLET: classify outgoing inter-account transfers or card repayments as type='TRANSFER' with transferDirection='OUTBOUND', and incoming self-transfers between own accounts as type='TRANSFER' with transferDirection='INBOUND'.",
+  "For EXPENSE and INCOME rows, always set transferDirection=null.",
 ].join(" ");
 
 /**
@@ -539,6 +549,7 @@ function mapAiStatementRows(
   rawJson: unknown,
   batchIndex: number,
   categories: readonly SerializedCategory[],
+  walletType?: WalletType,
 ): StatementCandidateRow[] {
   const parsed = geminiStatementExtractionOutputSchema.safeParse(rawJson);
   if (!parsed.success) {
@@ -574,10 +585,17 @@ function mapAiStatementRows(
       categories,
     );
 
+    const transferDirection =
+      item.type === "TRANSFER"
+        ? (item.transferDirection ??
+          (walletType === "CREDIT_CARD" ? "INBOUND" : "OUTBOUND"))
+        : undefined;
+
     candidates.push({
       rowIndex: candidates.length,
       batchIndex,
       type: item.type,
+      ...(transferDirection ? { transferDirection } : {}),
       amountSatang,
       transactionDate,
       merchant,
@@ -606,7 +624,11 @@ export async function extractStatementRowsWithAi(
     name: c.name,
     type: c.type,
   }));
-  const categoryContext = `Reference today: ${referenceDateIso}\nUser categories JSON: ${JSON.stringify(categoryCatalog)}`;
+  const categoryContext = [
+    `Reference today: ${referenceDateIso}`,
+    `Statement wallet type: ${input.walletType ?? "UNKNOWN"}`,
+    `User categories JSON: ${JSON.stringify(categoryCatalog)}`,
+  ].join("\n");
 
   if (input.kind === "text") {
     const rawText = input.text?.trim() ?? "";
@@ -623,7 +645,7 @@ export async function extractStatementRowsWithAi(
       ],
       STATEMENT_EXTRACTION_RESPONSE_SCHEMA,
     );
-    return mapAiStatementRows(rawJson, 0, categories);
+    return mapAiStatementRows(rawJson, 0, categories, input.walletType);
   }
 
   if (input.kind === "pdf") {
@@ -646,7 +668,7 @@ export async function extractStatementRowsWithAi(
       ],
       STATEMENT_EXTRACTION_RESPONSE_SCHEMA,
     );
-    return mapAiStatementRows(rawJson, 0, categories);
+    return mapAiStatementRows(rawJson, 0, categories, input.walletType);
   }
 
   const images = input.images ?? [];
@@ -672,7 +694,12 @@ export async function extractStatementRowsWithAi(
         ],
         STATEMENT_EXTRACTION_RESPONSE_SCHEMA,
       );
-      return mapAiStatementRows(rawJson, img.batchIndex, categories);
+      return mapAiStatementRows(
+        rawJson,
+        img.batchIndex,
+        categories,
+        input.walletType,
+      );
     }),
   );
 
