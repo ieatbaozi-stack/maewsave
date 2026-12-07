@@ -9,6 +9,8 @@ import {
   mapQuickParseErrorCode,
   QUICK_INPUT_IMAGE_ACCEPT,
   QuickInputBar,
+  resolveQuickParseError,
+  sanitizeDiagnosticDetail,
 } from "../quick-input-bar";
 
 describe("QuickInputBar", () => {
@@ -50,6 +52,72 @@ describe("QuickInputBar", () => {
       expect(mapQuickParseErrorCode(500, "INTERNAL_ERROR")).toBe(
         "quickInputGenericError",
       );
+    });
+  });
+
+  describe("sanitizeDiagnosticDetail & resolveQuickParseError", () => {
+    it("accepts safe uppercase diagnostic tags and rejects arbitrary or unsafe strings", () => {
+      expect(sanitizeDiagnosticDetail("UPSTREAM_403_PERMISSION_DENIED")).toBe(
+        "UPSTREAM_403_PERMISSION_DENIED",
+      );
+      expect(sanitizeDiagnosticDetail("UPSTREAM_400_INVALID_ARGUMENT")).toBe(
+        "UPSTREAM_400_INVALID_ARGUMENT",
+      );
+      expect(sanitizeDiagnosticDetail("A".repeat(64))).toBe("A".repeat(64));
+
+      expect(sanitizeDiagnosticDetail("<script>")).toBeNull();
+      expect(sanitizeDiagnosticDetail("secret key")).toBeNull();
+      expect(sanitizeDiagnosticDetail("UPSTREAM 400")).toBeNull();
+      expect(sanitizeDiagnosticDetail("upstream_403")).toBeNull();
+      expect(sanitizeDiagnosticDetail("UPSTREAM-403")).toBeNull();
+      expect(sanitizeDiagnosticDetail("")).toBeNull();
+      expect(sanitizeDiagnosticDetail("A".repeat(65))).toBeNull();
+      expect(sanitizeDiagnosticDetail(null)).toBeNull();
+      expect(sanitizeDiagnosticDetail(undefined)).toBeNull();
+      expect(sanitizeDiagnosticDetail(403)).toBeNull();
+      expect(sanitizeDiagnosticDetail({ code: "UPSTREAM_403" })).toBeNull();
+    });
+
+    it("resolves /api/ai/parse error payloads with sanitized non-PII detail only for provider or generic errors", () => {
+      expect(
+        resolveQuickParseError(502, {
+          error: "AI_PROVIDER_ERROR",
+          detail: "UPSTREAM_400_INVALID_ARGUMENT",
+        }),
+      ).toEqual({
+        errorKey: "quickInputAiProviderError",
+        errorDetail: "UPSTREAM_400_INVALID_ARGUMENT",
+      });
+
+      expect(
+        resolveQuickParseError(500, {
+          error: "INTERNAL_ERROR",
+          detail: "UPSTREAM_500_INTERNAL",
+        }),
+      ).toEqual({
+        errorKey: "quickInputGenericError",
+        errorDetail: "UPSTREAM_500_INTERNAL",
+      });
+
+      expect(
+        resolveQuickParseError(502, {
+          error: "AI_PROVIDER_ERROR",
+          detail: "<script>alert(1)</script>",
+        }),
+      ).toEqual({
+        errorKey: "quickInputAiProviderError",
+        errorDetail: null,
+      });
+
+      expect(
+        resolveQuickParseError(429, {
+          error: "RATE_LIMITED",
+          detail: "UPSTREAM_429_RESOURCE_EXHAUSTED",
+        }),
+      ).toEqual({
+        errorKey: "quickInputRateLimited",
+        errorDetail: null,
+      });
     });
   });
 
@@ -148,6 +216,105 @@ describe("QuickInputBar", () => {
       expect(thProviderErrorHtml).toContain(
         thMessages.ledger.quickInputManualFallback,
       );
+    });
+
+    it("renders sanitized ({detail}) when /api/ai/parse returns 502 AI_PROVIDER_ERROR with detail and ignores unsafe or non-provider details", () => {
+      const resolved502 = resolveQuickParseError(502, {
+        error: "AI_PROVIDER_ERROR",
+        detail: "UPSTREAM_400_INVALID_ARGUMENT",
+      });
+
+      const enHtml = renderToString(
+        <NextIntlClientProvider
+          locale="en"
+          timeZone="Asia/Bangkok"
+          messages={enMessages}
+        >
+          <QuickInputBar
+            initialErrorKey={resolved502.errorKey}
+            initialErrorDetail={resolved502.errorDetail}
+            onParsedDraft={vi.fn()}
+            onManualFallback={vi.fn()}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      expect(enHtml).toContain('role="alert"');
+      expect(enHtml).toContain(
+        `${enMessages.ledger.quickInputAiProviderError} (UPSTREAM_400_INVALID_ARGUMENT)`,
+      );
+
+      const thHtml = renderToString(
+        <NextIntlClientProvider
+          locale="th"
+          timeZone="Asia/Bangkok"
+          messages={thMessages}
+        >
+          <QuickInputBar
+            initialErrorKey={resolved502.errorKey}
+            initialErrorDetail={resolved502.errorDetail}
+            onParsedDraft={vi.fn()}
+            onManualFallback={vi.fn()}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      expect(thHtml).toContain(
+        `${thMessages.ledger.quickInputAiProviderError} (UPSTREAM_400_INVALID_ARGUMENT)`,
+      );
+
+      const genericHtml = renderToString(
+        <NextIntlClientProvider
+          locale="en"
+          timeZone="Asia/Bangkok"
+          messages={enMessages}
+        >
+          <QuickInputBar
+            initialErrorKey="quickInputGenericError"
+            initialErrorDetail="UPSTREAM_500_UNKNOWN"
+            onParsedDraft={vi.fn()}
+            onManualFallback={vi.fn()}
+          />
+        </NextIntlClientProvider>,
+      );
+      expect(genericHtml).toContain(
+        `${enMessages.ledger.quickInputGenericError} (UPSTREAM_500_UNKNOWN)`,
+      );
+
+      const unsafeHtml = renderToString(
+        <NextIntlClientProvider
+          locale="en"
+          timeZone="Asia/Bangkok"
+          messages={enMessages}
+        >
+          <QuickInputBar
+            initialErrorKey="quickInputAiProviderError"
+            initialErrorDetail="<script>alert(1)</script>"
+            onParsedDraft={vi.fn()}
+            onManualFallback={vi.fn()}
+          />
+        </NextIntlClientProvider>,
+      );
+      expect(unsafeHtml).toContain(enMessages.ledger.quickInputAiProviderError);
+      expect(unsafeHtml).not.toContain("<script>");
+      expect(unsafeHtml).not.toContain("()");
+
+      const rateLimitHtml = renderToString(
+        <NextIntlClientProvider
+          locale="en"
+          timeZone="Asia/Bangkok"
+          messages={enMessages}
+        >
+          <QuickInputBar
+            initialErrorKey="quickInputRateLimited"
+            initialErrorDetail="UPSTREAM_429_RESOURCE_EXHAUSTED"
+            onParsedDraft={vi.fn()}
+            onManualFallback={vi.fn()}
+          />
+        </NextIntlClientProvider>,
+      );
+      expect(rateLimitHtml).toContain(enMessages.ledger.quickInputRateLimited);
+      expect(rateLimitHtml).not.toContain("UPSTREAM_429_RESOURCE_EXHAUSTED");
     });
   });
 });
