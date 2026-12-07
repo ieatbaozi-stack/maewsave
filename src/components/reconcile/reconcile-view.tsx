@@ -94,9 +94,17 @@ export function detectSingleUploadKind(file: {
     lowerName.endsWith(".jpg") ||
     lowerName.endsWith(".jpeg") ||
     lowerName.endsWith(".png") ||
+    lowerName.endsWith(".webp") ||
+    lowerName.endsWith(".heic") ||
+    lowerName.endsWith(".heif") ||
     lowerMime === "image/jpeg" ||
     lowerMime === "image/jpg" ||
-    lowerMime === "image/png"
+    lowerMime === "image/png" ||
+    lowerMime === "image/webp" ||
+    lowerMime === "image/heic" ||
+    lowerMime === "image/heif" ||
+    lowerMime === "image/heic-sequence" ||
+    lowerMime === "image/heif-sequence"
   ) {
     return "image";
   }
@@ -842,7 +850,7 @@ export function ReconcileView({
                 id="reconcile-file-input"
                 type="file"
                 multiple
-                accept=".csv,.pdf,.jpg,.jpeg,.png,text/csv,application/pdf,image/jpeg,image/png"
+                accept=".csv,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,text/csv,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
                 disabled={isParsing || isConfirming}
                 onChange={handleFileSelection}
                 className="hidden"

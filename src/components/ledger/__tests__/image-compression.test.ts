@@ -145,5 +145,158 @@ describe("image-compression", () => {
       expect(drawImage).toHaveBeenCalled();
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-ok-url");
     });
+
+    it("preserves already-small standard .jpg/.jpeg passthrough files and normalizes .jfif/.heic/extensionless JPEGs to .jpg", async () => {
+      const createObjectURL = vi.fn(() => "blob:mock-passthrough-url");
+      const revokeObjectURL = vi.fn();
+
+      class MockSmallImage {
+        naturalWidth = 800;
+        naturalHeight = 1200;
+        width = 800;
+        height = 1200;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          this.onload?.();
+        }
+      }
+
+      const mockCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: "",
+          fillRect: vi.fn(),
+          drawImage: vi.fn(),
+        }),
+        toBlob: (cb: (b: Blob | null) => void) => {
+          cb(new Blob([new Uint8Array(50_000)], { type: "image/jpeg" }));
+        },
+      };
+
+      vi.stubGlobal("window", {});
+      vi.stubGlobal("document", {
+        createElement: vi.fn(() => mockCanvas),
+      });
+      vi.stubGlobal("Image", MockSmallImage);
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+
+      const standardJpg = new File([new Uint8Array(10_000)], "slip.JPG", {
+        type: "image/jpeg",
+        lastModified: 1_700_000_000_000,
+      });
+      expect(await compressImageFileForUpload(standardJpg)).toBe(standardJpg);
+
+      const standardJpeg = new File([new Uint8Array(10_000)], "slip.jpeg", {
+        type: "image/jpeg",
+        lastModified: 1_700_000_000_000,
+      });
+      expect(await compressImageFileForUpload(standardJpeg)).toBe(standardJpeg);
+
+      const jfifJpeg = new File([new Uint8Array(10_000)], "slip.jfif", {
+        type: "image/jpeg",
+        lastModified: 1_700_000_000_123,
+      });
+      const normalizedJfif = await compressImageFileForUpload(jfifJpeg);
+      expect(normalizedJfif).not.toBe(jfifJpeg);
+      expect(normalizedJfif.name).toBe("slip.jpg");
+      expect(normalizedJfif.type).toBe("image/jpeg");
+      expect(normalizedJfif.size).toBe(10_000);
+      expect(normalizedJfif.lastModified).toBe(1_700_000_000_123);
+
+      const heicNamedJpeg = new File([new Uint8Array(10_000)], "IMG_0042.heic", {
+        type: "image/jpeg",
+        lastModified: 1_700_000_000_456,
+      });
+      const normalizedHeicNamed = await compressImageFileForUpload(heicNamedJpeg);
+      expect(normalizedHeicNamed.name).toBe("IMG_0042.jpg");
+      expect(normalizedHeicNamed.type).toBe("image/jpeg");
+
+      const extensionlessJpeg = new File([new Uint8Array(10_000)], "iphone-slip", {
+        type: "image/jpeg",
+        lastModified: 1_700_000_000_789,
+      });
+      const normalizedNoExt = await compressImageFileForUpload(extensionlessJpeg);
+      expect(normalizedNoExt.name).toBe("iphone-slip.jpg");
+      expect(normalizedNoExt.type).toBe("image/jpeg");
+    });
+
+    it("decodes WebP and HEIC (including empty MIME from iOS) to JPEG when browser supports decoding, and falls back when unsupported", async () => {
+      const createObjectURL = vi.fn(() => "blob:mock-ios-url");
+      const revokeObjectURL = vi.fn();
+
+      class MockDecodableImage {
+        naturalWidth = 1000;
+        naturalHeight = 2000;
+        width = 1000;
+        height = 2000;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          this.onload?.();
+        }
+      }
+
+      const mockCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: "",
+          fillRect: vi.fn(),
+          drawImage: vi.fn(),
+        }),
+        toBlob: (cb: (b: Blob | null) => void) => {
+          cb(new Blob([new Uint8Array(60_000)], { type: "image/jpeg" }));
+        },
+      };
+
+      vi.stubGlobal("window", {});
+      vi.stubGlobal("document", {
+        createElement: vi.fn(() => mockCanvas),
+      });
+      vi.stubGlobal("Image", MockDecodableImage);
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+
+      const webpFile = new File([new Uint8Array(200_000)], "slip.webp", {
+        type: "image/webp",
+      });
+      const compressedWebp = await compressImageFileForUpload(webpFile);
+      expect(compressedWebp.name).toBe("slip.jpg");
+      expect(compressedWebp.type).toBe("image/jpeg");
+      expect(compressedWebp.size).toBe(60_000);
+
+      const emptyMimeHeic = new File([new Uint8Array(40_000)], "IMG_1001.HEIC", {
+        type: "",
+      });
+      const compressedHeic = await compressImageFileForUpload(emptyMimeHeic);
+      expect(compressedHeic.name).toBe("IMG_1001.jpg");
+      expect(compressedHeic.type).toBe("image/jpeg");
+      expect(compressedHeic.size).toBe(60_000);
+
+      // Simulate desktop Chromium where Image cannot decode HEIC
+      class MockUnsupportedHeicImage {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          this.onerror?.();
+        }
+      }
+      vi.stubGlobal("Image", MockUnsupportedHeicImage);
+
+      const rawHeic = new File([new Uint8Array(40_000)], "IMG_1002.heic", {
+        type: "image/heic",
+      });
+      const fallbackHeic = await compressImageFileForUpload(rawHeic);
+      expect(fallbackHeic).toBe(rawHeic);
+
+      // Non-image files are returned immediately without attempting object URL decode
+      const callsBeforeCsv = createObjectURL.mock.calls.length;
+      const csvFile = new File(["date,amount\n2026-12-01,100"], "stmt.csv", {
+        type: "text/csv",
+      });
+      expect(await compressImageFileForUpload(csvFile)).toBe(csvFile);
+      expect(createObjectURL.mock.calls.length).toBe(callsBeforeCsv);
+    });
   });
 });

@@ -62,7 +62,7 @@ export function computeScaledDimensions(
   };
 }
 
-function toJpegFileName(originalName: string): string {
+export function toJpegFileName(originalName: string): string {
   const trimmed = originalName.trim();
   if (!trimmed) {
     return "upload.jpg";
@@ -72,6 +72,11 @@ function toJpegFileName(originalName: string): string {
     return `${trimmed}.jpg`;
   }
   return `${trimmed.slice(0, lastDot)}.jpg`;
+}
+
+function hasStandardJpegExtension(fileName: string): boolean {
+  const lower = fileName.trim().toLowerCase();
+  return lower.endsWith(".jpg") || lower.endsWith(".jpeg");
 }
 
 function loadHtmlImageFromFile(file: File): Promise<HTMLImageElement> {
@@ -142,7 +147,16 @@ export async function compressImageFileForUpload(
     return file;
   }
 
-  if (file.type && !file.type.toLowerCase().startsWith("image/")) {
+  const normalizedMime = file.type.trim().toLowerCase();
+  const isGenericOctetStream = normalizedMime === "application/octet-stream";
+  if (
+    normalizedMime &&
+    !normalizedMime.startsWith("image/") &&
+    !(
+      isGenericOctetStream &&
+      /\.(?:jpe?g|jfif|png|webp|heic|heif)$/i.test(file.name.trim())
+    )
+  ) {
     return file;
   }
 
@@ -220,12 +234,18 @@ export async function compressImageFileForUpload(
     }
 
     if (
-      file.type.toLowerCase() === "image/jpeg" &&
+      normalizedMime === "image/jpeg" &&
       file.size <= targetMaxBytes &&
       file.size <= maxAllowedBytes &&
       file.size <= bestBlob.size
     ) {
-      return file;
+      if (hasStandardJpegExtension(file.name)) {
+        return file;
+      }
+      return new File([file], toJpegFileName(file.name), {
+        type: "image/jpeg",
+        lastModified: file.lastModified || Date.now(),
+      });
     }
 
     return new File([bestBlob], toJpegFileName(file.name), {

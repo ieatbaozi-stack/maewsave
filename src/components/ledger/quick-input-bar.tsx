@@ -15,11 +15,16 @@ import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-backg
 import { MAX_UPLOAD_PAYLOAD_BYTES } from "@/domain/file-validation";
 import type { QuickParseDraft } from "@/domain/ledger-types";
 
+export const QUICK_INPUT_IMAGE_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+
 export type QuickInputErrorKey =
   | "quickInputAiNotConfigured"
   | "quickInputRateLimited"
   | "quickInputParseFailed"
   | "quickInputFileTooLarge"
+  | "quickInputUnsupportedFile"
+  | "quickInputAiProviderError"
   | "quickInputGenericError";
 
 export function mapQuickParseErrorCode(
@@ -28,6 +33,9 @@ export function mapQuickParseErrorCode(
 ): QuickInputErrorKey {
   if (status === 503 || errorCode === "AI_NOT_CONFIGURED") {
     return "quickInputAiNotConfigured";
+  }
+  if (status === 502 || errorCode === "AI_PROVIDER_ERROR") {
+    return "quickInputAiProviderError";
   }
   if (status === 429 || errorCode === "RATE_LIMITED") {
     return "quickInputRateLimited";
@@ -38,11 +46,18 @@ export function mapQuickParseErrorCode(
   if (status === 413 || errorCode === "PAYLOAD_TOO_LARGE") {
     return "quickInputFileTooLarge";
   }
+  if (
+    status === 400 &&
+    (errorCode === "INVALID_FILE_TYPE" || errorCode === "EMPTY_FILE")
+  ) {
+    return "quickInputUnsupportedFile";
+  }
   return "quickInputGenericError";
 }
 
 interface QuickInputBarProps {
   disabled?: boolean;
+  initialErrorKey?: QuickInputErrorKey | null;
   onParsedDraft: (draft: QuickParseDraft) => void;
   onManualFallback: (initialText: string) => void;
 }
@@ -51,6 +66,7 @@ type ParseMode = "text" | "slip" | null;
 
 export function QuickInputBar({
   disabled = false,
+  initialErrorKey = null,
   onParsedDraft,
   onManualFallback,
 }: QuickInputBarProps) {
@@ -59,7 +75,9 @@ export function QuickInputBar({
 
   const [text, setText] = useState("");
   const [parseMode, setParseMode] = useState<ParseMode>(null);
-  const [errorKey, setErrorKey] = useState<QuickInputErrorKey | null>(null);
+  const [errorKey, setErrorKey] = useState<QuickInputErrorKey | null>(
+    initialErrorKey,
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isBusy = parseMode !== null;
@@ -188,7 +206,7 @@ export function QuickInputBar({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png"
+          accept={QUICK_INPUT_IMAGE_ACCEPT}
           onChange={(event) => void handleSlipFileChange(event)}
           className="hidden"
           aria-hidden="true"
