@@ -20,6 +20,7 @@ import {
   applyConfirmedBatchToState,
   buildInitialReviewDrafts,
   classifySelectedFiles,
+  EditableReconcileFields,
   mapReconcileParseError,
   ReconcileView,
   resolveReconcileParseError,
@@ -433,6 +434,7 @@ describe("ReconcileView SSR and pure review helpers", () => {
         candidateId: "cand-new",
         type: "EXPENSE",
         amountSatang: 4550,
+        fromWalletId: null,
         toWalletId: null,
         categoryId: CAT_FOOD.id,
         merchant: "Transit Pass",
@@ -462,10 +464,12 @@ describe("ReconcileView SSR and pure review helpers", () => {
         action: "LINK" as const,
         selectedTransactionId: sharedTxId,
         type: "EXPENSE" as const,
+        transferDirection: "OUTBOUND" as const,
         amountInput: "120.00",
         merchant: "Merchant A",
         transactionDate: "2026-12-03",
         categoryId: "",
+        fromWalletId: "",
         toWalletId: "",
         note: "",
       },
@@ -475,10 +479,12 @@ describe("ReconcileView SSR and pure review helpers", () => {
         action: "LINK" as const,
         selectedTransactionId: sharedTxId,
         type: "EXPENSE" as const,
+        transferDirection: "OUTBOUND" as const,
         amountInput: "120.00",
         merchant: "Merchant A",
         transactionDate: "2026-12-04",
         categoryId: "",
+        fromWalletId: "",
         toWalletId: "",
         note: "",
       },
@@ -488,10 +494,12 @@ describe("ReconcileView SSR and pure review helpers", () => {
         action: "CREATE" as const,
         selectedTransactionId: "",
         type: "EXPENSE" as const,
+        transferDirection: "OUTBOUND" as const,
         amountInput: "50.00",
         merchant: "Coffee",
         transactionDate: "2026-12-05",
         categoryId: "",
+        fromWalletId: "",
         toWalletId: "",
         note: "",
       },
@@ -558,5 +566,316 @@ describe("ReconcileView SSR and pure review helpers", () => {
       "cand-3",
     ]);
     expect(nextDrafts.map((draft) => draft.candidateId)).toEqual(["cand-3"]);
+  });
+
+  it("initializes inbound/outbound transferDirection and defaults TRANSFER rows to SKIP when canTransfer is false", () => {
+    const transferItems: ReconcileReviewItem[] = [
+      {
+        candidateId: "cand-inbound",
+        status: "NEW",
+        candidate: {
+          rowIndex: 0,
+          batchIndex: 0,
+          type: "TRANSFER",
+          transferDirection: "INBOUND",
+          amountSatang: 500_000,
+          transactionDate: "2026-12-05",
+          merchant: "Payment received - Thank you",
+          note: null,
+        },
+        matchedTransactionId: null,
+        matchedTransaction: null,
+        dateDiffDays: null,
+        candidates: [],
+      },
+      {
+        candidateId: "cand-outbound",
+        status: "NEW",
+        candidate: {
+          rowIndex: 1,
+          batchIndex: 0,
+          type: "TRANSFER",
+          amountSatang: 120_000,
+          transactionDate: "2026-12-06",
+          merchant: "Transfer to Wallet B",
+          note: null,
+        },
+        matchedTransactionId: null,
+        matchedTransaction: null,
+        dateDiffDays: null,
+        candidates: [],
+      },
+      {
+        candidateId: "cand-expense",
+        status: "NEW",
+        candidate: {
+          rowIndex: 2,
+          batchIndex: 0,
+          type: "EXPENSE",
+          amountSatang: 6500,
+          transactionDate: "2026-12-06",
+          merchant: "Coffee Shop A",
+          note: null,
+        },
+        matchedTransactionId: null,
+        matchedTransaction: null,
+        dateDiffDays: null,
+        candidates: [],
+      },
+    ];
+
+    const multiWalletDrafts = buildInitialReviewDrafts(transferItems, {
+      canTransfer: true,
+    });
+    expect(multiWalletDrafts[0]?.transferDirection).toBe("INBOUND");
+    expect(multiWalletDrafts[0]?.fromWalletId).toBe("");
+    expect(multiWalletDrafts[0]?.toWalletId).toBe("");
+    expect(multiWalletDrafts[0]?.action).toBe("CREATE");
+    expect(multiWalletDrafts[1]?.transferDirection).toBe("OUTBOUND");
+    expect(multiWalletDrafts[1]?.action).toBe("CREATE");
+
+    const singleWalletDrafts = buildInitialReviewDrafts(transferItems, {
+      canTransfer: false,
+    });
+    expect(singleWalletDrafts.map((d) => d.action)).toEqual([
+      "SKIP",
+      "SKIP",
+      "CREATE",
+    ]);
+  });
+
+  it("validates INBOUND (fromWalletId) and OUTBOUND (toWalletId) transfers cleanly", () => {
+    const validTransfers = validateAndBuildConfirmActions(
+      [
+        {
+          candidateId: "cand-in",
+          status: "NEW",
+          action: "CREATE",
+          selectedTransactionId: "",
+          type: "TRANSFER",
+          transferDirection: "INBOUND",
+          amountInput: "5000.00",
+          merchant: "Bill payment",
+          transactionDate: "2026-12-05",
+          categoryId: "",
+          fromWalletId: WALLET_BANK.id,
+          toWalletId: "",
+          note: "",
+        },
+        {
+          candidateId: "cand-out",
+          status: "NEW",
+          action: "CREATE",
+          selectedTransactionId: "",
+          type: "TRANSFER",
+          transferDirection: "OUTBOUND",
+          amountInput: "1200.00",
+          merchant: "Top up",
+          transactionDate: "2026-12-06",
+          categoryId: "",
+          fromWalletId: "",
+          toWalletId: WALLET_BANK.id,
+          note: "",
+        },
+      ],
+      WALLET_CARD.id,
+    );
+
+    expect(validTransfers.valid).toBe(true);
+    expect(validTransfers.actions).toEqual([
+      {
+        action: "CREATE",
+        candidateId: "cand-in",
+        type: "TRANSFER",
+        amountSatang: 500_000,
+        fromWalletId: WALLET_BANK.id,
+        toWalletId: null,
+        categoryId: null,
+        merchant: "Bill payment",
+        note: null,
+        transactionDate: "2026-12-05",
+      },
+      {
+        action: "CREATE",
+        candidateId: "cand-out",
+        type: "TRANSFER",
+        amountSatang: 120_000,
+        fromWalletId: null,
+        toWalletId: WALLET_BANK.id,
+        categoryId: null,
+        merchant: "Top up",
+        note: null,
+        transactionDate: "2026-12-06",
+      },
+    ]);
+
+    const invalidTransfers = validateAndBuildConfirmActions(
+      [
+        {
+          candidateId: "cand-in-empty",
+          status: "NEW",
+          action: "CREATE",
+          selectedTransactionId: "",
+          type: "TRANSFER",
+          transferDirection: "INBOUND",
+          amountInput: "500.00",
+          merchant: "Bill payment",
+          transactionDate: "2026-12-05",
+          categoryId: "",
+          fromWalletId: "",
+          toWalletId: "",
+          note: "",
+        },
+        {
+          candidateId: "cand-in-same",
+          status: "NEW",
+          action: "CREATE",
+          selectedTransactionId: "",
+          type: "TRANSFER",
+          transferDirection: "INBOUND",
+          amountInput: "500.00",
+          merchant: "Bill payment",
+          transactionDate: "2026-12-05",
+          categoryId: "",
+          fromWalletId: WALLET_CARD.id,
+          toWalletId: "",
+          note: "",
+        },
+        {
+          candidateId: "cand-out-same",
+          status: "NEW",
+          action: "CREATE",
+          selectedTransactionId: "",
+          type: "TRANSFER",
+          transferDirection: "OUTBOUND",
+          amountInput: "500.00",
+          merchant: "Top up",
+          transactionDate: "2026-12-05",
+          categoryId: "",
+          fromWalletId: "",
+          toWalletId: WALLET_CARD.id,
+          note: "",
+        },
+      ],
+      WALLET_CARD.id,
+    );
+
+    expect(invalidTransfers.valid).toBe(false);
+    expect(invalidTransfers.errorKey).toBe("validationRowError");
+    expect(Array.from(invalidTransfers.invalidCandidateIds)).toEqual([
+      "cand-in-empty",
+      "cand-in-same",
+      "cand-out-same",
+    ]);
+  });
+
+  it("renders EditableReconcileFields for INBOUND and OUTBOUND transfers with bilingual labels and iOS PWA sizing", () => {
+    const inboundHtmlEn = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <EditableReconcileFields
+          draft={{
+            candidateId: "cand-in-ui",
+            status: "NEW",
+            action: "CREATE",
+            selectedTransactionId: "",
+            type: "TRANSFER",
+            transferDirection: "INBOUND",
+            amountInput: "5000.00",
+            merchant: "Payment received",
+            transactionDate: "2026-12-05",
+            categoryId: "",
+            fromWalletId: WALLET_BANK.id,
+            toWalletId: "",
+            note: "",
+          }}
+          categories={[CAT_FOOD]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(inboundHtmlEn).toContain(enMessages.reconcile.transferDirectionLabel);
+    expect(inboundHtmlEn).toContain(enMessages.reconcile.transferDirectionInbound);
+    expect(inboundHtmlEn).toContain(enMessages.reconcile.transferDirectionOutbound);
+    expect(inboundHtmlEn).toContain(enMessages.reconcile.fromWalletLabel);
+    expect(inboundHtmlEn).not.toContain(enMessages.reconcile.toWalletLabel);
+    expect(inboundHtmlEn).toContain("min-h-11");
+    expect(inboundHtmlEn).toContain("text-base");
+
+    const inboundHtmlTh = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <EditableReconcileFields
+          draft={{
+            candidateId: "cand-in-ui-th",
+            status: "NEW",
+            action: "CREATE",
+            selectedTransactionId: "",
+            type: "TRANSFER",
+            transferDirection: "INBOUND",
+            amountInput: "5000.00",
+            merchant: "รับชำระค่าบัตร",
+            transactionDate: "2026-12-05",
+            categoryId: "",
+            fromWalletId: "",
+            toWalletId: "",
+            note: "",
+          }}
+          categories={[CAT_FOOD]}
+          destinationWallets={[]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={false}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(inboundHtmlTh).toContain(thMessages.reconcile.fromWalletLabel);
+    expect(inboundHtmlTh).toContain(thMessages.reconcile.transferDirectionInbound);
+    expect(inboundHtmlTh).toContain(thMessages.reconcile.needTwoWalletsHint);
+
+    const outboundHtmlEn = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <EditableReconcileFields
+          draft={{
+            candidateId: "cand-out-ui",
+            status: "NEW",
+            action: "CREATE",
+            selectedTransactionId: "",
+            type: "TRANSFER",
+            transferDirection: "OUTBOUND",
+            amountInput: "1000.00",
+            merchant: "Transfer out",
+            transactionDate: "2026-12-06",
+            categoryId: "",
+            fromWalletId: "",
+            toWalletId: WALLET_BANK.id,
+            note: "",
+          }}
+          categories={[CAT_FOOD]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="BANK_CASH"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(outboundHtmlEn).toContain(enMessages.reconcile.toWalletLabel);
+    expect(outboundHtmlEn).not.toContain(enMessages.reconcile.fromWalletLabel);
   });
 });
