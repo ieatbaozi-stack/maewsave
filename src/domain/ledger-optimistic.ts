@@ -13,7 +13,10 @@ function walletBalanceDeltaForTransaction(
   if (walletType === "CREDIT_CARD") {
     if (tx.type === "EXPENSE" && tx.walletId === walletId) {
       baseDelta += tx.amountSatang;
-    } else if (tx.type === "INCOME" && tx.walletId === walletId) {
+    } else if (
+      (tx.type === "INCOME" || tx.type === "REFUND") &&
+      tx.walletId === walletId
+    ) {
       baseDelta -= tx.amountSatang;
     } else if (tx.type === "TRANSFER") {
       if (tx.walletId === walletId) {
@@ -24,7 +27,10 @@ function walletBalanceDeltaForTransaction(
       }
     }
   } else {
-    if (tx.type === "INCOME" && tx.walletId === walletId) {
+    if (
+      (tx.type === "INCOME" || tx.type === "REFUND") &&
+      tx.walletId === walletId
+    ) {
       baseDelta += tx.amountSatang;
     } else if (tx.type === "EXPENSE" && tx.walletId === walletId) {
       baseDelta -= tx.amountSatang;
@@ -80,31 +86,30 @@ export function applyTransactionMutationToOverview(
 
   // Incremental monthlyTotals update (keeps exact totals even if month list was capped)
   let { incomeSatang, expenseSatang, transferSatang } = overview.monthlyTotals;
+  const applyMonthlyTotalsDelta = (tx: SerializedTransaction, sign: 1 | -1) => {
+    if (tx.type === "INCOME") {
+      incomeSatang += tx.amountSatang * sign;
+    } else if (tx.type === "EXPENSE") {
+      expenseSatang += tx.amountSatang * sign;
+    } else if (tx.type === "REFUND") {
+      expenseSatang -= tx.amountSatang * sign;
+    } else {
+      transferSatang += tx.amountSatang * sign;
+    }
+  };
   if (
     removed &&
     monthRange &&
     isTxInRange(removed, monthRange.startDate, monthRange.endDate)
   ) {
-    if (removed.type === "INCOME") {
-      incomeSatang -= removed.amountSatang;
-    } else if (removed.type === "EXPENSE") {
-      expenseSatang -= removed.amountSatang;
-    } else {
-      transferSatang -= removed.amountSatang;
-    }
+    applyMonthlyTotalsDelta(removed, -1);
   }
   if (
     added &&
     monthRange &&
     isTxInRange(added, monthRange.startDate, monthRange.endDate)
   ) {
-    if (added.type === "INCOME") {
-      incomeSatang += added.amountSatang;
-    } else if (added.type === "EXPENSE") {
-      expenseSatang += added.amountSatang;
-    } else {
-      transferSatang += added.amountSatang;
-    }
+    applyMonthlyTotalsDelta(added, 1);
   }
 
   const nextWalletBalances: Record<string, number> = { ...overview.walletBalances };
@@ -129,7 +134,10 @@ export function applyTransactionMutationToOverview(
       }
       if (tx.type === "EXPENSE" && tx.walletId === card.walletId) {
         currentCycleSpendSatang += tx.amountSatang * sign;
-      } else if (tx.type === "INCOME" && tx.walletId === card.walletId) {
+      } else if (
+        (tx.type === "INCOME" || tx.type === "REFUND") &&
+        tx.walletId === card.walletId
+      ) {
         currentCycleSpendSatang -= tx.amountSatang * sign;
       } else if (tx.type === "TRANSFER" && tx.toWalletId === card.walletId) {
         currentCyclePaymentSatang += tx.amountSatang * sign;

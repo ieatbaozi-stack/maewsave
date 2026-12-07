@@ -160,17 +160,59 @@ describe("finance services tenant isolation, caps & invariants", () => {
     ).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
   });
 
-  it("seeds starter categories idempotently with ON CONFLICT DO NOTHING", async () => {
+  it("seeds all 13 starter categories idempotently in EN and TH with ON CONFLICT DO NOTHING", async () => {
     const onConflictDoNothing = vi.fn(async () => undefined);
+    const valuesMock = vi.fn(() => ({ onConflictDoNothing }));
     const db = {
-      select: createSelectChain([[], []]),
+      select: createSelectChain([[], [], [], []]),
       insert: vi.fn(() => ({
-        values: vi.fn(() => ({ onConflictDoNothing })),
+        values: valuesMock,
       })),
     } as unknown as Database;
 
     await seedStarterCategories(db, USER_1, "en");
-    expect(onConflictDoNothing).toHaveBeenCalledTimes(1);
+    await seedStarterCategories(db, USER_1, "th");
+
+    expect(onConflictDoNothing).toHaveBeenCalledTimes(2);
+
+    const enSeeded = (valuesMock.mock.calls[0] as unknown as [Array<{ name: string; type: string; icon: string }>])[0];
+    const thSeeded = (valuesMock.mock.calls[1] as unknown as [Array<{ name: string; type: string; icon: string }>])[0];
+
+    expect(enSeeded).toHaveLength(13);
+    expect(enSeeded.filter((c) => c.type === "EXPENSE")).toHaveLength(11);
+    expect(enSeeded.filter((c) => c.type === "INCOME")).toHaveLength(2);
+    expect(enSeeded.map((c) => c.name)).toEqual([
+      "Food & Drink",
+      "Coffee & Snacks",
+      "Transport & Auto",
+      "Shopping",
+      "Housing & Utilities",
+      "Health",
+      "Subscriptions & Fun",
+      "Pets",
+      "Maintenance & Gear",
+      "Donations & Gifts",
+      "Savings & Investment",
+      "Salary",
+      "Other Income & Cashback",
+    ]);
+
+    expect(thSeeded).toHaveLength(13);
+    expect(thSeeded.map((c) => c.name)).toEqual([
+      "อาหารและเครื่องดื่ม",
+      "กาแฟและของว่าง",
+      "เดินทางและรถ",
+      "ช้อปปิ้ง",
+      "ที่พักและสาธารณูปโภค",
+      "สุขภาพ",
+      "ความบันเทิงและสมาชิก",
+      "สัตว์เลี้ยง",
+      "ซ่อมบำรุงและอุปกรณ์",
+      "ทำบุญและของขวัญ",
+      "ออมและลงทุน",
+      "เงินเดือน",
+      "รายได้เสริมและคืนเงิน",
+    ]);
   });
 
   it("executes category cleanup + deletion atomically via db.batch", async () => {
@@ -856,5 +898,166 @@ describe("finance services tenant isolation, caps & invariants", () => {
     });
     expect(manualTx.source).toBe("MANUAL");
     expect(db.batch).toHaveBeenCalledTimes(2);
+  });
+
+  it("validates REFUND transactions against EXPENSE categories only and computes SQL overview balances/totals for REFUND", async () => {
+    const now = new Date("2026-12-07T00:00:00.000Z");
+
+    // 1. REFUND with EXPENSE category succeeds
+    const refundBatch = vi.fn(async (queries: unknown[]) => Promise.all(queries));
+    const refundDb = {
+      select: createSelectChain([
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: CAT_EXPENSE, type: "EXPENSE" }],
+      ]),
+      batch: refundBatch,
+      insert: vi.fn(() => ({
+        values: vi.fn(() => ({
+          returning: vi.fn(async () => [
+            {
+              id: TX_1,
+              userId: USER_1,
+              type: "REFUND",
+              amountSatang: 25_000,
+              walletId: WALLET_A,
+              toWalletId: null,
+              categoryId: CAT_EXPENSE,
+              merchant: "Friend Split Payback",
+              note: null,
+              transactionDate: "2026-12-07",
+              source: "MANUAL",
+              isReconciled: false,
+              recurringRuleId: null,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]),
+        })),
+      })),
+    } as unknown as Database;
+
+    const createdRefund = await createTransaction(refundDb, USER_1, {
+      type: "REFUND",
+      amountSatang: 25_000,
+      walletId: WALLET_A,
+      toWalletId: null,
+      categoryId: CAT_EXPENSE,
+      merchant: "Friend Split Payback",
+      note: null,
+      transactionDate: "2026-12-07",
+    });
+    expect(createdRefund.type).toBe("REFUND");
+    expect(createdRefund.categoryId).toBe(CAT_EXPENSE);
+
+    // 2. REFUND with INCOME category rejected (400 VALIDATION_ERROR)
+    const badCatDb = {
+      select: createSelectChain([
+        [{ id: WALLET_A, isActive: true }],
+        [{ id: CAT_INCOME, type: "INCOME" }],
+      ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+      insert: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      createTransaction(badCatDb, USER_1, {
+        type: "REFUND",
+        amountSatang: 25_000,
+        walletId: WALLET_A,
+        toWalletId: null,
+        categoryId: CAT_INCOME,
+        merchant: "Invalid Income Category",
+        note: null,
+        transactionDate: "2026-12-07",
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Category type does not match transaction type",
+      status: 400,
+    });
+    expect(badCatDb.insert).not.toHaveBeenCalled();
+
+    // 3. getLedgerOverview aggregates REFUND across SQL monthAggRows, walletDirectAggRows, and card cycle
+    const overviewDb = {
+      select: createSelectChain([
+        [
+          {
+            id: WALLET_A,
+            userId: USER_1,
+            alias: "Bank A",
+            type: "BANK_CASH",
+            statementDay: null,
+            dueDay: null,
+            initialBalanceSatang: 100_000,
+            isActive: true,
+            createdAt: now,
+          },
+          {
+            id: WALLET_B,
+            userId: USER_1,
+            alias: "Card A",
+            type: "CREDIT_CARD",
+            statementDay: 15,
+            dueDay: 5,
+            initialBalanceSatang: 0,
+            isActive: true,
+            createdAt: now,
+          },
+        ],
+        [],
+        [],
+        // monthAggRows
+        [
+          { type: "INCOME", total: "300000" },
+          { type: "EXPENSE", total: "120000" },
+          { type: "REFUND", total: "45000" },
+        ],
+        // walletDirectAggRows
+        [
+          { walletId: WALLET_A, type: "EXPENSE", total: "40000" },
+          { walletId: WALLET_A, type: "REFUND", total: "15000" },
+          { walletId: WALLET_B, type: "EXPENSE", total: "80000" },
+          { walletId: WALLET_B, type: "REFUND", total: "30000" },
+        ],
+        // walletIncomingTransferAggRows
+        [],
+        // recurringRules
+        [],
+        // credit card cycle rows
+        [
+          {
+            type: "EXPENSE",
+            amountSatang: 80_000,
+            walletId: WALLET_B,
+            toWalletId: null,
+            transactionDate: "2026-11-20",
+          },
+          {
+            type: "REFUND",
+            amountSatang: 30_000,
+            walletId: WALLET_B,
+            toWalletId: null,
+            transactionDate: "2026-11-22",
+          },
+        ],
+      ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+    } as unknown as Database;
+
+    const overview = await getLedgerOverview(overviewDb, USER_1, {
+      month: "2026-11",
+      referenceDateIso: "2026-11-25",
+    });
+
+    expect(overview.monthlyTotals).toEqual({
+      incomeSatang: 300_000,
+      expenseSatang: 75_000,
+      transferSatang: 0,
+      netCashFlowSatang: 225_000,
+    });
+    expect(overview.walletBalances[WALLET_A]).toBe(75_000); // 100k - 40k + 15k
+    expect(overview.walletBalances[WALLET_B]).toBe(50_000); // 80k - 30k owed
+    expect(overview.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(50_000);
+    expect(overview.creditCardSummaries[0]?.outstandingBalanceSatang).toBe(50_000);
   });
 });

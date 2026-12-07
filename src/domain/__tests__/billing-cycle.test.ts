@@ -297,5 +297,88 @@ describe("src/domain/billing-cycle", () => {
       expect(summary.currentCycleSpendSatang).toBe(0);
       expect(summary.outstandingBalanceSatang).toBe(125_000);
     });
+
+    it("handles REFUND by increasing BANK_CASH/EWALLET balance and reducing CREDIT_CARD owed balance & cycle spend", () => {
+      const bank = {
+        id: "bank-refund",
+        type: "BANK_CASH" as const,
+        initialBalanceSatang: 100_000,
+      };
+      const ewallet = {
+        id: "ewallet-refund",
+        type: "EWALLET" as const,
+        initialBalanceSatang: 50_000,
+      };
+      const card = {
+        id: "card-refund",
+        alias: "Card Refund",
+        type: "CREDIT_CARD" as const,
+        statementDay: 15,
+        dueDay: 5,
+        initialBalanceSatang: 0,
+      };
+
+      const txs = [
+        {
+          type: "EXPENSE" as const,
+          amountSatang: 30_000,
+          walletId: "bank-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-18",
+        },
+        {
+          type: "REFUND" as const,
+          amountSatang: 15_000,
+          walletId: "bank-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-19",
+        },
+        {
+          type: "EXPENSE" as const,
+          amountSatang: 20_000,
+          walletId: "ewallet-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-18",
+        },
+        {
+          type: "REFUND" as const,
+          amountSatang: 10_000,
+          walletId: "ewallet-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-20",
+        },
+        {
+          type: "EXPENSE" as const,
+          amountSatang: 80_000,
+          walletId: "card-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-18",
+        },
+        {
+          type: "REFUND" as const,
+          amountSatang: 25_000,
+          walletId: "card-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-21",
+        },
+        // Out-of-cycle REFUND reduces outstanding balance, not currentCycleSpend
+        {
+          type: "REFUND" as const,
+          amountSatang: 5_000,
+          walletId: "card-refund",
+          toWalletId: null,
+          transactionDate: "2026-11-10",
+        },
+      ];
+
+      expect(calculateWalletBalanceSatang(bank, txs)).toBe(85_000);
+      expect(calculateWalletBalanceSatang(ewallet, txs)).toBe(40_000);
+      expect(calculateWalletBalanceSatang(card, txs)).toBe(50_000);
+
+      const cardSummary = calculateCreditCardSummary(card, txs, "2026-11-25");
+      expect(cardSummary.currentCycleSpendSatang).toBe(55_000);
+      expect(cardSummary.currentCyclePaymentSatang).toBe(0);
+      expect(cardSummary.outstandingBalanceSatang).toBe(50_000);
+    });
   });
 });

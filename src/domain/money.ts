@@ -157,6 +157,8 @@ export function calculateMonthlyLedgerTotals(
       incomeSatang += item.amountSatang;
     } else if (item.type === "EXPENSE") {
       expenseSatang += item.amountSatang;
+    } else if (item.type === "REFUND") {
+      expenseSatang -= item.amountSatang;
     } else {
       transferSatang += item.amountSatang;
     }
@@ -179,17 +181,30 @@ export function calculateCategoryBreakdown(
   targetType: "EXPENSE" | "INCOME",
 ): CategoryBreakdownEntry[] {
   const totalsByCategory = new Map<string | null, bigint>();
-  let grandTotal = 0n;
 
   for (const item of items) {
-    if (item.type !== targetType) {
+    let signedAmount: bigint | null = null;
+    if (item.type === targetType) {
+      assertSafeSatang(item.amountSatang, "amountSatang");
+      signedAmount = BigInt(item.amountSatang);
+    } else if (targetType === "EXPENSE" && item.type === "REFUND") {
+      assertSafeSatang(item.amountSatang, "amountSatang");
+      signedAmount = -BigInt(item.amountSatang);
+    }
+    if (signedAmount === null) {
       continue;
     }
-    assertSafeSatang(item.amountSatang, "amountSatang");
-    const amountBig = BigInt(item.amountSatang);
-    grandTotal += amountBig;
     const prev = totalsByCategory.get(item.categoryId) ?? 0n;
-    totalsByCategory.set(item.categoryId, prev + amountBig);
+    totalsByCategory.set(item.categoryId, prev + signedAmount);
+  }
+
+  const positiveEntries: Array<[string | null, bigint]> = [];
+  let grandTotal = 0n;
+  for (const [categoryId, totalBig] of totalsByCategory.entries()) {
+    if (totalBig > 0n) {
+      positiveEntries.push([categoryId, totalBig]);
+      grandTotal += totalBig;
+    }
   }
 
   if (grandTotal <= 0n) {
@@ -197,7 +212,7 @@ export function calculateCategoryBreakdown(
   }
 
   const entries: CategoryBreakdownEntry[] = [];
-  for (const [categoryId, totalBig] of totalsByCategory.entries()) {
+  for (const [categoryId, totalBig] of positiveEntries) {
     const sharePercent = Number(
       (totalBig * 100n + grandTotal / 2n) / grandTotal,
     );

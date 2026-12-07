@@ -367,7 +367,10 @@ export function calculateWalletBalanceSatang(
       // Positive balance represents amount owed on the card
       if (tx.type === "EXPENSE" && tx.walletId === wallet.id) {
         balance += amount;
-      } else if (tx.type === "INCOME" && tx.walletId === wallet.id) {
+      } else if (
+        (tx.type === "INCOME" || tx.type === "REFUND") &&
+        tx.walletId === wallet.id
+      ) {
         balance -= amount;
       } else if (tx.type === "TRANSFER") {
         if (tx.walletId === wallet.id) {
@@ -379,7 +382,10 @@ export function calculateWalletBalanceSatang(
       }
     } else {
       // Asset account (BANK_CASH / EWALLET): positive represents available funds
-      if (tx.type === "INCOME" && tx.walletId === wallet.id) {
+      if (
+        (tx.type === "INCOME" || tx.type === "REFUND") &&
+        tx.walletId === wallet.id
+      ) {
         balance += amount;
       } else if (tx.type === "EXPENSE" && tx.walletId === wallet.id) {
         balance -= amount;
@@ -424,7 +430,10 @@ export function calculateCreditCardSummary(
     const amount = BigInt(tx.amountSatang);
     if (tx.type === "EXPENSE" && tx.walletId === wallet.id) {
       currentCycleSpend += amount;
-    } else if (tx.type === "INCOME" && tx.walletId === wallet.id) {
+    } else if (
+      (tx.type === "INCOME" || tx.type === "REFUND") &&
+      tx.walletId === wallet.id
+    ) {
       currentCycleSpend -= amount;
     } else if (tx.type === "TRANSFER" && tx.toWalletId === wallet.id) {
       currentCyclePayment += amount;

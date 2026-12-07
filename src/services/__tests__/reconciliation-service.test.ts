@@ -609,4 +609,106 @@ describe("src/services/reconciliation", () => {
       }),
     ]);
   });
+
+  it("validates REFUND CREATE actions against EXPENSE categories only and parses CREDIT_CARD CSV refunds as REFUND", async () => {
+    const csv = [
+      "Date,Description,Debit,Credit",
+      "2026-11-26,Merchant Refund,,400.00",
+    ].join("\n");
+
+    const dbParse = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [],
+      ]),
+    } as unknown as Database;
+
+    const parseRes = await parseStatementForReconciliation(dbParse, USER_1, {
+      walletId: WALLET_B,
+      files: [
+        {
+          name: "card.csv",
+          mimeType: "text/csv",
+          bytes: new TextEncoder().encode(csv),
+        },
+      ],
+    });
+    expect(parseRes.items[0]?.candidate).toMatchObject({
+      type: "REFUND",
+      amountSatang: 40_000,
+      merchant: "Merchant Refund",
+    });
+
+    // Reject INCOME category on REFUND CREATE
+    const dbBadCat = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [{ id: CAT_INCOME, type: "INCOME" }],
+      ]),
+      batch: vi.fn(),
+    } as unknown as Database;
+
+    await expect(
+      confirmReconciliation(dbBadCat, USER_1, {
+        walletId: WALLET_B,
+        actions: [
+          {
+            action: "CREATE",
+            candidateId: "c-refund-bad",
+            type: "REFUND",
+            amountSatang: 40_000,
+            toWalletId: null,
+            categoryId: CAT_INCOME,
+            merchant: "Merchant Refund",
+            note: null,
+            transactionDate: "2026-11-26",
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(dbBadCat.batch).not.toHaveBeenCalled();
+
+    // Allow EXPENSE category on REFUND CREATE
+    const insertValuesMock = vi.fn(() => "insert-stmt");
+    const batchMock = vi.fn(async () => [[]]);
+    const dbGoodRefund = {
+      select: createSelectChain([
+        [{ id: WALLET_B, type: "CREDIT_CARD", isActive: true }],
+        [{ id: CAT_EXPENSE, type: "EXPENSE" }],
+      ]),
+      insert: vi.fn(() => ({ values: insertValuesMock })),
+      batch: batchMock,
+    } as unknown as Database;
+
+    const confirmRes = await confirmReconciliation(dbGoodRefund, USER_1, {
+      walletId: WALLET_B,
+      actions: [
+        {
+          action: "CREATE",
+          candidateId: "c-refund-ok",
+          type: "REFUND",
+          amountSatang: 40_000,
+          toWalletId: null,
+          categoryId: CAT_EXPENSE,
+          merchant: "Merchant Refund",
+          note: null,
+          transactionDate: "2026-11-26",
+        },
+      ],
+    });
+
+    expect(confirmRes).toEqual({ linkedCount: 0, createdCount: 1, skippedCount: 0 });
+    expect(insertValuesMock).toHaveBeenCalledWith([
+      expect.objectContaining({
+        userId: USER_1,
+        type: "REFUND",
+        amountSatang: 40_000,
+        walletId: WALLET_B,
+        toWalletId: null,
+        categoryId: CAT_EXPENSE,
+        source: "STATEMENT",
+        isReconciled: true,
+      }),
+    ]);
+  });
 });

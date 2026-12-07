@@ -4,6 +4,7 @@ import {
   categories,
   transactions,
   wallets,
+  type CategoryType,
   type Transaction,
 } from "@/db/finance-schema";
 import {
@@ -120,12 +121,14 @@ function assertOwnedWalletRow(
 
 function assertOwnedCategoryRowForType(
   found: CategoryOwnershipRow | undefined,
-  expectedType: "INCOME" | "EXPENSE",
+  expectedType: "INCOME" | "EXPENSE" | "REFUND",
 ): void {
   if (!found) {
     throw new FinanceServiceError("NOT_FOUND", "Category not found", 404);
   }
-  if (found.type !== expectedType) {
+  const requiredCategoryType: CategoryType =
+    expectedType === "REFUND" ? "EXPENSE" : expectedType;
+  if (found.type !== requiredCategoryType) {
     throw new FinanceServiceError(
       "VALIDATION_ERROR",
       "Category type does not match transaction type",
@@ -364,9 +367,18 @@ export async function getLedgerOverview(
       incomeSatang += amount;
     } else if (row.type === "EXPENSE") {
       expenseSatang += amount;
+    } else if (row.type === "REFUND") {
+      expenseSatang -= amount;
     } else if (row.type === "TRANSFER") {
       transferSatang += amount;
     }
+  }
+  if (
+    !Number.isSafeInteger(incomeSatang) ||
+    !Number.isSafeInteger(expenseSatang) ||
+    !Number.isSafeInteger(transferSatang)
+  ) {
+    throw new RangeError("Monthly satang total exceeds safe integer bounds");
   }
 
   const walletBalancesBig = new Map<string, bigint>();
@@ -386,11 +398,11 @@ export async function getLedgerOverview(
     if (walletType === "CREDIT_CARD") {
       if (row.type === "EXPENSE" || row.type === "TRANSFER") {
         walletBalancesBig.set(row.walletId, current + totalBig);
-      } else if (row.type === "INCOME") {
+      } else if (row.type === "INCOME" || row.type === "REFUND") {
         walletBalancesBig.set(row.walletId, current - totalBig);
       }
     } else {
-      if (row.type === "INCOME") {
+      if (row.type === "INCOME" || row.type === "REFUND") {
         walletBalancesBig.set(row.walletId, current + totalBig);
       } else if (row.type === "EXPENSE" || row.type === "TRANSFER") {
         walletBalancesBig.set(row.walletId, current - totalBig);

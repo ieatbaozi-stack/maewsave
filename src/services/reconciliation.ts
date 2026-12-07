@@ -603,7 +603,9 @@ export async function confirmReconciliation(
       if (!foundCat) {
         throw new FinanceServiceError("NOT_FOUND", "Category not found", 404);
       }
-      if (foundCat.type !== action.type) {
+      const expectedCategoryType =
+        action.type === "REFUND" ? "EXPENSE" : action.type;
+      if (foundCat.type !== expectedCategoryType) {
         throw new FinanceServiceError(
           "VALIDATION_ERROR",
           "Category type does not match transaction type",

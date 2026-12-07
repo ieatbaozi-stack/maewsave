@@ -460,4 +460,56 @@ describe("src/domain/reconciliation", () => {
       "OUTBOUND",
     ]);
   });
+
+  it("treats REFUND as INFLOW on both statement candidates and DB transactions without matching OUTFLOW expenses", () => {
+    const dbRefund = makeDbTx({
+      id: "tx-db-refund",
+      type: "REFUND",
+      walletId: WALLET_A,
+      transactionDate: "2026-11-25",
+      amountSatang: 30_000,
+      merchant: "Friend Split Payback",
+    });
+    const dbExpenseSameAmount = makeDbTx({
+      id: "tx-db-expense",
+      type: "EXPENSE",
+      walletId: WALLET_A,
+      transactionDate: "2026-11-25",
+      amountSatang: 15_000,
+      merchant: "Store Charge",
+    });
+
+    const rows: StatementCandidateRow[] = [
+      makeRow({
+        rowIndex: 0,
+        type: "REFUND",
+        transactionDate: "2026-11-25",
+        amountSatang: 30_000,
+        merchant: "Friend Split Payback",
+      }),
+      makeRow({
+        rowIndex: 1,
+        type: "REFUND",
+        transactionDate: "2026-11-25",
+        amountSatang: 15_000,
+        merchant: "Store Charge Refund",
+      }),
+    ];
+
+    const res = reconcileStatementEntries(
+      rows,
+      [dbRefund, dbExpenseSameAmount],
+      { walletId: WALLET_A },
+    );
+
+    expect(res[0]).toMatchObject({
+      status: "MATCHED",
+      matchedTransactionId: "tx-db-refund",
+      dateDiffDays: 0,
+    });
+    expect(res[1]).toMatchObject({
+      status: "NEW",
+      matchedTransactionId: null,
+    });
+  });
 });

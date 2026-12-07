@@ -247,7 +247,7 @@ describe("src/domain/statement-parser", () => {
     ]);
   });
 
-  it("classifies CREDIT_CARD bill payments as TRANSFER INBOUND while keeping cashback/redemptions/refunds as INCOME", () => {
+  it("classifies CREDIT_CARD bill payments as TRANSFER INBOUND, cashback/redemptions as INCOME, and merchant refunds/reversals as REFUND", () => {
     const creditCardCsv = [
       "Date,Description,Amount",
       "2026-11-05,Coffee Shop A,180.00",
@@ -260,6 +260,7 @@ describe("src/domain/statement-parser", () => {
       "2026-11-16,Points Redemption Reward,150.00 CR",
       "2026-11-17,Merchant Refund,400.00 CR",
       "2026-11-18,คืนเงินค่าสินค้า Payment Reversal,300.00 CR",
+      "2026-11-19,Cashback คืนเงินโปรโมชัน,50.00 CR",
     ].join("\n");
 
     const parsed = parseCsvStatementTransactions(creditCardCsv, {
@@ -347,7 +348,7 @@ describe("src/domain/statement-parser", () => {
       {
         rowIndex: 8,
         batchIndex: 0,
-        type: "INCOME",
+        type: "REFUND",
         amountSatang: 40_000,
         transactionDate: "2026-11-17",
         merchant: "Merchant Refund",
@@ -356,10 +357,19 @@ describe("src/domain/statement-parser", () => {
       {
         rowIndex: 9,
         batchIndex: 0,
-        type: "INCOME",
+        type: "REFUND",
         amountSatang: 30_000,
         transactionDate: "2026-11-18",
         merchant: "คืนเงินค่าสินค้า Payment Reversal",
+        note: null,
+      },
+      {
+        rowIndex: 10,
+        batchIndex: 0,
+        type: "INCOME",
+        amountSatang: 5_000,
+        transactionDate: "2026-11-19",
+        merchant: "Cashback คืนเงินโปรโมชัน",
         note: null,
       },
     ]);

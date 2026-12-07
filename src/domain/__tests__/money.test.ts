@@ -121,6 +121,36 @@ describe("src/domain/money", () => {
       });
     });
 
+    it("subtracts REFUND from expenseSatang without inflating incomeSatang and handles net-negative expense months", () => {
+      const partialRefundTotals = calculateMonthlyLedgerTotals([
+        { type: "INCOME", amountSatang: 300_000 },
+        { type: "EXPENSE", amountSatang: 100_000 },
+        { type: "REFUND", amountSatang: 40_000 },
+        { type: "TRANSFER", amountSatang: 50_000 },
+      ]);
+
+      expect(partialRefundTotals).toEqual({
+        incomeSatang: 300_000,
+        expenseSatang: 60_000,
+        transferSatang: 50_000,
+        netCashFlowSatang: 240_000,
+      });
+
+      // Prior-month expense refunded in current month -> net negative monthly expense, increases netCashFlow
+      const overRefundTotals = calculateMonthlyLedgerTotals([
+        { type: "INCOME", amountSatang: 100_000 },
+        { type: "EXPENSE", amountSatang: 10_000 },
+        { type: "REFUND", amountSatang: 35_000 },
+      ]);
+
+      expect(overRefundTotals).toEqual({
+        incomeSatang: 100_000,
+        expenseSatang: -25_000,
+        transferSatang: 0,
+        netCashFlowSatang: 125_000,
+      });
+    });
+
     it("returns zeroes for empty ledger", () => {
       expect(calculateMonthlyLedgerTotals([])).toEqual({
         incomeSatang: 0,
@@ -165,6 +195,54 @@ describe("src/domain/money", () => {
       expect(breakdown).toEqual([
         { categoryId: "cat-a", totalSatang: MAX_SAFE_SATANG * 2, sharePercent: 67 },
         { categoryId: "cat-b", totalSatang: MAX_SAFE_SATANG, sharePercent: 33 },
+      ]);
+    });
+
+    it("offsets EXPENSE category totals with REFUND and excludes zero/negative net categories before percentage share", () => {
+      const breakdown = calculateCategoryBreakdown(
+        [
+          { type: "EXPENSE", amountSatang: 60_000, categoryId: "cat-food" },
+          { type: "REFUND", amountSatang: 20_000, categoryId: "cat-food" }, // net 40_000
+          { type: "EXPENSE", amountSatang: 60_000, categoryId: "cat-travel" }, // net 60_000
+          { type: "EXPENSE", amountSatang: 10_000, categoryId: "cat-shop" },
+          { type: "REFUND", amountSatang: 25_000, categoryId: "cat-shop" }, // net -15_000 (excluded)
+          { type: "EXPENSE", amountSatang: 5_000, categoryId: "cat-zero" },
+          { type: "REFUND", amountSatang: 5_000, categoryId: "cat-zero" }, // net 0 (excluded)
+          { type: "REFUND", amountSatang: 10_000, categoryId: "cat-refund-only" }, // net -10_000 (excluded)
+          { type: "INCOME", amountSatang: 500_000, categoryId: "cat-salary" },
+        ],
+        "EXPENSE",
+      );
+
+      expect(breakdown).toEqual([
+        { categoryId: "cat-travel", totalSatang: 60_000, sharePercent: 60 },
+        { categoryId: "cat-food", totalSatang: 40_000, sharePercent: 40 },
+      ]);
+    });
+
+    it("returns empty array when all EXPENSE categories are offset to <= 0 by REFUNDs", () => {
+      expect(
+        calculateCategoryBreakdown(
+          [
+            { type: "EXPENSE", amountSatang: 10_000, categoryId: "cat-food" },
+            { type: "REFUND", amountSatang: 15_000, categoryId: "cat-food" },
+          ],
+          "EXPENSE",
+        ),
+      ).toEqual([]);
+    });
+
+    it("ignores REFUND items when computing INCOME category breakdown", () => {
+      const breakdown = calculateCategoryBreakdown(
+        [
+          { type: "INCOME", amountSatang: 100_000, categoryId: "cat-salary" },
+          { type: "REFUND", amountSatang: 20_000, categoryId: "cat-salary" },
+        ],
+        "INCOME",
+      );
+
+      expect(breakdown).toEqual([
+        { categoryId: "cat-salary", totalSatang: 100_000, sharePercent: 100 },
       ]);
     });
 
