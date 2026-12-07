@@ -131,10 +131,13 @@ export function mapFinanceErrorToResponse(err: unknown): NextResponse {
             "Retry-After": String(retryAfterSec),
           }
         : NO_STORE_HEADERS;
-    const body =
-      err.code === "RATE_LIMITED"
-        ? { error: err.code, retryAfterSec: retryAfterSec ?? 60 }
-        : { error: err.code };
+    const body: Record<string, unknown> = { error: err.code };
+    if (err.code === "RATE_LIMITED") {
+      body.retryAfterSec = retryAfterSec ?? 60;
+    }
+    if (err.diagnosticCode && /^[A-Z0-9_]{1,64}$/.test(err.diagnosticCode)) {
+      body.detail = err.diagnosticCode;
+    }
     return NextResponse.json(body, { status: err.status, headers });
   }
   return NextResponse.json(
