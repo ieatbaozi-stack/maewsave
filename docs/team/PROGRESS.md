@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `7ad1e49` (PR #27 `7ad1e49` merged) และ branch `feat/refund-and-starter-categories` (`P4_4` Ready for PR — contract `ed8f7ab`, backend `5c3123a`, frontend `43f538c`, Tech Lead `d466b3b`, QA `d91bedf`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `59f5c58` (PR #28 `59f5c58` merged) และ branch `fix/ios-ui-overflow-polish` (`P4_5` Ready for PR — contract `c6e94fd`, frontend `62a3278`, QA `98210d7`, Tech Lead `a83df29`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -23,19 +23,19 @@
 | **Phase 4.2 (`P4_2`)** | Initial iPhone E-Slip Upload Support & Gemini Quick-Parse Tuning | **Merged** | PR #25 (`9877f40`) | Merge เข้า `main` เรียบร้อย (`fix/iphone-slip-ai-parse`: WebP + HEIC/HEIF Magic Bytes validation & `.jfif` JPEG ext ใน `file-validation.ts`, `maxDuration = 60` บน `/api/ai/parse` & `/api/reconcile/parse`, `429` -> `RATE_LIMITED` mapping, passthrough JPEG filename normalization ใน `image-compression.ts`, `QuickInputBar` iPhone picker + `INVALID_FILE_TYPE`/`AI_PROVIDER_ERROR` alerts, 100% TH/EN parity) |
 | **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Merged** | PR #26 (`fa88900`) | Merge เข้า `main` เรียบร้อย (`DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"`, optional `GEMINI_MODEL` env `/^[a-zA-Z0-9._-]{1,80}$/`, `thinkingConfig: { thinkingLevel: "MINIMAL" }`, Thai e-slip prompt rules, sanitized non-PII `UPSTREAM_*` `detail` diagnostics, `ReconcileView` WebP/HEIC/HEIF picker, 100% TH/EN parity, 59 files / 363 tests) |
 | **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Merged** | PR #27 (`7ad1e49`) | Merge เข้า `main` เรียบร้อย (`StatementCandidateRow.transferDirection`, `getCandidateDirection` `INFLOW`, `parseCsvStatementTransactions` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context, XOR `fromWalletId`/`toWalletId` validation & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & pickers, 100% TH/EN parity, 59 files / 374 tests) |
-| **Phase 4.4 (`P4_4`)** | Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) | **Ready for PR / Pending `boss` Merge** | `feat/refund-and-starter-categories` (contract `ed8f7ab`, backend `5c3123a`, frontend `43f538c`, Tech Lead `d466b3b`, QA `d91bedf`) | `TRANSACTION_TYPES` + `"REFUND"` (no SQL migration), 13 bilingual `STARTER_CATEGORY_TEMPLATES` (`11 EXPENSE` + `2 INCOME`), pure `REFUND` math (`money.ts` net expense & category breakdown, `billing-cycle.ts`, `ledger-optimistic.ts`, `reconciliation.ts` `INFLOW`, `statement-parser.ts` `CREDIT_CARD` refund/reversal), strict `EXPENSE`-only category ownership validation + AI split-bill/refund prompts, `TransactionSheet` / `LedgerView` / `ReconcileView` `REFUND` UI, 100% TH/EN parity (`437` leaf keys), `61` test files / `391` tests, `drizzle-kit check` PASS, `7/7` DB-free Playwright E2E, Tech Lead `APPROVE WITH NOTES` (`d466b3b`), QA `PASS` (`d91bedf`), Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.4 (`P4_4`)** | Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) | **Merged** | PR #28 (`59f5c58`) | Merge เข้า `main` เรียบร้อย (`TRANSACTION_TYPES` + `"REFUND"`, 13 bilingual `STARTER_CATEGORY_TEMPLATES`, pure `REFUND` math, `EXPENSE`-only category check, AI split-bill/refund prompts, `TransactionSheet`/`LedgerView`/`ReconcileView` UI, 100% TH/EN parity `437` keys, 61 files / 391 tests) |
+| **Phase 4.5 (`P4_5`)** | iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish | **Ready for PR / Pending `boss` Merge** | `fix/ios-ui-overflow-polish` (contract `c6e94fd`, frontend `62a3278`, QA `98210d7`, Tech Lead `a83df29`) | Global WebKit `input[type="date"]` containment (`globals.css`), `BottomSheet` horizontal scroll-lock & `computeVerticalDragOffset` guard, ambient gradient glow removal from `AppShell`/`MiniSummaryWidget` (solid opaque `bg-canvas`/`bg-surface` + non-truncated 2-col->3-col summary grid), responsive wrapping/44px controls across Ledger, Bills, Wallets, Settings, Reconcile & Invites, `61` test files / `395` tests, `8/8` DB-free Playwright E2E (`iphone-15-chromium`), Tech Lead `APPROVE WITH NOTES` (`a83df29`), QA `PASS` (`98210d7`), Security `PASS` (`0` CRIT/HIGH/MED) |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`feat/refund-and-starter-categories` — `P4_4` @ `d91bedf`)
+## 2. Verification Baseline ล่าสุด (`fix/ios-ui-overflow-polish` — `P4_5` @ `a83df29`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`61 test files, 391 tests`)
+- `npm run test`: PASS (`61 test files, 395 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
-- `npx drizzle-kit check`: PASS (`Everything's fine`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`7/7` DB-free CI E2E tests in `5.0s` on iPhone 15 `390x844` Chromium)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_4-review.md` @ `d466b3b` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_4.md` @ `d91bedf` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_5-review.md` @ `a83df29` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 4 non-blocking `LOW` notes)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_5.md` @ `98210d7` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -50,4 +50,4 @@
 ---
 
 ## 4. Next Step
-- **PR Ready (`feat/refund-and-starter-categories` → `main`):** Main push `feat/refund-and-starter-categories` และเปิด PR สำหรับ `P4_4` (`Real-Life Starter Categories (13 Templates) & REFUND`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **PR Ready (`fix/ios-ui-overflow-polish` → `main`):** Main push `fix/ios-ui-overflow-polish` และเปิด PR สำหรับ `P4_5` (`iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
