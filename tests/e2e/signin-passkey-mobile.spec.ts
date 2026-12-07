@@ -81,6 +81,78 @@ test.describe("Mobile Sign-In & Passkey Ergonomics (iPhone 15)", () => {
     expect(pageErrors).toHaveLength(0);
   });
 
+  test("maintains zero horizontal overflow and bounded controls at 390x844 across theme toggles", async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on("pageerror", (error) => {
+      pageErrors.push(error);
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#signin-email")).toBeVisible();
+
+    const inviteToggle = page.locator("button[aria-expanded]");
+    if ((await inviteToggle.getAttribute("aria-expanded")) !== "true") {
+      await inviteToggle.click();
+    }
+    await expect(page.locator("#signin-invite-code")).toBeVisible();
+
+    for (const themeButton of [
+      page.getByRole("button", { name: /สว่าง|Light/i }),
+      page.getByRole("button", { name: /มืด|Dark/i }),
+      page.getByRole("button", { name: /ตามระบบ|System/i }),
+    ]) {
+      await themeButton.click();
+      const metrics = await page.evaluate(() => {
+        const viewportWidth = window.innerWidth;
+        const docScrollWidth = document.documentElement.scrollWidth;
+        const bodyScrollWidth = document.body.scrollWidth;
+
+        const outOfBoundsControls = Array.from(
+          document.querySelectorAll("button, input, textarea, select"),
+        )
+          .filter((el) => {
+            const style = window.getComputedStyle(el);
+            return style.display !== "none" && style.visibility !== "hidden";
+          })
+          .map((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+              tag: el.tagName,
+              text: (el.textContent ?? "").trim() || el.id,
+              left: rect.left,
+              right: rect.right,
+              height: rect.height,
+            };
+          })
+          .filter(
+            (item) =>
+              item.left < -0.5 ||
+              item.right > viewportWidth + 0.5 ||
+              item.height < 44,
+          );
+
+        return {
+          viewportWidth,
+          docScrollWidth,
+          bodyScrollWidth,
+          outOfBoundsControls,
+        };
+      });
+
+      expect(metrics.viewportWidth).toBe(390);
+      expect(metrics.docScrollWidth).toBeLessThanOrEqual(metrics.viewportWidth);
+      expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(
+        metrics.viewportWidth,
+      );
+      expect(metrics.outOfBoundsControls).toEqual([]);
+    }
+
+    expect(pageErrors).toHaveLength(0);
+  });
+
   test("triggers Passkey sign-in CTA cleanly with Chromium CDP Virtual Authenticator", async ({
     page,
   }) => {

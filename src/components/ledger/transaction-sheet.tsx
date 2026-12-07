@@ -264,7 +264,7 @@ export function TransactionSheet({
       onClose={isSubmitting ? () => undefined : onClose}
       title={editingTransaction ? t("editTitle") : t("createTitle")}
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-3">
         {!editingTransaction &&
           initialDraft &&
           initialDraft.source !== "MANUAL" && (
@@ -273,7 +273,7 @@ export function TransactionSheet({
             </div>
           )}
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
           {(["EXPENSE", "INCOME", "REFUND", "TRANSFER"] as const).map(
             (optionType) => {
               const selected = type === optionType;
@@ -291,7 +291,7 @@ export function TransactionSheet({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleTypeSwitch(optionType)}
-                  className={`min-h-11 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
+                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
                     selected
                       ? "bg-brand-accent text-brand-accent-fg"
                       : "bg-elevated text-text-secondary hover:text-text-primary"
@@ -319,7 +319,7 @@ export function TransactionSheet({
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-1.5">
           <label
             htmlFor="tx-amount"
             className="block text-[13px] font-medium text-text-secondary"
@@ -334,11 +334,11 @@ export function TransactionSheet({
             value={amountInput}
             onChange={(event) => setAmountInput(event.target.value)}
             placeholder={t("amountPlaceholder")}
-            className="min-h-14 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-1.5">
           <label
             htmlFor="tx-merchant"
             className="block text-[13px] font-medium text-text-secondary"
@@ -357,11 +357,11 @@ export function TransactionSheet({
                 ? t("merchantTransferPlaceholder")
                 : t("merchantPlaceholder")
             }
-            className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-1.5">
           <label
             htmlFor="tx-wallet"
             className="block text-[13px] font-medium text-text-secondary"
@@ -372,7 +372,7 @@ export function TransactionSheet({
             id="tx-wallet"
             value={walletId}
             onChange={(event) => handleWalletChange(event.target.value)}
-            className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
           >
             {sourceWallets.length === 0 ? (
               <option value="">{t("selectWalletPlaceholder")}</option>
@@ -387,7 +387,7 @@ export function TransactionSheet({
         </div>
 
         {type === "TRANSFER" ? (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="tx-to-wallet"
               className="block text-[13px] font-medium text-text-secondary"
@@ -399,7 +399,7 @@ export function TransactionSheet({
               value={toWalletId}
               onChange={(event) => setToWalletId(event.target.value)}
               disabled={!canTransfer}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
             >
               {destinationWallets.length === 0 ? (
                 <option value="">{t("selectWalletPlaceholder")}</option>
@@ -413,7 +413,7 @@ export function TransactionSheet({
             </select>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="tx-category"
               className="block text-[13px] font-medium text-text-secondary"
@@ -424,7 +424,7 @@ export function TransactionSheet({
               id="tx-category"
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
             >
               <option value="">{t("noCategoryOption")}</option>
               {filteredCategories.map((cat) => (
@@ -441,8 +441,8 @@ export function TransactionSheet({
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="tx-date"
               className="block text-[13px] font-medium text-text-secondary"
@@ -455,11 +455,11 @@ export function TransactionSheet({
               required
               value={transactionDate}
               onChange={(event) => setTransactionDate(event.target.value)}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary"
+              className="min-h-12 w-full min-w-0 max-w-full appearance-none rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="tx-note"
               className="block text-[13px] font-medium text-text-secondary"
@@ -473,7 +473,7 @@ export function TransactionSheet({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t("notePlaceholder")}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
             />
           </div>
         </div>

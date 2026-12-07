@@ -389,7 +389,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
         onClose={closeSheet}
         title={editingWallet ? t("editTitle") : t("createTitle")}
       >
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-4">
           <p className="rounded-xl bg-elevated px-4 py-3 text-[13px] text-text-secondary">
             {t("privacyHint")}
           </p>
@@ -403,7 +403,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor="wallet-alias"
               className="block text-[13px] font-medium text-text-secondary"
@@ -418,15 +418,15 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
               value={alias}
               onChange={(event) => setAlias(event.target.value)}
               placeholder={t("aliasPlaceholder")}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <span className="block text-[13px] font-medium text-text-secondary">
               {t("typeLabel")}
             </span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-2">
               {(["BANK_CASH", "CREDIT_CARD", "EWALLET"] as const).map(
                 (optionType) => {
                   const selected = type === optionType;
@@ -436,7 +436,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setType(optionType)}
-                      className={`min-h-11 rounded-xl px-2 py-2 text-[13px] font-medium transition-colors ${
+                      className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:basis-0 rounded-xl px-3 py-2 text-center text-[13px] font-medium leading-snug transition-colors ${
                         selected
                           ? "bg-brand-accent text-brand-accent-fg"
                           : "bg-elevated text-text-secondary hover:text-text-primary"
@@ -451,8 +451,8 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
           </div>
 
           {type === "CREDIT_CARD" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
+            <div className="grid min-w-0 grid-cols-2 gap-3">
+              <div className="min-w-0 space-y-2">
                 <label
                   htmlFor="wallet-statement-day"
                   className="block text-[13px] font-medium text-text-secondary"
@@ -470,11 +470,11 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
                     setStatementDayInput(sanitizeDayDigitsInput(event.target.value))
                   }
                   placeholder={t("statementDayPlaceholder")}
-                  className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
+                  className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <label
                   htmlFor="wallet-due-day"
                   className="block text-[13px] font-medium text-text-secondary"
@@ -492,13 +492,13 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
                     setDueDayInput(sanitizeDayDigitsInput(event.target.value))
                   }
                   placeholder={t("dueDayPlaceholder")}
-                  className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
+                  className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
                 />
               </div>
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor="wallet-initial-balance"
               className="block text-[13px] font-medium text-text-secondary"
@@ -512,7 +512,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
               value={initialBalanceInput}
               onChange={(event) => setInitialBalanceInput(event.target.value)}
               placeholder={t("initialBalancePlaceholder")}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
             />
             {type === "CREDIT_CARD" && (
               <p className="text-[12px] text-text-muted">

@@ -19,10 +19,7 @@ import {
   normalizeRoutePath,
   PageTransition,
 } from "@/components/layout/page-transition";
-import {
-  AnimatedGradientBackground,
-  usePrefersReducedMotion,
-} from "@/components/ui/animated-gradient-background";
+import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-background";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 
 export const QUICK_ADD_EVENT = "maewsave:open-quick-add";
@@ -150,19 +147,6 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="relative isolate flex min-h-svh flex-col bg-canvas text-text-primary">
-      <div
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-        aria-hidden="true"
-      >
-        <AnimatedGradientBackground
-          Breathing={true}
-          startingGap={122}
-          topOffset={10}
-          breathingRange={5}
-          animationSpeed={0.014}
-        />
-      </div>
-
       <header className="sticky top-0 z-20 border-b border-border-subtle bg-surface pt-safe">
         <div className="mx-auto flex h-14 max-w-[480px] items-center justify-between px-4">
           <Link
@@ -196,7 +180,7 @@ export function AppShell({ children }: AppShellProps) {
       </header>
 
       <main
-        className={`relative mx-auto w-full ${getMainContainerMaxWidthClass(pathname)} flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`}
+        className={`relative mx-auto w-full min-w-0 ${getMainContainerMaxWidthClass(pathname)} flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`}
       >
         <PageTransition>{children}</PageTransition>
       </main>

@@ -767,9 +767,9 @@ export function LedgerView({
   const hasActiveFilters = typeFilter !== "ALL" || walletFilter !== "ALL";
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-semibold text-text-primary">
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h1 className="min-w-0 text-[22px] font-semibold text-text-primary">
           {t("pageTitle")}
         </h1>
         {activeWalletsCount > 0 && (
@@ -846,8 +846,8 @@ export function LedgerView({
       )}
 
       {overview.wallets.length > 0 && (
-        <section className="space-y-3">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        <section className="min-w-0 space-y-3">
+          <div className="flex flex-wrap gap-2">
             {(
               [
                 { value: "ALL", label: t("filterAll") },
@@ -864,7 +864,7 @@ export function LedgerView({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setTypeFilter(option.value)}
-                  className={`min-h-11 rounded-xl px-2 text-[13px] font-medium transition-colors ${
+                  className={`min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors ${
                     selected
                       ? "bg-brand-accent text-brand-accent-fg"
                       : "border border-border-subtle bg-surface text-text-secondary hover:text-text-primary"
@@ -880,7 +880,7 @@ export function LedgerView({
             aria-label={t("walletLabel")}
             value={walletFilter}
             onChange={(event) => setWalletFilter(event.target.value)}
-            className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-4 text-base text-text-primary"
+            className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-surface px-4 text-base text-text-primary"
           >
             <option value="ALL">{t("filterAllWallets")}</option>
             {overview.wallets.map((wallet) => (
@@ -1021,11 +1021,11 @@ export function LedgerView({
                               : formatSatang(tx.amountSatang);
 
                         return (
-                          <li key={tx.id}>
+                          <li key={tx.id} className="min-w-0">
                             <button
                               type="button"
                               onClick={() => openEditSheet(tx)}
-                              className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated"
+                              className="flex min-h-[60px] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated"
                             >
                               <div className="flex min-w-0 items-center gap-3">
                                 <div
@@ -1044,7 +1044,7 @@ export function LedgerView({
                                   )}
                                 </div>
                                 <div className="min-w-0 space-y-1">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex min-w-0 items-center gap-2">
                                     <p className="truncate text-[15px] font-medium text-text-primary">
                                       {tx.merchant}
                                     </p>

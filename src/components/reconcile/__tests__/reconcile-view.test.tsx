@@ -105,6 +105,8 @@ describe("AppShell reconciliation width & QuickInputBar", () => {
     );
     expect(ledgerHtml).toContain("max-w-[480px]");
     expect(ledgerHtml).not.toContain("max-w-4xl");
+    expect(ledgerHtml).not.toContain("radial-gradient");
+    expect(ledgerHtml).not.toContain("backdrop-blur");
   });
 
   it("renders QuickInputBar with bilingual keys, generic placeholder, slip picker, and /reconcile link", () => {
@@ -808,6 +810,9 @@ describe("ReconcileView SSR and pure review helpers", () => {
     expect(inboundHtmlEn).not.toContain(enMessages.reconcile.toWalletLabel);
     expect(inboundHtmlEn).toContain("min-h-11");
     expect(inboundHtmlEn).toContain("text-base");
+    expect(inboundHtmlEn).toMatch(
+      /id="reconcile-date-cand-in-ui"[^>]*class="[^"]*min-w-0 max-w-full appearance-none[^"]*text-base tabular-nums/,
+    );
 
     const inboundHtmlTh = renderToString(
       <NextIntlClientProvider

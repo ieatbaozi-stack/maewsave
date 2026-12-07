@@ -207,9 +207,9 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-semibold text-text-primary">{t("pageTitle")}</h1>
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h1 className="min-w-0 text-[22px] font-semibold text-text-primary">{t("pageTitle")}</h1>
         <a
           href="/settings"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] font-medium text-text-secondary hover:bg-elevated hover:text-text-primary"
@@ -300,13 +300,13 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
         </section>
       )}
 
-      <section className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-4">
+      <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface p-4 space-y-4">
         <h2 className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">
           {t("createSectionTitle")}
         </h2>
 
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
-          <div className="space-y-1">
+        <form onSubmit={handleCreateSubmit} className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-1">
             <label
               htmlFor="invite-label"
               className="block text-[14px] font-medium text-text-primary"
@@ -321,13 +321,13 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               placeholder={t("labelPlaceholder")}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary placeholder:text-text-muted"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base text-text-primary placeholder:text-text-muted"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <p className="text-[14px] font-medium text-text-primary">{t("expiryField")}</p>
-            <div className="grid grid-cols-4 gap-2 rounded-xl bg-elevated p-1">
+            <div className="grid min-w-0 grid-cols-2 gap-2 rounded-xl bg-elevated p-1 sm:grid-cols-4">
               {EXPIRY_OPTIONS.map((days) => {
                 const isSelected = expiresInDays === days;
                 return (
@@ -336,7 +336,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setExpiresInDays(days)}
-                    className={`min-h-11 rounded-xl px-2 text-[14px] font-medium tabular-nums transition-colors ${
+                    className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-[14px] font-medium tabular-nums transition-colors ${
                       isSelected
                         ? "bg-brand-accent text-brand-accent-fg"
                         : "text-text-secondary hover:text-text-primary"
@@ -349,7 +349,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor="invite-max-uses"
               className="block text-[14px] font-medium text-text-primary"
@@ -360,7 +360,7 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
               id="invite-max-uses"
               value={maxUses}
               onChange={(event) => setMaxUses(Number(event.target.value))}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
             >
               {MAX_USES_OPTIONS.map((count) => (
                 <option key={count} value={count}>
@@ -407,10 +407,10 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
               return (
                 <li
                   key={invite.id}
-                  className="rounded-xl border border-border-subtle bg-elevated p-3 space-y-2"
+                  className="min-w-0 rounded-xl border border-border-subtle bg-elevated p-3 space-y-2"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[15px] font-medium text-text-primary">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <p className="min-w-0 break-words text-[15px] font-medium text-text-primary">
                       {invite.label}
                     </p>
                     <span

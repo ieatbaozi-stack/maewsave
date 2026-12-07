@@ -216,7 +216,7 @@ export function RecurringRuleSheet({
       onClose={isSubmitting ? () => undefined : onClose}
       title={editingRule ? t("editTitle") : t("createTitle")}
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-4">
         {editingRule && (
           <div className="flex items-start gap-2 rounded-xl border border-border-subtle bg-elevated px-4 py-3 text-[13px] text-text-secondary">
             <Info
@@ -236,7 +236,7 @@ export function RecurringRuleSheet({
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <label
             htmlFor="recurring-amount"
             className="block text-[13px] font-medium text-text-secondary"
@@ -251,11 +251,11 @@ export function RecurringRuleSheet({
             value={amountInput}
             onChange={(event) => setAmountInput(event.target.value)}
             placeholder={t("amountPlaceholder")}
-            className="min-h-14 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
+            className="min-h-14 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <label
             htmlFor="recurring-title"
             className="block text-[13px] font-medium text-text-secondary"
@@ -270,15 +270,15 @@ export function RecurringRuleSheet({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t("titlePlaceholder")}
-            className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="text-[13px] font-medium text-text-secondary">
             {t("actionTypeLabel")}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             {(
               [
                 { value: "MANUAL_PAY", label: t("actionManualPay") },
@@ -292,7 +292,7 @@ export function RecurringRuleSheet({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setActionType(option.value)}
-                  className={`min-h-11 rounded-xl px-3 text-[13px] font-semibold transition-colors ${
+                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
                     selected
                       ? "bg-brand-accent text-brand-accent-fg"
                       : "bg-elevated text-text-secondary hover:text-text-primary"
@@ -305,11 +305,11 @@ export function RecurringRuleSheet({
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="text-[13px] font-medium text-text-secondary">
             {t("frequencyLabel")}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid min-w-0 grid-cols-2 gap-2">
             {(
               [
                 { value: "MONTHLY", label: t("frequencyMonthly") },
@@ -323,7 +323,7 @@ export function RecurringRuleSheet({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setFrequency(option.value)}
-                  className={`min-h-11 rounded-xl px-3 text-[13px] font-semibold transition-colors ${
+                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
                     selected
                       ? "bg-brand-accent text-brand-accent-fg"
                       : "bg-elevated text-text-secondary hover:text-text-primary"
@@ -337,11 +337,11 @@ export function RecurringRuleSheet({
         </div>
 
         <div
-          className={`grid gap-3 ${
+          className={`grid min-w-0 gap-3 ${
             frequency === "YEARLY" ? "grid-cols-2" : "grid-cols-1"
           }`}
         >
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor="recurring-billing-day"
               className="block text-[13px] font-medium text-text-secondary"
@@ -360,12 +360,12 @@ export function RecurringRuleSheet({
                 setBillingDayInput(sanitizeDayDigitsInput(event.target.value))
               }
               placeholder={t("billingDayPlaceholder")}
-              className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
             />
           </div>
 
           {frequency === "YEARLY" && (
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <label
                 htmlFor="recurring-billing-month"
                 className="block text-[13px] font-medium text-text-secondary"
@@ -378,7 +378,7 @@ export function RecurringRuleSheet({
                 onChange={(event) =>
                   setBillingMonth(Number.parseInt(event.target.value, 10))
                 }
-                className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+                className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
               >
                 {monthOptions.map((label, index) => (
                   <option key={label} value={index + 1}>
@@ -390,7 +390,7 @@ export function RecurringRuleSheet({
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <label
             htmlFor="recurring-wallet"
             className="block text-[13px] font-medium text-text-secondary"
@@ -401,7 +401,7 @@ export function RecurringRuleSheet({
             id="recurring-wallet"
             value={walletId}
             onChange={(event) => setWalletId(event.target.value)}
-            className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
           >
             {selectableWallets.length === 0 ? (
               <option value="">{t("selectWalletPlaceholder")}</option>
@@ -416,7 +416,7 @@ export function RecurringRuleSheet({
           </select>
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <label
             htmlFor="recurring-category"
             className="block text-[13px] font-medium text-text-secondary"
@@ -427,7 +427,7 @@ export function RecurringRuleSheet({
             id="recurring-category"
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
-            className="min-h-12 w-full rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
           >
             <option value="">{t("noCategoryOption")}</option>
             {expenseCategories.map((category) => (

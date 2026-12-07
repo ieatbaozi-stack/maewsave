@@ -38,6 +38,11 @@ describe("MiniSummaryWidget upcoming manual bills alert", () => {
 
     expect(html).not.toContain('href="/bills"');
     expect(html).not.toContain(enMessages.ledger.viewBillsLink);
+    expect(html).toContain("grid min-w-0 grid-cols-2 gap-3 border-t border-border-subtle pt-3 sm:grid-cols-3");
+    expect(html).not.toContain("radial-gradient");
+    expect(html).not.toContain("backdrop-blur");
+    expect(html).not.toMatch(/<p class="[^"]*truncate[^"]*"[^>]*>฿5,000\.00<\/p>/);
+    expect(html).not.toMatch(/<p class="[^"]*truncate[^"]*"[^>]*>\+฿3,800\.00<\/p>/);
   });
 
   it("renders overdue and upcoming manual bills alert with link to /bills", () => {

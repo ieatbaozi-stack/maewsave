@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +8,7 @@ import {
   BottomSheet,
   computeBottomSheetViewportBounds,
   computeScrollContainerDelta,
+  computeVerticalDragOffset,
   getClientHydratedSnapshot,
   getServerHydratedSnapshot,
   restoreIosScrollLock,
@@ -182,6 +185,49 @@ describe("src/components/ui/bottom-sheet", () => {
       expect(
         computeScrollContainerDelta(container, { top: 96, bottom: 144 }),
       ).toBe(-16);
+    });
+  });
+
+  describe("computeVerticalDragOffset", () => {
+    it("returns downward vertical drag offset capped at maxDragPx when vertical movement dominates", () => {
+      expect(computeVerticalDragOffset(0, 60)).toBe(60);
+      expect(computeVerticalDragOffset(24, 90)).toBe(90);
+      expect(computeVerticalDragOffset(-40, 40)).toBe(40);
+      expect(computeVerticalDragOffset(10, 400)).toBe(240);
+      expect(computeVerticalDragOffset(5, 180, 120)).toBe(120);
+    });
+
+    it("returns 0 when horizontal movement exceeds vertical movement or drag is upward/zero", () => {
+      expect(computeVerticalDragOffset(45, 20)).toBe(0);
+      expect(computeVerticalDragOffset(-45, 20)).toBe(0);
+      expect(computeVerticalDragOffset(0, 0)).toBe(0);
+      expect(computeVerticalDragOffset(0, -35)).toBe(0);
+      expect(computeVerticalDragOffset(-10, -25)).toBe(0);
+    });
+
+    it("returns 0 for non-finite inputs or non-positive maxDragPx", () => {
+      expect(computeVerticalDragOffset(Number.NaN, 50)).toBe(0);
+      expect(computeVerticalDragOffset(0, Number.POSITIVE_INFINITY)).toBe(0);
+      expect(computeVerticalDragOffset(0, 50, 0)).toBe(0);
+      expect(computeVerticalDragOffset(0, 50, -10)).toBe(0);
+    });
+  });
+
+  describe("horizontal scroll lock & vertical reset invariants", () => {
+    it("locks sheet frame and scroll body against horizontal overflow and resets scroll position on open", () => {
+      const source = readFileSync(
+        resolve(__dirname, "../bottom-sheet.tsx"),
+        "utf8",
+      );
+
+      expect(source).toContain("overflow-hidden");
+      expect(source).toContain("min-w-0");
+      expect(source).toContain(
+        "min-w-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain overscroll-x-none touch-pan-y",
+      );
+      expect(source).toContain("scrollBodyRef.current.scrollTop = 0;");
+      expect(source).toContain("scrollBodyRef.current.scrollLeft = 0;");
+      expect(source).toContain("event.currentTarget.scrollLeft = 0;");
     });
   });
 });

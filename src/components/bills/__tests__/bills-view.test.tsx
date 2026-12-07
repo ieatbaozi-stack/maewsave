@@ -153,6 +153,8 @@ describe("BillsView and RecurringRuleSheet", () => {
 
     expect(html).toContain(enMessages.bills.manualSectionTitle);
     expect(html).toContain(enMessages.bills.autoSectionTitle);
+    expect(html).toContain("flex flex-wrap gap-2");
+    expect(html).toContain("min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium");
     expect(html).toContain("Home Internet");
     expect(html).toContain("Overdue (3d)");
     expect(html).toContain("฿599.00");
@@ -178,5 +180,6 @@ describe("BillsView and RecurringRuleSheet", () => {
     );
     expect(sheetSource).toContain("nonRetroactiveHint");
     expect(sheetSource).toContain("<BottomSheet");
+    expect(sheetSource).toContain("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2");
   });
 });

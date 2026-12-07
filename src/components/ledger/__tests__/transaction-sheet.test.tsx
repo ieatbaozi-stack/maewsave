@@ -112,8 +112,12 @@ describe("TransactionSheet REFUND support", () => {
       </NextIntlClientProvider>,
     );
 
-    expect(enHtml).toContain("grid-cols-2 gap-2 sm:grid-cols-4");
-    expect(enHtml).toContain("min-h-11");
+    expect(enHtml).toContain("grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4");
+    expect(enHtml).toContain("min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug");
+    expect(enHtml).toContain("min-w-0 space-y-3");
+    expect(enHtml).toMatch(
+      /id="tx-date"[^>]*class="[^"]*min-w-0 max-w-full appearance-none[^"]*text-base tabular-nums/,
+    );
     expect(enHtml).toContain(enMessages.ledger.typeRefund);
     expect(enHtml).toContain(enMessages.ledger.refundCategoryHint);
     expect(enHtml).toContain("Food &amp; Drink");

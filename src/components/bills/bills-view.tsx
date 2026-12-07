@@ -256,9 +256,9 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-semibold text-text-primary">
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h1 className="min-w-0 text-[22px] font-semibold text-text-primary">
           {t("pageTitle")}
         </h1>
 
@@ -323,7 +323,7 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
       )}
 
       {overview.rules.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-wrap gap-2">
           {(
             [
               { value: "ALL", label: t("filterAll") },
@@ -338,7 +338,7 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setFilter(option.value)}
-                className={`min-h-11 rounded-xl px-2 text-[13px] font-medium transition-colors ${
+                className={`min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors ${
                   selected
                     ? "bg-brand-accent text-brand-accent-fg"
                     : "border border-border-subtle bg-surface text-text-secondary hover:text-text-primary"
@@ -474,11 +474,11 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                   return (
                     <li
                       key={rule.id}
-                      className={`space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 ${
+                      className={`min-w-0 space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 ${
                         rule.isActive ? "" : "opacity-75"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
@@ -500,8 +500,8 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
-                        <span className="truncate">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
+                        <span className="min-w-0 truncate">
                           {[
                             wallet?.alias ?? "—",
                             walletArchived ? t("archivedWalletBadge") : null,
@@ -577,11 +577,11 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                   return (
                     <li
                       key={rule.id}
-                      className={`space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 ${
+                      className={`min-w-0 space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 ${
                         rule.isActive ? "" : "opacity-75"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
@@ -609,8 +609,8 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
-                        <span className="truncate">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
+                        <span className="min-w-0 truncate">
                           {[
                             wallet?.alias ?? "—",
                             walletArchived ? t("archivedWalletBadge") : null,
