@@ -16,6 +16,7 @@ import { QUICK_ADD_EVENT } from "@/components/layout/app-shell";
 import { MiniSummaryWidget } from "@/components/ledger/mini-summary-widget";
 import { QuickInputBar } from "@/components/ledger/quick-input-bar";
 import {
+  getCategoryTypeForTransaction,
   TransactionSheet,
   type TransactionDraftInput,
 } from "@/components/ledger/transaction-sheet";
@@ -50,6 +51,39 @@ interface LedgerToast {
   transaction: SerializedTransaction | null;
   canUndo: boolean;
   canEdit: boolean;
+}
+
+export interface TransactionDateGroup {
+  date: string;
+  items: SerializedTransaction[];
+  dailyExpenseSatang: number;
+}
+
+export function groupTransactionsByDate(
+  transactions: readonly SerializedTransaction[],
+): TransactionDateGroup[] {
+  const groups: TransactionDateGroup[] = [];
+
+  for (const tx of transactions) {
+    const last = groups[groups.length - 1];
+    const expenseContribution =
+      tx.type === "EXPENSE"
+        ? tx.amountSatang
+        : tx.type === "REFUND"
+          ? -tx.amountSatang
+          : 0;
+    if (last && last.date === tx.transactionDate) {
+      last.items.push(tx);
+      last.dailyExpenseSatang += expenseContribution;
+    } else {
+      groups.push({
+        date: tx.transactionDate,
+        items: [tx],
+        dailyExpenseSatang: expenseContribution,
+      });
+    }
+  }
+  return groups;
 }
 
 let tempIdCounter = 0;
@@ -168,12 +202,13 @@ export function LedgerView({
       hasValidMerchant &&
       hasValidDate
     ) {
+      const expectedCatType = getCategoryTypeForTransaction(draft.type);
       const validCategoryId =
-        draft.type === "TRANSFER"
+        expectedCatType === null
           ? null
           : draft.categoryId &&
               overview.categories.some(
-                (c) => c.id === draft.categoryId && c.type === draft.type,
+                (c) => c.id === draft.categoryId && c.type === expectedCatType,
               )
             ? draft.categoryId
             : null;
@@ -724,29 +759,10 @@ export function LedgerView({
     });
   }, [overview.transactions, typeFilter, walletFilter]);
 
-  const groupedByDate = useMemo(() => {
-    const groups: {
-      date: string;
-      items: SerializedTransaction[];
-      dailyExpenseSatang: number;
-    }[] = [];
-
-    for (const tx of filteredTransactions) {
-      const last = groups[groups.length - 1];
-      const expenseContribution = tx.type === "EXPENSE" ? tx.amountSatang : 0;
-      if (last && last.date === tx.transactionDate) {
-        last.items.push(tx);
-        last.dailyExpenseSatang += expenseContribution;
-      } else {
-        groups.push({
-          date: tx.transactionDate,
-          items: [tx],
-          dailyExpenseSatang: expenseContribution,
-        });
-      }
-    }
-    return groups;
-  }, [filteredTransactions]);
+  const groupedByDate = useMemo(
+    () => groupTransactionsByDate(filteredTransactions),
+    [filteredTransactions],
+  );
 
   const hasActiveFilters = typeFilter !== "ALL" || walletFilter !== "ALL";
 
@@ -831,12 +847,13 @@ export function LedgerView({
 
       {overview.wallets.length > 0 && (
         <section className="space-y-3">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {(
               [
                 { value: "ALL", label: t("filterAll") },
                 { value: "EXPENSE", label: t("filterExpense") },
                 { value: "INCOME", label: t("filterIncome") },
+                { value: "REFUND", label: t("filterRefund") },
                 { value: "TRANSFER", label: t("filterTransfer") },
               ] as const
             ).map((option) => {
@@ -964,7 +981,7 @@ export function LedgerView({
                       </h2>
                       {group.dailyExpenseSatang > 0 && (
                         <span className="text-[13px] font-medium tabular-nums text-text-secondary">
-                          -{formatSatang(group.dailyExpenseSatang)}
+                          {`-${formatSatang(group.dailyExpenseSatang)}`}
                         </span>
                       )}
                     </div>
@@ -990,14 +1007,14 @@ export function LedgerView({
                                 .join(" · ");
 
                         const amountColorClass =
-                          tx.type === "INCOME"
+                          tx.type === "INCOME" || tx.type === "REFUND"
                             ? "text-status-income"
                             : tx.type === "EXPENSE"
                               ? "text-status-expense"
                               : "text-status-transfer";
 
                         const formattedAmount =
-                          tx.type === "INCOME"
+                          tx.type === "INCOME" || tx.type === "REFUND"
                             ? `+${formatSatang(tx.amountSatang)}`
                             : tx.type === "EXPENSE"
                               ? `-${formatSatang(tx.amountSatang)}`
@@ -1027,9 +1044,16 @@ export function LedgerView({
                                   )}
                                 </div>
                                 <div className="min-w-0 space-y-1">
-                                  <p className="truncate text-[15px] font-medium text-text-primary">
-                                    {tx.merchant}
-                                  </p>
+                                  <div className="flex items-center gap-2">
+                                    <p className="truncate text-[15px] font-medium text-text-primary">
+                                      {tx.merchant}
+                                    </p>
+                                    {tx.type === "REFUND" && (
+                                      <span className="shrink-0 rounded-lg bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
+                                        {t("refundBadge")}
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="truncate text-[13px] text-text-secondary">
                                     {subtitle}
                                     {tx.note ? ` · ${tx.note}` : ""}
