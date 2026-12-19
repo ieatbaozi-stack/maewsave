@@ -298,6 +298,13 @@
   },
   "bills": {
     "pageTitle": "Recurring Bills",
+    "monthlyBurnLabel": "Monthly recurring burn",
+    "monthlyBurnActiveOnly": "{active} active",
+    "monthlyBurnActiveAndPaused": "{active} active · {paused} paused",
+    "monthlyBurnYearlyHint": "Includes yearly bills averaged monthly",
+    "monthlyBurnManualLabel": "Manual pay",
+    "monthlyBurnAutoLabel": "Auto-charge",
+    "monthlyBurnRuleCount": "{count} bill(s)",
     "addButton": "Add bill",
     "addFirstButton": "Add recurring bill",
     "refreshButton": "Refresh",

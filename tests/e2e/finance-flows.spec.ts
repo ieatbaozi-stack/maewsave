@@ -442,6 +442,11 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
     const initialRemaining = Number(beforeMatch?.[1] ?? "0");
     expect(initialRemaining).toBeGreaterThanOrEqual(1);
 
+    const saveAndNextPatchPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/transactions/") &&
+        res.request().method() === "PATCH",
+    );
     await txDialog
       .locator('#tx-category [role="radio"]', { hasText: "Food" })
       .click();
@@ -453,6 +458,11 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
       "Uncat Latte",
     );
 
+    const finalPatchPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/transactions/") &&
+        res.request().method() === "PATCH",
+    );
     if (initialRemaining > 1) {
       await expect(
         txDialog.getByRole("button", {
@@ -472,6 +482,12 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
 
     await expect(txDialog).toBeHidden();
     await expect(page.getByText("Transaction updated")).toBeVisible();
+    const [firstPatchRes, finalPatchRes] = await Promise.all([
+      saveAndNextPatchPromise,
+      finalPatchPromise,
+    ]);
+    expect(firstPatchRes.ok()).toBe(true);
+    expect(finalPatchRes.ok()).toBe(true);
 
     // Reload and confirm DB persistence for Uncat Latte
     await page.reload({ waitUntil: "networkidle" });
@@ -480,5 +496,89 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
     await expect(latteRow).toBeVisible();
     await expect(latteRow).toContainText("Food");
     await expect(latteRow).not.toContainText("Needs category");
+  });
+
+  test("6. Bills Monthly Recurring Burn Summary Card and elevated 1-tap RecurringRuleSheet on iPhone 15", async ({
+    page,
+    baseURL,
+  }) => {
+    const resolvedBaseUrl = baseURL ?? "http://localhost:3098";
+    await injectAuthenticatedCookies(
+      page.context(),
+      resolvedBaseUrl,
+      fixture.sessionToken,
+    );
+
+    await page.goto("/bills", { waitUntil: "networkidle" });
+
+    const overflowCheck = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflowCheck.scrollWidth).toBeLessThanOrEqual(overflowCheck.innerWidth);
+
+    await page.getByRole("button", { name: "Add recurring bill" }).click();
+    const ruleDialog = page.getByRole("dialog");
+    await expect(ruleDialog).toBeVisible();
+
+    const amountInput = ruleDialog.locator("#recurring-amount");
+    const titleInput = ruleDialog.locator("#recurring-title");
+    const billingDayInput = ruleDialog.locator("#recurring-billing-day");
+
+    for (const inputLocator of [amountInput, titleInput, billingDayInput]) {
+      const fontSize = await inputLocator.evaluate((el) =>
+        Number.parseFloat(window.getComputedStyle(el).fontSize),
+      );
+      expect(fontSize).toBeGreaterThanOrEqual(16);
+    }
+
+    await amountInput.fill("1200.00");
+    await titleInput.fill("Cloud Backup");
+    await ruleDialog.getByRole("button", { name: "Auto-charge" }).click();
+    await ruleDialog.getByRole("button", { name: "Yearly" }).click();
+    await billingDayInput.fill("15");
+    await ruleDialog.locator("#recurring-billing-month").selectOption("6");
+
+    const cardWalletRadio = ruleDialog.locator(
+      `#recurring-wallet [data-wallet-id="${fixture.cardWalletId}"]`,
+    );
+    const walletBox = await cardWalletRadio.boundingBox();
+    expect(walletBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await cardWalletRadio.click();
+    await expect(cardWalletRadio).toHaveAttribute("aria-checked", "true");
+
+    const foodCategoryRadio = ruleDialog.locator(
+      '#recurring-category [role="radio"]',
+      { hasText: "Food" },
+    );
+    const categoryBox = await foodCategoryRadio.boundingBox();
+    expect(categoryBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await foodCategoryRadio.click();
+    await expect(foodCategoryRadio).toHaveAttribute("aria-checked", "true");
+
+    const createRulePromise = page.waitForResponse(
+      (res) =>
+        res.url().endsWith("/api/recurring") &&
+        res.request().method() === "POST",
+    );
+    await ruleDialog.getByRole("button", { name: "Save" }).click();
+    const createRuleRes = await createRulePromise;
+    expect(createRuleRes.status()).toBe(201);
+
+    await expect(ruleDialog).toBeHidden();
+    await expect(page.getByText("Recurring bill added")).toBeVisible();
+
+    const burnCard = page.locator('section[aria-label="Monthly recurring burn"]');
+    await expect(burnCard).toBeVisible();
+    await expect(burnCard).toContainText("฿100.00");
+    await expect(burnCard).toContainText("1 active");
+    await expect(burnCard).toContainText("Includes yearly bills averaged monthly");
+    await expect(burnCard).toContainText("฿0.00");
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(
+      page.locator('section[aria-label="Monthly recurring burn"]'),
+    ).toContainText("฿100.00");
+    await expect(page.getByText("Cloud Backup")).toBeVisible();
   });
 });

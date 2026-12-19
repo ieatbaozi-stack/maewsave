@@ -1,11 +1,23 @@
 "use client";
 
-import { Info, Trash2 } from "lucide-react";
+import {
+  CreditCard,
+  Info,
+  Landmark,
+  Smartphone,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { sanitizeDayDigitsInput } from "@/components/settings/wallets-manager";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { CategoryIcon } from "@/components/ui/category-icon";
 import { SelectField } from "@/components/ui/form-fields";
+import {
+  getActiveRadioIndex,
+  handleRadioGroupKeyDown,
+} from "@/components/ui/radio-group-keyboard";
 import type {
   RecurringActionType,
   RecurringFrequency,
@@ -47,6 +59,22 @@ const MONTH_LABELS: Record<"th" | "en", readonly string[]> = {
     "12 · December",
   ],
 };
+
+function WalletTypeIcon({
+  type,
+  className = "h-4 w-4 shrink-0",
+}: {
+  type: SerializedWallet["type"];
+  className?: string;
+}) {
+  if (type === "CREDIT_CARD") {
+    return <CreditCard className={className} aria-hidden="true" />;
+  }
+  if (type === "EWALLET") {
+    return <Smartphone className={className} aria-hidden="true" />;
+  }
+  return <Landmark className={className} aria-hidden="true" />;
+}
 
 interface RecurringRuleSheetProps {
   open: boolean;
@@ -99,7 +127,12 @@ export function RecurringRuleSheet({
   const [walletId, setWalletId] = useState(
     editingRule?.walletId ?? defaultWalletId,
   );
-  const [categoryId, setCategoryId] = useState(editingRule?.categoryId ?? "");
+  const initialCategoryId =
+    editingRule?.categoryId &&
+    expenseCategories.some((c) => c.id === editingRule.categoryId)
+      ? editingRule.categoryId
+      : "";
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [isActive, setIsActive] = useState(editingRule?.isActive ?? true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -107,6 +140,14 @@ export function RecurringRuleSheet({
   const [formError, setFormError] = useState<string | null>(null);
 
   const monthOptions = MONTH_LABELS[locale];
+  const activeWalletIndex = getActiveRadioIndex(
+    selectableWallets.map((w) => w.id),
+    walletId,
+  );
+  const activeCategoryIndex = getActiveRadioIndex(
+    ["", ...expenseCategories.map((c) => c.id)],
+    categoryId,
+  );
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -237,26 +278,34 @@ export function RecurringRuleSheet({
           </div>
         )}
 
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-1.5 rounded-2xl border border-border-subtle bg-elevated px-4 py-3">
           <label
             htmlFor="recurring-amount"
-            className="block text-[13px] font-medium text-text-secondary"
+            className="block text-[12px] font-semibold uppercase tracking-wider text-text-secondary"
           >
             {t("amountLabel")}
           </label>
-          <input
-            id="recurring-amount"
-            type="text"
-            inputMode="decimal"
-            required
-            value={amountInput}
-            onChange={(event) => setAmountInput(event.target.value)}
-            placeholder={t("amountPlaceholder")}
-            className="min-h-14 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
-          />
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-[24px] font-bold tabular-nums text-text-primary"
+            >
+              ฿
+            </span>
+            <input
+              id="recurring-amount"
+              type="text"
+              inputMode="decimal"
+              required
+              value={amountInput}
+              onChange={(event) => setAmountInput(event.target.value)}
+              placeholder={t("amountPlaceholder")}
+              className="min-h-12 w-full min-w-0 rounded-lg bg-transparent text-[28px] font-bold leading-tight tabular-nums text-text-primary placeholder:text-text-muted"
+            />
+          </div>
         </div>
 
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-1.5">
           <label
             htmlFor="recurring-title"
             className="block text-[13px] font-medium text-text-secondary"
@@ -271,7 +320,7 @@ export function RecurringRuleSheet({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t("titlePlaceholder")}
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+            className="h-12 min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 py-2.5 text-base text-text-primary placeholder:text-text-muted"
           />
         </div>
 
@@ -279,30 +328,32 @@ export function RecurringRuleSheet({
           <p className="text-[13px] font-medium text-text-secondary">
             {t("actionTypeLabel")}
           </p>
-          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-            {(
-              [
-                { value: "MANUAL_PAY", label: t("actionManualPay") },
-                { value: "AUTO_CHARGE", label: t("actionAutoCharge") },
-              ] as const
-            ).map((option) => {
-              const selected = actionType === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setActionType(option.value)}
-                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
-                    selected
-                      ? "bg-brand-accent text-brand-accent-fg"
-                      : "bg-elevated text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+          <div className="min-w-0 rounded-2xl border border-border-subtle bg-elevated p-1.5">
+            <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {(
+                [
+                  { value: "MANUAL_PAY", label: t("actionManualPay") },
+                  { value: "AUTO_CHARGE", label: t("actionAutoCharge") },
+                ] as const
+              ).map((option) => {
+                const selected = actionType === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setActionType(option.value)}
+                    className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
+                      selected
+                        ? "bg-brand-accent text-brand-accent-fg"
+                        : "bg-transparent text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -310,30 +361,32 @@ export function RecurringRuleSheet({
           <p className="text-[13px] font-medium text-text-secondary">
             {t("frequencyLabel")}
           </p>
-          <div className="grid min-w-0 grid-cols-2 gap-2">
-            {(
-              [
-                { value: "MONTHLY", label: t("frequencyMonthly") },
-                { value: "YEARLY", label: t("frequencyYearly") },
-              ] as const
-            ).map((option) => {
-              const selected = frequency === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setFrequency(option.value)}
-                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
-                    selected
-                      ? "bg-brand-accent text-brand-accent-fg"
-                      : "bg-elevated text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+          <div className="min-w-0 rounded-2xl border border-border-subtle bg-elevated p-1.5">
+            <div className="grid min-w-0 grid-cols-2 gap-1.5">
+              {(
+                [
+                  { value: "MONTHLY", label: t("frequencyMonthly") },
+                  { value: "YEARLY", label: t("frequencyYearly") },
+                ] as const
+              ).map((option) => {
+                const selected = frequency === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setFrequency(option.value)}
+                    className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
+                      selected
+                        ? "bg-brand-accent text-brand-accent-fg"
+                        : "bg-transparent text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -342,7 +395,7 @@ export function RecurringRuleSheet({
             frequency === "YEARLY" ? "grid-cols-2" : "grid-cols-1"
           }`}
         >
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="recurring-billing-day"
               className="block text-[13px] font-medium text-text-secondary"
@@ -361,12 +414,12 @@ export function RecurringRuleSheet({
                 setBillingDayInput(sanitizeDayDigitsInput(event.target.value))
               }
               placeholder={t("billingDayPlaceholder")}
-              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary placeholder:text-text-muted"
+              className="h-12 min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 py-2.5 text-base tabular-nums text-text-primary placeholder:text-text-muted"
             />
           </div>
 
           {frequency === "YEARLY" && (
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="recurring-billing-month"
                 className="block text-[13px] font-medium text-text-secondary"
@@ -392,49 +445,133 @@ export function RecurringRuleSheet({
         </div>
 
         <div className="min-w-0 space-y-2">
-          <label
-            htmlFor="recurring-wallet"
-            className="block text-[13px] font-medium text-text-secondary"
+          <p
+            id="recurring-wallet-label"
+            className="text-[13px] font-medium text-text-secondary"
           >
             {t("walletLabel")}
-          </label>
-          <SelectField
-            id="recurring-wallet"
-            value={walletId}
-            onChange={(event) => setWalletId(event.target.value)}
-          >
-            {selectableWallets.length === 0 ? (
-              <option value="">{t("selectWalletPlaceholder")}</option>
-            ) : (
-              selectableWallets.map((wallet) => (
-                <option key={wallet.id} value={wallet.id}>
-                  {wallet.alias}
-                  {!wallet.isActive ? ` (${t("archivedWalletBadge")})` : ""}
-                </option>
-              ))
-            )}
-          </SelectField>
+          </p>
+          {selectableWallets.length === 0 ? (
+            <div className="rounded-xl border border-border-subtle bg-elevated px-4 py-3 text-[14px] text-text-muted">
+              {t("selectWalletPlaceholder")}
+            </div>
+          ) : (
+            <div
+              id="recurring-wallet"
+              role="radiogroup"
+              aria-labelledby="recurring-wallet-label"
+              onKeyDown={(event) =>
+                handleRadioGroupKeyDown(event, walletId, setWalletId)
+              }
+              className="grid min-w-0 grid-cols-2 gap-2"
+            >
+              {selectableWallets.map((wallet, index) => {
+                const selected = walletId === wallet.id;
+                return (
+                  <button
+                    key={wallet.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    tabIndex={index === activeWalletIndex ? 0 : -1}
+                    data-radio-value={wallet.id}
+                    data-wallet-id={wallet.id}
+                    onClick={() => setWalletId(wallet.id)}
+                    className={`flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] font-medium transition-colors ${
+                      selected
+                        ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                        : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <WalletTypeIcon
+                      type={wallet.type}
+                      className={`h-4 w-4 shrink-0 ${
+                        selected ? "text-brand-accent" : "text-text-secondary"
+                      }`}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{wallet.alias}</span>
+                      {!wallet.isActive && (
+                        <span className="truncate text-[11px] font-normal text-text-muted">
+                          {t("archivedWalletBadge")}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="min-w-0 space-y-2">
-          <label
-            htmlFor="recurring-category"
-            className="block text-[13px] font-medium text-text-secondary"
+          <p
+            id="recurring-category-label"
+            className="text-[13px] font-medium text-text-secondary"
           >
             {t("categoryLabel")} ({tCommon("optional")})
-          </label>
-          <SelectField
+          </p>
+          <div
             id="recurring-category"
-            value={categoryId}
-            onChange={(event) => setCategoryId(event.target.value)}
+            role="radiogroup"
+            aria-labelledby="recurring-category-label"
+            onKeyDown={(event) =>
+              handleRadioGroupKeyDown(event, categoryId, setCategoryId)
+            }
+            className="flex min-w-0 flex-wrap gap-2"
           >
-            <option value="">{t("noCategoryOption")}</option>
-            {expenseCategories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </SelectField>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={categoryId === ""}
+              tabIndex={activeCategoryIndex === 0 ? 0 : -1}
+              data-radio-value=""
+              data-category-id=""
+              onClick={() => setCategoryId("")}
+              className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
+                categoryId === ""
+                  ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                  : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              <Tag
+                className={`h-4 w-4 shrink-0 ${
+                  categoryId === "" ? "text-brand-accent" : "text-text-secondary"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{t("noCategoryOption")}</span>
+            </button>
+
+            {expenseCategories.map((category, index) => {
+              const selected = categoryId === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  tabIndex={index + 1 === activeCategoryIndex ? 0 : -1}
+                  data-radio-value={category.id}
+                  data-category-id={category.id}
+                  onClick={() => setCategoryId(category.id)}
+                  className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
+                    selected
+                      ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                      : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <CategoryIcon
+                    icon={category.icon}
+                    className={`h-4 w-4 shrink-0 ${
+                      selected ? "text-brand-accent" : "text-text-secondary"
+                    }`}
+                  />
+                  <span className="truncate">{category.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {editingRule && (

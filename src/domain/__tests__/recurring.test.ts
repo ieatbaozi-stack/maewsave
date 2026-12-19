@@ -4,7 +4,9 @@ import {
   classifyManualBillStatus,
   computeInitialNextRunDate,
   diffIsoDays,
+  prorateYearlyToMonthlySatang,
   shouldSendManualReminder,
+  summarizeRecurringMonthlyBurn,
   summarizeUpcomingManualBills,
 } from "../recurring";
 
@@ -379,6 +381,276 @@ describe("src/domain/recurring", () => {
           status: "UPCOMING",
         },
       ]);
+    });
+  });
+
+  describe("prorateYearlyToMonthlySatang", () => {
+    it("handles zero and exact multiples of 12 satang", () => {
+      expect(prorateYearlyToMonthlySatang(0)).toBe(0);
+      expect(prorateYearlyToMonthlySatang(12)).toBe(1);
+      expect(prorateYearlyToMonthlySatang(120_000)).toBe(10_000);
+      expect(prorateYearlyToMonthlySatang(1_200_000)).toBe(100_000);
+    });
+
+    it("applies exact BigInt half-up integer rounding without floats", () => {
+      expect(prorateYearlyToMonthlySatang(5)).toBe(0);
+      expect(prorateYearlyToMonthlySatang(6)).toBe(1);
+      expect(prorateYearlyToMonthlySatang(17)).toBe(1);
+      expect(prorateYearlyToMonthlySatang(18)).toBe(2);
+      expect(prorateYearlyToMonthlySatang(9_900)).toBe(825);
+      expect(prorateYearlyToMonthlySatang(10_000)).toBe(833);
+      expect(prorateYearlyToMonthlySatang(10_100)).toBe(842);
+      expect(prorateYearlyToMonthlySatang(19_900)).toBe(1_658);
+    });
+
+    it("handles large BigInt-safe integer satang values accurately", () => {
+      expect(prorateYearlyToMonthlySatang(120_000_000_000)).toBe(10_000_000_000);
+      // (9_007_199_254_740_991 + 6) / 12 = 750_599_937_895_083 (exact BigInt integer floor)
+      expect(prorateYearlyToMonthlySatang(Number.MAX_SAFE_INTEGER)).toBe(
+        750_599_937_895_083,
+      );
+    });
+
+    it("throws RangeError on negative, non-integer, non-finite, or unsafe inputs", () => {
+      expect(() => prorateYearlyToMonthlySatang(-1)).toThrow(RangeError);
+      expect(() => prorateYearlyToMonthlySatang(-1_200)).toThrow(RangeError);
+      expect(() => prorateYearlyToMonthlySatang(12.5)).toThrow(RangeError);
+      expect(() => prorateYearlyToMonthlySatang(Number.NaN)).toThrow(RangeError);
+      expect(() => prorateYearlyToMonthlySatang(Number.POSITIVE_INFINITY)).toThrow(
+        RangeError,
+      );
+      expect(() => prorateYearlyToMonthlySatang(Number.NEGATIVE_INFINITY)).toThrow(
+        RangeError,
+      );
+      expect(() =>
+        prorateYearlyToMonthlySatang(Number.MAX_SAFE_INTEGER + 1),
+      ).toThrow(RangeError);
+    });
+  });
+
+  describe("summarizeRecurringMonthlyBurn", () => {
+    it("returns all zeros for an empty rule list", () => {
+      expect(summarizeRecurringMonthlyBurn([])).toEqual({
+        totalMonthlyEquivalentSatang: 0,
+        manualMonthlyEquivalentSatang: 0,
+        autoMonthlyEquivalentSatang: 0,
+        activeCount: 0,
+        pausedCount: 0,
+        activeManualCount: 0,
+        activeAutoCount: 0,
+        activeYearlyCount: 0,
+      });
+    });
+
+    it("summarizes mixed active MONTHLY and YEARLY rules across MANUAL_PAY and AUTO_CHARGE", () => {
+      const summary = summarizeRecurringMonthlyBurn([
+        {
+          amountSatang: 1_200_000, // 12,000.00 THB monthly manual
+          frequency: "MONTHLY",
+          actionType: "MANUAL_PAY",
+          isActive: true,
+        },
+        {
+          amountSatang: 10_000, // 100.00 THB yearly manual -> 833 satang/mo
+          frequency: "YEARLY",
+          actionType: "MANUAL_PAY",
+          isActive: true,
+        },
+        {
+          amountSatang: 39_900, // 399.00 THB monthly auto
+          frequency: "MONTHLY",
+          actionType: "AUTO_CHARGE",
+          isActive: true,
+        },
+        {
+          amountSatang: 19_900, // 199.00 THB yearly auto -> 1,658 satang/mo
+          frequency: "YEARLY",
+          actionType: "AUTO_CHARGE",
+          isActive: true,
+        },
+      ]);
+
+      expect(summary).toEqual({
+        totalMonthlyEquivalentSatang: 1_242_391,
+        manualMonthlyEquivalentSatang: 1_200_833,
+        autoMonthlyEquivalentSatang: 41_558,
+        activeCount: 4,
+        pausedCount: 0,
+        activeManualCount: 2,
+        activeAutoCount: 2,
+        activeYearlyCount: 2,
+      });
+      expect(summary.totalMonthlyEquivalentSatang).toBe(
+        summary.manualMonthlyEquivalentSatang + summary.autoMonthlyEquivalentSatang,
+      );
+    });
+
+    it("excludes paused rules from monetary totals and active counts while counting pausedCount", () => {
+      const summary = summarizeRecurringMonthlyBurn([
+        {
+          amountSatang: 50_000,
+          frequency: "MONTHLY",
+          actionType: "MANUAL_PAY",
+          isActive: true,
+        },
+        {
+          amountSatang: 1_200_000,
+          frequency: "YEARLY",
+          actionType: "MANUAL_PAY",
+          isActive: false,
+        },
+        {
+          amountSatang: 29_900,
+          frequency: "MONTHLY",
+          actionType: "AUTO_CHARGE",
+          isActive: false,
+        },
+        {
+          amountSatang: 0,
+          frequency: "MONTHLY",
+          actionType: "AUTO_CHARGE",
+          isActive: true,
+        },
+      ]);
+
+      expect(summary).toEqual({
+        totalMonthlyEquivalentSatang: 50_000,
+        manualMonthlyEquivalentSatang: 50_000,
+        autoMonthlyEquivalentSatang: 0,
+        activeCount: 2,
+        pausedCount: 2,
+        activeManualCount: 1,
+        activeAutoCount: 1,
+        activeYearlyCount: 0,
+      });
+      expect(summary.totalMonthlyEquivalentSatang).toBe(
+        summary.manualMonthlyEquivalentSatang + summary.autoMonthlyEquivalentSatang,
+      );
+    });
+
+    it("guarantees exact visual reconciliation across odd yearly prorations", () => {
+      const summary = summarizeRecurringMonthlyBurn([
+        {
+          amountSatang: 6, // -> 1
+          frequency: "YEARLY",
+          actionType: "MANUAL_PAY",
+          isActive: true,
+        },
+        {
+          amountSatang: 10_100, // -> 842
+          frequency: "YEARLY",
+          actionType: "MANUAL_PAY",
+          isActive: true,
+        },
+        {
+          amountSatang: 5, // -> 0
+          frequency: "YEARLY",
+          actionType: "AUTO_CHARGE",
+          isActive: true,
+        },
+        {
+          amountSatang: 18, // -> 2
+          frequency: "YEARLY",
+          actionType: "AUTO_CHARGE",
+          isActive: true,
+        },
+      ]);
+
+      expect(summary.manualMonthlyEquivalentSatang).toBe(843);
+      expect(summary.autoMonthlyEquivalentSatang).toBe(2);
+      expect(summary.totalMonthlyEquivalentSatang).toBe(845);
+      expect(summary.totalMonthlyEquivalentSatang).toBe(
+        summary.manualMonthlyEquivalentSatang + summary.autoMonthlyEquivalentSatang,
+      );
+      expect(summary.activeYearlyCount).toBe(4);
+    });
+
+    it("throws RangeError on invalid amountSatang for both active and paused rules", () => {
+      const invalidAmounts = [
+        -1,
+        -10_000,
+        12.5,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.MAX_SAFE_INTEGER + 1,
+      ];
+
+      for (const amountSatang of invalidAmounts) {
+        expect(() =>
+          summarizeRecurringMonthlyBurn([
+            {
+              amountSatang,
+              frequency: "MONTHLY",
+              actionType: "MANUAL_PAY",
+              isActive: true,
+            },
+          ]),
+        ).toThrow(RangeError);
+
+        expect(() =>
+          summarizeRecurringMonthlyBurn([
+            {
+              amountSatang,
+              frequency: "YEARLY",
+              actionType: "AUTO_CHARGE",
+              isActive: false,
+            },
+          ]),
+        ).toThrow(RangeError);
+      }
+    });
+
+    it("throws RangeError if accumulated totals overflow Number.MAX_SAFE_INTEGER", () => {
+      expect(() =>
+        summarizeRecurringMonthlyBurn([
+          {
+            amountSatang: Number.MAX_SAFE_INTEGER,
+            frequency: "MONTHLY",
+            actionType: "MANUAL_PAY",
+            isActive: true,
+          },
+          {
+            amountSatang: 1,
+            frequency: "MONTHLY",
+            actionType: "MANUAL_PAY",
+            isActive: true,
+          },
+        ]),
+      ).toThrow(RangeError);
+
+      expect(() =>
+        summarizeRecurringMonthlyBurn([
+          {
+            amountSatang: Number.MAX_SAFE_INTEGER,
+            frequency: "MONTHLY",
+            actionType: "AUTO_CHARGE",
+            isActive: true,
+          },
+          {
+            amountSatang: 1,
+            frequency: "MONTHLY",
+            actionType: "AUTO_CHARGE",
+            isActive: true,
+          },
+        ]),
+      ).toThrow(RangeError);
+
+      expect(() =>
+        summarizeRecurringMonthlyBurn([
+          {
+            amountSatang: Number.MAX_SAFE_INTEGER,
+            frequency: "MONTHLY",
+            actionType: "MANUAL_PAY",
+            isActive: true,
+          },
+          {
+            amountSatang: 1,
+            frequency: "MONTHLY",
+            actionType: "AUTO_CHARGE",
+            isActive: true,
+          },
+        ]),
+      ).toThrow(RangeError);
     });
   });
 });

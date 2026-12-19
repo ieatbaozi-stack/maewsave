@@ -50,7 +50,39 @@ export interface UpcomingManualBillItem {
   status: ManualBillStatus;
 }
 
+export interface RecurringBurnRuleInput {
+  amountSatang: number;
+  frequency: RecurringFrequency;
+  actionType: RecurringActionType;
+  isActive: boolean;
+}
+
+export interface RecurringMonthlyBurnSummary {
+  totalMonthlyEquivalentSatang: number;
+  manualMonthlyEquivalentSatang: number;
+  autoMonthlyEquivalentSatang: number;
+  activeCount: number;
+  pausedCount: number;
+  activeManualCount: number;
+  activeAutoCount: number;
+  activeYearlyCount: number;
+}
+
 const MS_PER_DAY = 86_400_000;
+const MAX_SAFE_SATANG_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function assertNonNegativeSafeSatang(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a non-negative safe integer: ${value}`);
+  }
+}
+
+function toSafeSatangNumber(value: bigint, label: string): number {
+  if (value > MAX_SAFE_SATANG_BIGINT) {
+    throw new RangeError(`${label} exceeds Number.MAX_SAFE_INTEGER`);
+  }
+  return Number(value);
+}
 
 function assertValidSchedule(schedule: RecurringScheduleInput): void {
   if (
@@ -283,4 +315,83 @@ export function summarizeUpcomingManualBills(
   });
 
   return items;
+}
+
+/**
+ * Prorates a yearly satang amount to its monthly equivalent using exact BigInt
+ * half-up integer division (`(yearlySatang + 6) / 12`) with zero floating-point math.
+ */
+export function prorateYearlyToMonthlySatang(yearlySatang: number): number {
+  assertNonNegativeSafeSatang(yearlySatang, "yearlySatang");
+  return Number((BigInt(yearlySatang) + 6n) / 12n);
+}
+
+/**
+ * Summarizes monthly equivalent recurring burn across active rules using pure
+ * BigInt satang accumulation. Paused rules are excluded from monetary totals
+ * and active counts while still validated for non-negative safe integer satang.
+ */
+export function summarizeRecurringMonthlyBurn(
+  rules: readonly RecurringBurnRuleInput[],
+): RecurringMonthlyBurnSummary {
+  let manualTotal = 0n;
+  let autoTotal = 0n;
+  let activeCount = 0;
+  let pausedCount = 0;
+  let activeManualCount = 0;
+  let activeAutoCount = 0;
+  let activeYearlyCount = 0;
+
+  for (const rule of rules) {
+    assertNonNegativeSafeSatang(rule.amountSatang, "amountSatang");
+
+    if (!rule.isActive) {
+      pausedCount += 1;
+      continue;
+    }
+
+    activeCount += 1;
+
+    const monthlyEquivalent =
+      rule.frequency === "YEARLY"
+        ? BigInt(prorateYearlyToMonthlySatang(rule.amountSatang))
+        : BigInt(rule.amountSatang);
+
+    if (rule.frequency === "YEARLY") {
+      activeYearlyCount += 1;
+    }
+
+    if (rule.actionType === "MANUAL_PAY") {
+      activeManualCount += 1;
+      manualTotal += monthlyEquivalent;
+    } else {
+      activeAutoCount += 1;
+      autoTotal += monthlyEquivalent;
+    }
+  }
+
+  const totalBig = manualTotal + autoTotal;
+  const manualMonthlyEquivalentSatang = toSafeSatangNumber(
+    manualTotal,
+    "manualMonthlyEquivalentSatang",
+  );
+  const autoMonthlyEquivalentSatang = toSafeSatangNumber(
+    autoTotal,
+    "autoMonthlyEquivalentSatang",
+  );
+  const totalMonthlyEquivalentSatang = toSafeSatangNumber(
+    totalBig,
+    "totalMonthlyEquivalentSatang",
+  );
+
+  return {
+    totalMonthlyEquivalentSatang,
+    manualMonthlyEquivalentSatang,
+    autoMonthlyEquivalentSatang,
+    activeCount,
+    pausedCount,
+    activeManualCount,
+    activeAutoCount,
+    activeYearlyCount,
+  };
 }

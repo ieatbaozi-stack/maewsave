@@ -298,6 +298,13 @@
   },
   "bills": {
     "pageTitle": "เตือนบิลประจำ",
+    "monthlyBurnLabel": "ยอดบิลประจำเฉลี่ยต่อเดือน",
+    "monthlyBurnActiveOnly": "เปิดใช้งาน {active} รายการ",
+    "monthlyBurnActiveAndPaused": "เปิดใช้งาน {active} · หยุดชั่วคราว {paused}",
+    "monthlyBurnYearlyHint": "รวมบิลรายปีที่เฉลี่ยเป็นรายเดือนแล้ว",
+    "monthlyBurnManualLabel": "จ่ายเอง",
+    "monthlyBurnAutoLabel": "ตัดอัตโนมัติ",
+    "monthlyBurnRuleCount": "{count} รายการ",
     "addButton": "เพิ่มบิล",
     "addFirstButton": "เพิ่มบิลประจำแรก",
     "refreshButton": "รีเฟรช",

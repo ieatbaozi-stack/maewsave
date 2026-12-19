@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RecurringRuleSheet } from "@/components/bills/recurring-rule-sheet";
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
+import { CategoryIcon } from "@/components/ui/category-icon";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
 import type { RecurringActionType } from "@/db/finance-schema";
 import { formatShortTransactionDate } from "@/domain/billing-cycle";
@@ -26,6 +27,7 @@ import type {
 import { formatSatang } from "@/domain/money";
 import {
   classifyManualBillStatus,
+  summarizeRecurringMonthlyBurn,
   summarizeUpcomingManualBills,
 } from "@/domain/recurring";
 
@@ -149,6 +151,10 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
   );
   const autoRules = useMemo(
     () => overview.rules.filter((rule) => rule.actionType === "AUTO_CHARGE"),
+    [overview.rules],
+  );
+  const burnSummary = useMemo(
+    () => summarizeRecurringMonthlyBurn(overview.rules),
     [overview.rules],
   );
 
@@ -319,6 +325,74 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{tCommon("retry")}</span>
           </button>
+        </section>
+      )}
+
+      {overview.rules.length > 0 && (
+        <section
+          aria-label={t("monthlyBurnLabel")}
+          className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4"
+        >
+          <div className="space-y-1">
+            <p className="text-[13px] font-semibold uppercase tracking-wider text-text-secondary">
+              {t("monthlyBurnLabel")}
+            </p>
+            <p className="text-[32px] font-bold tracking-tight tabular-nums text-text-primary">
+              {formatSatang(burnSummary.totalMonthlyEquivalentSatang)}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-text-secondary">
+              <span className="tabular-nums">
+                {burnSummary.pausedCount > 0
+                  ? t("monthlyBurnActiveAndPaused", {
+                      active: burnSummary.activeCount,
+                      paused: burnSummary.pausedCount,
+                    })
+                  : t("monthlyBurnActiveOnly", {
+                      active: burnSummary.activeCount,
+                    })}
+              </span>
+              {burnSummary.activeYearlyCount > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-text-muted">
+                    ·
+                  </span>
+                  <span className="text-text-muted">
+                    {t("monthlyBurnYearlyHint")}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="grid min-w-0 grid-cols-2 gap-3 border-t border-border-subtle pt-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[12px] text-text-secondary">
+                {t("monthlyBurnManualLabel")}
+              </p>
+              <p className="text-[15px] font-semibold tabular-nums text-status-warning">
+                {formatSatang(burnSummary.manualMonthlyEquivalentSatang)}
+              </p>
+              <p className="text-[12px] tabular-nums text-text-muted">
+                {t("monthlyBurnRuleCount", {
+                  count: burnSummary.activeManualCount,
+                })}
+              </p>
+            </div>
+
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[12px] text-text-secondary">
+                {t("monthlyBurnAutoLabel")}
+              </p>
+              <p className="text-[15px] font-semibold tabular-nums text-brand-accent">
+                {formatSatang(burnSummary.autoMonthlyEquivalentSatang)}
+              </p>
+              <p className="text-[12px] tabular-nums text-text-muted">
+                {t("monthlyBurnRuleCount", {
+                  count: burnSummary.activeAutoCount,
+                })}
+              </p>
+            </div>
+          </div>
         </section>
       )}
 
@@ -501,15 +575,30 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                       </div>
 
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
-                        <span className="min-w-0 truncate">
-                          {[
-                            wallet?.alias ?? "—",
-                            walletArchived ? t("archivedWalletBadge") : null,
-                            category?.name ?? null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            {[
+                              wallet?.alias ?? "—",
+                              walletArchived ? t("archivedWalletBadge") : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                          {category && (
+                            <>
+                              <span aria-hidden="true" className="text-text-muted">
+                                ·
+                              </span>
+                              <span className="inline-flex min-w-0 items-center gap-1 rounded-lg bg-elevated px-2 py-0.5 text-[12px] font-medium text-text-secondary">
+                                <CategoryIcon
+                                  icon={category.icon}
+                                  className="h-3.5 w-3.5 shrink-0 text-text-secondary"
+                                />
+                                <span className="truncate">{category.name}</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
                         <span className="shrink-0 tabular-nums">
                           {t("nextDueLabel")}:{" "}
                           <strong className="font-medium text-text-primary">
@@ -610,15 +699,30 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
                       </div>
 
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[13px] text-text-secondary">
-                        <span className="min-w-0 truncate">
-                          {[
-                            wallet?.alias ?? "—",
-                            walletArchived ? t("archivedWalletBadge") : null,
-                            category?.name ?? null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            {[
+                              wallet?.alias ?? "—",
+                              walletArchived ? t("archivedWalletBadge") : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                          {category && (
+                            <>
+                              <span aria-hidden="true" className="text-text-muted">
+                                ·
+                              </span>
+                              <span className="inline-flex min-w-0 items-center gap-1 rounded-lg bg-elevated px-2 py-0.5 text-[12px] font-medium text-text-secondary">
+                                <CategoryIcon
+                                  icon={category.icon}
+                                  className="h-3.5 w-3.5 shrink-0 text-text-secondary"
+                                />
+                                <span className="truncate">{category.name}</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
                         <span className="shrink-0 tabular-nums">
                           {t("nextAutoChargeLabel")}:{" "}
                           <strong className="font-medium text-text-primary">
