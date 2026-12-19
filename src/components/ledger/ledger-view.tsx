@@ -615,9 +615,12 @@ export function LedgerView({
       if (wasUndone) {
         let deferredDeleteOk = false;
         try {
-          const delRes = await fetch(`/api/transactions/${created.id}`, {
-            method: "DELETE",
-          });
+          const delRes = await fetch(
+            `/api/transactions/${encodeURIComponent(created.id)}`,
+            {
+              method: "DELETE",
+            },
+          );
           deferredDeleteOk = delRes.ok;
         } catch {
           deferredDeleteOk = false;
@@ -755,11 +758,14 @@ export function LedgerView({
     }
 
     try {
-      const res = await fetch(`/api/transactions/${targetId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(
+        `/api/transactions/${encodeURIComponent(targetId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
 
       const isDeletedAfterPatch =
         deletedIdsRef.current.has(editingId) ||
@@ -883,9 +889,12 @@ export function LedgerView({
     });
 
     try {
-      const res = await fetch(`/api/transactions/${resolvedId}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/transactions/${encodeURIComponent(resolvedId)}`,
+        {
+          method: "DELETE",
+        },
+      );
       if (!res.ok) {
         deletedIdsRef.current.delete(tx.id);
         deletedIdsRef.current.delete(resolvedId);
@@ -1188,6 +1197,7 @@ export function LedgerView({
               type="text"
               inputMode="search"
               enterKeyHint="search"
+              maxLength={120}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               aria-label={t("searchLabel")}

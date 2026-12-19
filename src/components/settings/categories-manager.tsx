@@ -126,7 +126,7 @@ export function CategoriesManager({
 
     try {
       const url = editingCategory
-        ? `/api/categories/${editingCategory.id}`
+        ? `/api/categories/${encodeURIComponent(editingCategory.id)}`
         : "/api/categories";
       const method = editingCategory ? "PATCH" : "POST";
       const body = editingCategory
@@ -173,9 +173,12 @@ export function CategoriesManager({
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/categories/${category.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/categories/${encodeURIComponent(category.id)}`,
+        {
+          method: "DELETE",
+        },
+      );
 
       if (!res.ok) {
         setFormError(t("actionError"));

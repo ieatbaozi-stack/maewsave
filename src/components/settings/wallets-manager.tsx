@@ -162,7 +162,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
       };
 
       const url = editingWallet
-        ? `/api/wallets/${editingWallet.id}`
+        ? `/api/wallets/${encodeURIComponent(editingWallet.id)}`
         : "/api/wallets";
       const method = editingWallet ? "PATCH" : "POST";
 
@@ -203,7 +203,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/wallets/${wallet.id}`, {
+      const res = await fetch(`/api/wallets/${encodeURIComponent(wallet.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: !wallet.isActive }),
@@ -235,7 +235,7 @@ export function WalletsManager({ initialWallets }: WalletsManagerProps) {
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/wallets/${wallet.id}`, {
+      const res = await fetch(`/api/wallets/${encodeURIComponent(wallet.id)}`, {
         method: "DELETE",
       });
 

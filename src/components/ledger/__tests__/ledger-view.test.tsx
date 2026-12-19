@@ -732,6 +732,7 @@ describe("P4_7 Ledger search, unified category filter & triage queue helpers", (
     expect(defaultEnHtml).toContain('id="ledger-search"');
     expect(defaultEnHtml).toContain('inputMode="search"');
     expect(defaultEnHtml).toContain('enterKeyHint="search"');
+    expect(defaultEnHtml).toContain('maxLength="120"');
     expect(defaultEnHtml).toContain(`placeholder="${enMessages.ledger.searchPlaceholder}"`);
     expect(defaultEnHtml).toContain(`aria-label="${enMessages.ledger.searchLabel}"`);
     expect(defaultEnHtml).toContain("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2");

@@ -178,7 +178,10 @@ export function RecurringRuleSheet({
       return;
     }
 
-    if (frequency === "YEARLY" && (billingMonth < 1 || billingMonth > 12)) {
+    if (
+      frequency === "YEARLY" &&
+      (!Number.isInteger(billingMonth) || billingMonth < 1 || billingMonth > 12)
+    ) {
       setFormError(t("invalidBillingMonthError"));
       return;
     }
@@ -205,7 +208,7 @@ export function RecurringRuleSheet({
 
     try {
       const url = editingRule
-        ? `/api/recurring/${editingRule.id}`
+        ? `/api/recurring/${encodeURIComponent(editingRule.id)}`
         : "/api/recurring";
       const method = editingRule ? "PATCH" : "POST";
 
@@ -237,9 +240,12 @@ export function RecurringRuleSheet({
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/recurring/${editingRule.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/recurring/${encodeURIComponent(editingRule.id)}`,
+        {
+          method: "DELETE",
+        },
+      );
       if (!res.ok) {
         setFormError(t("actionError"));
         return;
