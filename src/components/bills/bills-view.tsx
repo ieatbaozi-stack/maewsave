@@ -221,11 +221,14 @@ export function BillsView({ initialOverview, locale }: BillsViewProps) {
     setMarkingPaidIds((prev) => ({ ...prev, [rule.id]: true }));
 
     try {
-      const res = await fetch(`/api/recurring/${rule.id}/mark-paid`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedNextRunDate: rule.nextRunDate }),
-      });
+      const res = await fetch(
+        `/api/recurring/${encodeURIComponent(rule.id)}/mark-paid`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedNextRunDate: rule.nextRunDate }),
+        },
+      );
 
       if (res.status === 409) {
         await refreshOverview();
