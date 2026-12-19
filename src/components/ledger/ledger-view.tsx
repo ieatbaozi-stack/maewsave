@@ -4,8 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeftRight,
+  CheckCircle2,
   Plus,
   RotateCcw,
+  Tag,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +26,7 @@ import {
 import { usePrefersReducedMotion } from "@/components/ui/animated-gradient-background";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { FatCatLoader } from "@/components/ui/fat-cat-loader";
+import { SelectField } from "@/components/ui/form-fields";
 import type { TransactionType } from "@/db/finance-schema";
 import {
   formatShortTransactionDate,
@@ -33,6 +37,7 @@ import { applyTransactionMutationToOverview } from "@/domain/ledger-optimistic";
 import type {
   LedgerOverview,
   QuickParseDraft,
+  SerializedCategory,
   SerializedTransaction,
 } from "@/domain/ledger-types";
 import { formatSatang } from "@/domain/money";
@@ -51,6 +56,22 @@ interface LedgerToast {
   transaction: SerializedTransaction | null;
   canUndo: boolean;
   canEdit: boolean;
+}
+
+export function isTransactionUncategorized(
+  tx: Pick<SerializedTransaction, "type" | "categoryId">,
+  categoryMap?: ReadonlyMap<string, SerializedCategory>,
+): boolean {
+  if (tx.type === "TRANSFER") {
+    return false;
+  }
+  if (!tx.categoryId) {
+    return true;
+  }
+  if (categoryMap) {
+    return !categoryMap.has(tx.categoryId);
+  }
+  return false;
 }
 
 export interface TransactionDateGroup {
@@ -110,6 +131,7 @@ export function LedgerView({
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const [walletFilter, setWalletFilter] = useState<string>("ALL");
+  const [uncategorizedOnly, setUncategorizedOnly] = useState(false);
 
   const activeWalletsCount = useMemo(
     () => overview.wallets.filter((w) => w.isActive).length,
@@ -743,8 +765,21 @@ export function LedgerView({
     [overview.categories],
   );
 
+  const uncategorizedCount = useMemo(
+    () =>
+      overview.transactions.reduce(
+        (count, tx) =>
+          isTransactionUncategorized(tx, categoryMap) ? count + 1 : count,
+        0,
+      ),
+    [overview.transactions, categoryMap],
+  );
+
   const filteredTransactions = useMemo(() => {
     return overview.transactions.filter((tx) => {
+      if (uncategorizedOnly && !isTransactionUncategorized(tx, categoryMap)) {
+        return false;
+      }
       if (typeFilter !== "ALL" && tx.type !== typeFilter) {
         return false;
       }
@@ -757,14 +792,39 @@ export function LedgerView({
       }
       return true;
     });
-  }, [overview.transactions, typeFilter, walletFilter]);
+  }, [
+    overview.transactions,
+    uncategorizedOnly,
+    categoryMap,
+    typeFilter,
+    walletFilter,
+  ]);
 
   const groupedByDate = useMemo(
     () => groupTransactionsByDate(filteredTransactions),
     [filteredTransactions],
   );
 
-  const hasActiveFilters = typeFilter !== "ALL" || walletFilter !== "ALL";
+  const hasActiveFilters =
+    typeFilter !== "ALL" || walletFilter !== "ALL" || uncategorizedOnly;
+  const isAllUncategorizedDone =
+    uncategorizedOnly &&
+    uncategorizedCount === 0 &&
+    filteredTransactions.length === 0;
+
+  function clearFilters() {
+    setTypeFilter("ALL");
+    setWalletFilter("ALL");
+    setUncategorizedOnly(false);
+  }
+
+  function handleToggleUncategorizedOnly() {
+    const next = !uncategorizedOnly;
+    setUncategorizedOnly(next);
+    if (next && typeFilter === "TRANSFER") {
+      setTypeFilter("ALL");
+    }
+  }
 
   return (
     <div className="min-w-0 space-y-4">
@@ -845,6 +905,43 @@ export function LedgerView({
         </section>
       )}
 
+      {uncategorizedCount > 0 && (
+        <section
+          aria-label={t("uncategorizedBannerTitle", {
+            count: uncategorizedCount,
+          })}
+          className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-warning-border bg-status-warning-surface px-4 py-3"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-status-warning-border bg-surface text-status-warning">
+              <Tag className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[14px] font-semibold tabular-nums text-text-primary">
+                {t("uncategorizedBannerTitle", { count: uncategorizedCount })}
+              </p>
+              <p className="text-[12px] text-text-secondary">
+                {t("uncategorizedBannerHint")}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-pressed={uncategorizedOnly}
+            onClick={handleToggleUncategorizedOnly}
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-3.5 text-[13px] font-semibold transition-colors ${
+              uncategorizedOnly
+                ? "bg-brand-accent text-brand-accent-fg"
+                : "border border-status-warning-border bg-surface text-status-warning hover:bg-elevated"
+            }`}
+          >
+            {uncategorizedOnly
+              ? t("uncategorizedBannerShowAll")
+              : t("uncategorizedBannerReview")}
+          </button>
+        </section>
+      )}
+
       {overview.wallets.length > 0 && (
         <section className="min-w-0 space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -874,13 +971,31 @@ export function LedgerView({
                 </button>
               );
             })}
+            {(uncategorizedCount > 0 || uncategorizedOnly) && (
+              <button
+                type="button"
+                aria-pressed={uncategorizedOnly}
+                onClick={handleToggleUncategorizedOnly}
+                className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-[13px] font-semibold tabular-nums transition-colors ${
+                  uncategorizedOnly
+                    ? "border-brand-accent bg-brand-accent text-brand-accent-fg"
+                    : "border-status-warning-border bg-status-warning-surface text-status-warning hover:bg-elevated"
+                }`}
+              >
+                <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {t("uncategorizedFilterPill", { count: uncategorizedCount })}
+                </span>
+              </button>
+            )}
           </div>
 
-          <select
+          <SelectField
             aria-label={t("walletLabel")}
+            surface="surface"
+            leadingIcon={<Wallet className="h-4 w-4" />}
             value={walletFilter}
             onChange={(event) => setWalletFilter(event.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-surface px-4 text-base text-text-primary"
           >
             <option value="ALL">{t("filterAllWallets")}</option>
             {overview.wallets.map((wallet) => (
@@ -888,7 +1003,7 @@ export function LedgerView({
                 {wallet.alias}
               </option>
             ))}
-          </select>
+          </SelectField>
         </section>
       )}
 
@@ -932,31 +1047,44 @@ export function LedgerView({
               </section>
             ) : groupedByDate.length === 0 ? (
               <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center space-y-4">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated text-text-secondary">
-                  <MaewsaveMark size={36} decorative />
+                <div
+                  className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-elevated ${
+                    isAllUncategorizedDone
+                      ? "text-status-income"
+                      : "text-text-secondary"
+                  }`}
+                >
+                  {isAllUncategorizedDone ? (
+                    <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+                  ) : (
+                    <MaewsaveMark size={36} decorative />
+                  )}
                 </div>
                 <div className="space-y-2">
                   <h2 className="text-[18px] font-semibold text-text-primary">
-                    {hasActiveFilters
-                      ? t("emptyFilteredTitle")
-                      : t("emptyMonthTitle")}
+                    {isAllUncategorizedDone
+                      ? t("emptyUncategorizedDoneTitle")
+                      : hasActiveFilters
+                        ? t("emptyFilteredTitle")
+                        : t("emptyMonthTitle")}
                   </h2>
                   <p className="text-[14px] text-text-secondary">
-                    {hasActiveFilters
-                      ? t("emptyFilteredDescription")
-                      : t("emptyMonthDescription")}
+                    {isAllUncategorizedDone
+                      ? t("emptyUncategorizedDoneDescription")
+                      : hasActiveFilters
+                        ? t("emptyFilteredDescription")
+                        : t("emptyMonthDescription")}
                   </p>
                 </div>
                 {hasActiveFilters ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setTypeFilter("ALL");
-                      setWalletFilter("ALL");
-                    }}
+                    onClick={clearFilters}
                     className="inline-flex min-h-11 items-center justify-center rounded-xl bg-elevated px-5 text-[14px] font-semibold text-text-primary"
                   >
-                    {t("clearFilters")}
+                    {isAllUncategorizedDone
+                      ? t("uncategorizedBannerShowAll")
+                      : t("clearFilters")}
                   </button>
                 ) : (
                   <button
@@ -995,6 +1123,10 @@ export function LedgerView({
                         const category = tx.categoryId
                           ? categoryMap.get(tx.categoryId)
                           : undefined;
+                        const isUncategorized = isTransactionUncategorized(
+                          tx,
+                          categoryMap,
+                        );
 
                         const subtitle =
                           tx.type === "TRANSFER"
@@ -1025,24 +1157,41 @@ export function LedgerView({
                             <button
                               type="button"
                               onClick={() => openEditSheet(tx)}
-                              className="flex min-h-[60px] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated"
+                              className={`flex min-h-[64px] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated active:bg-elevated ${
+                                isUncategorized
+                                  ? "border-l-4 border-l-status-warning bg-status-warning-surface"
+                                  : ""
+                              }`}
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <div
-                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated ${amountColorClass}`}
-                                >
-                                  {tx.type === "TRANSFER" ? (
-                                    <ArrowLeftRight
-                                      className="h-5 w-5"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
+                                {isUncategorized ? (
+                                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-status-warning-border bg-surface text-status-warning">
                                     <CategoryIcon
-                                      icon={category?.icon}
+                                      icon={undefined}
                                       className="h-5 w-5"
                                     />
-                                  )}
-                                </div>
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-status-warning-surface bg-status-warning"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div
+                                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated ${amountColorClass}`}
+                                  >
+                                    {tx.type === "TRANSFER" ? (
+                                      <ArrowLeftRight
+                                        className="h-5 w-5"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <CategoryIcon
+                                        icon={category?.icon}
+                                        className="h-5 w-5"
+                                      />
+                                    )}
+                                  </div>
+                                )}
                                 <div className="min-w-0 space-y-1">
                                   <div className="flex min-w-0 items-center gap-2">
                                     <p className="truncate text-[15px] font-medium text-text-primary">
@@ -1054,10 +1203,27 @@ export function LedgerView({
                                       </span>
                                     )}
                                   </div>
-                                  <p className="truncate text-[13px] text-text-secondary">
-                                    {subtitle}
-                                    {tx.note ? ` · ${tx.note}` : ""}
-                                  </p>
+                                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                    {isUncategorized && (
+                                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-status-warning-border bg-surface px-2 py-0.5 text-[12px] font-semibold text-status-warning">
+                                        <Tag
+                                          className="h-3 w-3 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                        <span>{t("needsCategoryBadge")}</span>
+                                      </span>
+                                    )}
+                                    {(subtitle || tx.note) && (
+                                      <p className="min-w-0 truncate text-[13px] text-text-secondary">
+                                        {subtitle}
+                                        {tx.note
+                                          ? subtitle
+                                            ? ` · ${tx.note}`
+                                            : tx.note
+                                          : ""}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
 

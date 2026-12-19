@@ -15,6 +15,8 @@
   --status-income: #059669;
   --status-expense: #DC2626;
   --status-warning: #D97706;
+  --status-warning-surface: #FFFBEB;
+  --status-warning-border: #F59E0B;
   --status-transfer: #2563EB;
 
   /* Ambient brand gradient tokens (App-wide & Sign-In backdrop) */
@@ -46,6 +48,8 @@
   --status-income: #34D399;
   --status-expense: #F87171;
   --status-warning: #FBBF24;
+  --status-warning-surface: #241D11;
+  --status-warning-border: #D97706;
   --status-transfer: #60A5FA;
 
   /* Ambient brand gradient tokens (App-wide & Sign-In backdrop) */
@@ -77,6 +81,8 @@
   --color-status-income: var(--status-income);
   --color-status-expense: var(--status-expense);
   --color-status-warning: var(--status-warning);
+  --color-status-warning-surface: var(--status-warning-surface);
+  --color-status-warning-border: var(--status-warning-border);
   --color-status-transfer: var(--status-transfer);
   --font-sans: var(--font-inter), var(--font-anuphan), sans-serif;
 }
@@ -117,18 +123,38 @@
     box-sizing: border-box;
   }
 
-  /* Contain iOS Safari native date controls within padded column bounds */
+  /* Normalize native select controls so iOS Safari never collapses them into flat menulist strips */
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    line-height: 1.5;
+    background-image: none;
+  }
+
+  /* Contain iOS Safari native date controls within padded column bounds and vertically center text */
   input[type="date"] {
-    display: block;
+    display: flex;
+    align-items: center;
     width: 100%;
     min-width: 0;
     max-width: 100%;
+    line-height: 1.5;
     -webkit-appearance: none;
     appearance: none;
   }
 
   input[type="date"]::-webkit-date-and-time-value {
     text-align: left;
+    margin: 0;
+    line-height: 1.5;
+    min-height: 1.5em;
+  }
+
+  input[type="date"]::-webkit-datetime-edit {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    line-height: 1.5;
   }
 
   a:focus-visible,

@@ -2,7 +2,11 @@ import { NextIntlClientProvider } from "next-intl";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
-import type { UpcomingManualBillItem } from "@/domain/ledger-types";
+import type {
+  SerializedCategory,
+  SerializedTransaction,
+  UpcomingManualBillItem,
+} from "@/domain/ledger-types";
 import { MiniSummaryWidget } from "../mini-summary-widget";
 
 const baseProps = {
@@ -88,5 +92,70 @@ describe("MiniSummaryWidget upcoming manual bills alert", () => {
     expect(html).toContain("Mobile Plan");
     expect(html).toContain("฿399.00");
     expect(html).toContain("text-status-warning");
+  });
+
+  it("renders uncategorized category breakdown bar and label in status-warning", () => {
+    const catFood: SerializedCategory = {
+      id: "33333333-3333-4333-8333-333333333333",
+      name: "Food & Drink",
+      type: "EXPENSE",
+      icon: "utensils",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    };
+    const transactions: SerializedTransaction[] = [
+      {
+        id: "tx-1",
+        type: "EXPENSE",
+        amountSatang: 60_000,
+        walletId: "w-1",
+        toWalletId: null,
+        categoryId: catFood.id,
+        merchant: "Lunch",
+        note: null,
+        transactionDate: "2026-12-05",
+        source: "MANUAL",
+        isReconciled: false,
+        createdAt: "2026-12-05T00:00:00.000Z",
+        updatedAt: "2026-12-05T00:00:00.000Z",
+      },
+      {
+        id: "tx-2",
+        type: "EXPENSE",
+        amountSatang: 40_000,
+        walletId: "w-1",
+        toWalletId: null,
+        categoryId: null,
+        merchant: "Slip Expense",
+        note: null,
+        transactionDate: "2026-12-06",
+        source: "AI_SLIP",
+        isReconciled: false,
+        createdAt: "2026-12-06T00:00:00.000Z",
+        updatedAt: "2026-12-06T00:00:00.000Z",
+      },
+    ];
+
+    const html = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <MiniSummaryWidget
+          {...baseProps}
+          categories={[catFood]}
+          transactions={transactions}
+          defaultExpanded={true}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(html).toContain(enMessages.ledger.categoryBreakdownTitle);
+    expect(html).toContain("Food &amp; Drink");
+    expect(html).toContain(enMessages.ledger.uncategorized);
+    expect(html).toContain("text-status-warning");
+    expect(html).toContain("bg-status-warning");
+    expect(html).toContain("bg-brand-accent");
+    expect(html).not.toContain("backdrop-blur");
   });
 });

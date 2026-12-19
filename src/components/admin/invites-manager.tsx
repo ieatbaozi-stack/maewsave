@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MaewsaveMark } from "@/components/brand/maewsave-mark";
+import { SelectField } from "@/components/ui/form-fields";
 import type { CreatedInvitationResult, InvitationSummary } from "@/services/invitations";
 
 const EXPIRY_OPTIONS = [1, 3, 7, 14] as const;
@@ -356,18 +357,18 @@ export function InvitesManager({ initialInvites }: InvitesManagerProps) {
             >
               {t("maxUsesField")}
             </label>
-            <select
+            <SelectField
               id="invite-max-uses"
               value={maxUses}
               onChange={(event) => setMaxUses(Number(event.target.value))}
-              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+              className="tabular-nums"
             >
               {MAX_USES_OPTIONS.map((count) => (
                 <option key={count} value={count}>
                   {count}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
 
           <button

@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `59f5c58` (PR #28 `59f5c58` merged) และ branch `fix/ios-ui-overflow-polish` (`P4_5` Ready for PR — contract `c6e94fd`, frontend `62a3278`, QA `98210d7`, Tech Lead `a83df29`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `0848491` (PR #29 `0848491` merged — `P4_5`) และ branch `feat/p4-6-uncategorized-ux-polish` (PR #30, `P4_6` Pending `boss` Merge — contract `7ce91e5`, frontend `575d0af` + `436d6cc`, Tech Lead `53b952d`, E2E `a085632`, QA `2b22de0`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -24,18 +24,20 @@
 | **Phase 4.2 (`P4_2 (Amendment)`)** | Gemini 3.5 Flash-Lite Migration, Safe Diagnostics & iPhone Reconcile Picker | **Merged** | PR #26 (`fa88900`) | Merge เข้า `main` เรียบร้อย (`DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"`, optional `GEMINI_MODEL` env `/^[a-zA-Z0-9._-]{1,80}$/`, `thinkingConfig: { thinkingLevel: "MINIMAL" }`, Thai e-slip prompt rules, sanitized non-PII `UPSTREAM_*` `detail` diagnostics, `ReconcileView` WebP/HEIC/HEIF picker, 100% TH/EN parity, 59 files / 363 tests) |
 | **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Merged** | PR #27 (`7ad1e49`) | Merge เข้า `main` เรียบร้อย (`StatementCandidateRow.transferDirection`, `getCandidateDirection` `INFLOW`, `parseCsvStatementTransactions` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context, XOR `fromWalletId`/`toWalletId` validation & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & pickers, 100% TH/EN parity, 59 files / 374 tests) |
 | **Phase 4.4 (`P4_4`)** | Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) | **Merged** | PR #28 (`59f5c58`) | Merge เข้า `main` เรียบร้อย (`TRANSACTION_TYPES` + `"REFUND"`, 13 bilingual `STARTER_CATEGORY_TEMPLATES`, pure `REFUND` math, `EXPENSE`-only category check, AI split-bill/refund prompts, `TransactionSheet`/`LedgerView`/`ReconcileView` UI, 100% TH/EN parity `437` keys, 61 files / 391 tests) |
-| **Phase 4.5 (`P4_5`)** | iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish | **Ready for PR / Pending `boss` Merge** | `fix/ios-ui-overflow-polish` (contract `c6e94fd`, frontend `62a3278`, QA `98210d7`, Tech Lead `a83df29`) | Global WebKit `input[type="date"]` containment (`globals.css`), `BottomSheet` horizontal scroll-lock & `computeVerticalDragOffset` guard, ambient gradient glow removal from `AppShell`/`MiniSummaryWidget` (solid opaque `bg-canvas`/`bg-surface` + non-truncated 2-col->3-col summary grid), responsive wrapping/44px controls across Ledger, Bills, Wallets, Settings, Reconcile & Invites, `61` test files / `395` tests, `8/8` DB-free Playwright E2E (`iphone-15-chromium`), Tech Lead `APPROVE WITH NOTES` (`a83df29`), QA `PASS` (`98210d7`), Security `PASS` (`0` CRIT/HIGH/MED) |
+| **Phase 4.5 (`P4_5`)** | iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish | **Merged** | PR #29 (`0848491`) | Merge เข้า `main` เรียบร้อย (Global WebKit `input[type="date"]` containment (`globals.css`), `BottomSheet` horizontal scroll-lock & `computeVerticalDragOffset`, solid opaque `bg-canvas`/`bg-surface` & non-truncated `grid-cols-2 sm:grid-cols-3` summary row, responsive wrapping & `>= 44px` controls across Ledger/Bills/Wallets/Settings/Reconcile/Invites, `61` test files / `395` tests, `8/8` DB-free mobile E2E) |
+| **Phase 4.6 (`P4_6`)** | Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish | **PR #30 Open / Pending `boss` Merge** | PR #30 (`feat/p4-6-uncategorized-ux-polish`: contract `7ce91e5`, frontend `575d0af` + `436d6cc`, Tech Lead `53b952d`, E2E `a085632`, QA `2b22de0`) | Solid opaque `--status-warning-surface`/`--status-warning-border` (Light/Dark), normalized `<select>` & centered `input[type="date"]` (`globals.css`) + reusable `SelectField`/`DateField` (`form-fields.tsx`) across Ledger/TransactionSheet/RecurringRuleSheet/Reconcile/Invites, `isTransactionUncategorized` + Ledger amber row highlight, attention banner, 1-tap filter & completion empty state, `MiniSummaryWidget` warning bar, `ReconcileView` warning `SelectField` + `confirmUncategorizedHint` + `lg:grid-cols-12` (`4/2/3/3` + `12`) desktop layout, `TransactionSheet` Hero Amount + segmented type bar + 1-tap `role="radiogroup"` Wallet/Category pickers with WAI-ARIA roving `tabIndex` & keyboard nav + `DateField`, 100% TH/EN parity (`448` keys), `62` test files / `406` unit tests, `8/8` DB-free & `12/12` full Playwright Mobile E2E (`iphone-15-chromium`), Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`fix/ios-ui-overflow-polish` — `P4_5` @ `a83df29`)
+## 2. Verification Baseline ล่าสุด (`feat/p4-6-uncategorized-ux-polish` — `P4_6` @ `2b22de0`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`61 test files, 395 tests`)
-- `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime secrets)
+- `npm run test`: PASS (`62 test files, 406 tests`)
+- `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime env)
 - `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_5-review.md` @ `a83df29` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 4 non-blocking `LOW` notes)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_5.md` @ `98210d7` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 3 non-blocking `LOW` notes)
+- `npx playwright test`: PASS (`12/12` full Playwright Mobile E2E tests on `iphone-15-chromium`, including all `4` `@requires-db` flows with updated `#tx-wallet`/`#tx-to-wallet` radio selectors @ `a085632`)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_6-review.md` @ `53b952d` reviewing `436d6cc` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes, E2E selector note resolved in `a085632`)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_6.md` @ `2b22de0` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -50,4 +52,4 @@
 ---
 
 ## 4. Next Step
-- **PR Ready (`fix/ios-ui-overflow-polish` → `main`):** Main push `fix/ios-ui-overflow-polish` และเปิด PR สำหรับ `P4_5` (`iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish`), ยืนยันว่า CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check, จากนั้นหยุดรอ `boss` review / merge
+- **PR #30 Open (`feat/p4-6-uncategorized-ux-polish` → `main`):** PR #30 สำหรับ `P4_6` (`Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish`) เปิดเรียบร้อยแล้ว — รอ `boss` review / merge หลัง CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check

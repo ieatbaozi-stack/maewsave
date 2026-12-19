@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { sanitizeDayDigitsInput } from "@/components/settings/wallets-manager";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { SelectField } from "@/components/ui/form-fields";
 import type {
   RecurringActionType,
   RecurringFrequency,
@@ -372,20 +373,20 @@ export function RecurringRuleSheet({
               >
                 {t("billingMonthLabel")}
               </label>
-              <select
+              <SelectField
                 id="recurring-billing-month"
                 value={billingMonth}
                 onChange={(event) =>
                   setBillingMonth(Number.parseInt(event.target.value, 10))
                 }
-                className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-3 text-base tabular-nums text-text-primary"
+                className="tabular-nums"
               >
                 {monthOptions.map((label, index) => (
                   <option key={label} value={index + 1}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </div>
           )}
         </div>
@@ -397,11 +398,10 @@ export function RecurringRuleSheet({
           >
             {t("walletLabel")}
           </label>
-          <select
+          <SelectField
             id="recurring-wallet"
             value={walletId}
             onChange={(event) => setWalletId(event.target.value)}
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
           >
             {selectableWallets.length === 0 ? (
               <option value="">{t("selectWalletPlaceholder")}</option>
@@ -413,7 +413,7 @@ export function RecurringRuleSheet({
                 </option>
               ))
             )}
-          </select>
+          </SelectField>
         </div>
 
         <div className="min-w-0 space-y-2">
@@ -423,11 +423,10 @@ export function RecurringRuleSheet({
           >
             {t("categoryLabel")} ({tCommon("optional")})
           </label>
-          <select
+          <SelectField
             id="recurring-category"
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
           >
             <option value="">{t("noCategoryOption")}</option>
             {expenseCategories.map((category) => (
@@ -435,7 +434,7 @@ export function RecurringRuleSheet({
                 {category.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         {editingRule && (

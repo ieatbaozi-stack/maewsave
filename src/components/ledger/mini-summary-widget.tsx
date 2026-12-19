@@ -43,6 +43,7 @@ interface MiniSummaryWidgetProps {
   categories: SerializedCategory[];
   transactions: SerializedTransaction[];
   upcomingManualBills?: UpcomingManualBillItem[];
+  defaultExpanded?: boolean;
   onPrevMonth: () => void;
   onNextMonth: () => void;
 }
@@ -58,11 +59,12 @@ export function MiniSummaryWidget({
   categories,
   transactions,
   upcomingManualBills = [],
+  defaultExpanded = false,
   onPrevMonth,
   onNextMonth,
 }: MiniSummaryWidgetProps) {
   const t = useTranslations("ledger");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const activeAssetWallets = wallets.filter(
@@ -271,13 +273,22 @@ export function MiniSummaryWidget({
                         </p>
                         <ul className="space-y-3">
                           {expenseBreakdown.slice(0, 6).map((entry) => {
+                            const isUncategorized =
+                              entry.categoryId === null ||
+                              !categoryMap.has(entry.categoryId);
                             const label = entry.categoryId
                               ? (categoryMap.get(entry.categoryId) ?? t("uncategorized"))
                               : t("uncategorized");
                             return (
                               <li key={entry.categoryId ?? "none"} className="min-w-0 space-y-1">
                                 <div className="flex min-w-0 items-center justify-between gap-2 text-[13px]">
-                                  <span className="min-w-0 truncate font-medium text-text-primary">
+                                  <span
+                                    className={`min-w-0 truncate font-medium ${
+                                      isUncategorized
+                                        ? "text-status-warning"
+                                        : "text-text-primary"
+                                    }`}
+                                  >
                                     {label}
                                   </span>
                                   <span className="shrink-0 tabular-nums text-text-secondary">
@@ -286,7 +297,11 @@ export function MiniSummaryWidget({
                                 </div>
                                 <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
                                   <div
-                                    className="h-full rounded-full bg-brand-accent"
+                                    className={`h-full rounded-full ${
+                                      isUncategorized
+                                        ? "bg-status-warning"
+                                        : "bg-brand-accent"
+                                    }`}
                                     style={{
                                       width: `${Math.max(4, Math.min(100, entry.sharePercent))}%`,
                                     }}

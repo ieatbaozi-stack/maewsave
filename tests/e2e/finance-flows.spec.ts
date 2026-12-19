@@ -189,7 +189,9 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
 
     await txDialog.locator("#tx-amount").fill("120.00");
     await txDialog.locator("#tx-merchant").fill("Lunch");
-    await txDialog.locator("#tx-wallet").selectOption(fixture.cardWalletId);
+    await txDialog
+      .locator(`#tx-wallet [data-wallet-id="${fixture.cardWalletId}"]`)
+      .click();
     await txDialog.getByRole("button", { name: "Save" }).click();
 
     await expect(page.getByText("Transaction saved")).toBeVisible();
@@ -207,8 +209,12 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
     await txDialog.getByRole("button", { name: "Transfer", exact: true }).click();
     await txDialog.locator("#tx-amount").fill("120.00");
     await txDialog.locator("#tx-merchant").fill("Pay Card A bill");
-    await txDialog.locator("#tx-wallet").selectOption(fixture.bankWalletId);
-    await txDialog.locator("#tx-to-wallet").selectOption(fixture.cardWalletId);
+    await txDialog
+      .locator(`#tx-wallet [data-wallet-id="${fixture.bankWalletId}"]`)
+      .click();
+    await txDialog
+      .locator(`#tx-to-wallet [data-wallet-id="${fixture.cardWalletId}"]`)
+      .click();
     await txDialog.getByRole("button", { name: "Save" }).click();
 
     await expect(page.getByText("Transaction saved")).toBeVisible();

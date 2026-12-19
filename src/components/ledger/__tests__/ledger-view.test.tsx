@@ -9,7 +9,11 @@ import type {
   SerializedTransaction,
   SerializedWallet,
 } from "@/domain/ledger-types";
-import { groupTransactionsByDate, LedgerView } from "../ledger-view";
+import {
+  groupTransactionsByDate,
+  isTransactionUncategorized,
+  LedgerView,
+} from "../ledger-view";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -192,5 +196,162 @@ describe("LedgerView REFUND rendering & daily netting", () => {
 
     expect(thHtml).toContain(thMessages.ledger.filterRefund);
     expect(thHtml).toContain(thMessages.ledger.refundBadge);
+    // All rows in this fixture are categorized, so banner and badge must NOT render
+    expect(enHtml).not.toContain(enMessages.ledger.needsCategoryBadge);
+    expect(enHtml).not.toContain(enMessages.ledger.uncategorizedBannerReview);
+    expect(enHtml).toContain("lucide-chevron-down");
+    expect(enHtml).toContain("appearance-none");
+  });
+});
+
+describe("LedgerView uncategorized highlighting & 1-tap triage", () => {
+  it("flags EXPENSE/INCOME/REFUND without valid categoryId and NEVER flags TRANSFER", () => {
+    const categoryMap = new Map<string, SerializedCategory>([
+      [CAT_FOOD.id, CAT_FOOD],
+      [CAT_SALARY.id, CAT_SALARY],
+    ]);
+
+    expect(
+      isTransactionUncategorized(
+        { type: "EXPENSE", categoryId: null },
+        categoryMap,
+      ),
+    ).toBe(true);
+    expect(
+      isTransactionUncategorized(
+        { type: "INCOME", categoryId: null },
+        categoryMap,
+      ),
+    ).toBe(true);
+    expect(
+      isTransactionUncategorized(
+        { type: "REFUND", categoryId: null },
+        categoryMap,
+      ),
+    ).toBe(true);
+    expect(
+      isTransactionUncategorized(
+        { type: "EXPENSE", categoryId: "missing-cat-id" },
+        categoryMap,
+      ),
+    ).toBe(true);
+    expect(
+      isTransactionUncategorized(
+        { type: "EXPENSE", categoryId: CAT_FOOD.id },
+        categoryMap,
+      ),
+    ).toBe(false);
+    expect(
+      isTransactionUncategorized(
+        { type: "INCOME", categoryId: CAT_SALARY.id },
+        categoryMap,
+      ),
+    ).toBe(false);
+    expect(
+      isTransactionUncategorized(
+        { type: "TRANSFER", categoryId: null },
+        categoryMap,
+      ),
+    ).toBe(false);
+    expect(
+      isTransactionUncategorized({ type: "TRANSFER", categoryId: null }),
+    ).toBe(false);
+    expect(
+      isTransactionUncategorized({ type: "EXPENSE", categoryId: CAT_FOOD.id }),
+    ).toBe(false);
+  });
+
+  it("renders uncategorized attention banner, filter pill, and warning row accent without flagging TRANSFER", () => {
+    const overview: LedgerOverview = {
+      month: "2026-12",
+      referenceDateIso: "2026-12-06",
+      wallets: [WALLET_BANK],
+      categories: [CAT_FOOD, CAT_SALARY],
+      transactions: [
+        makeTx({
+          id: "tx-uncat-1",
+          type: "EXPENSE",
+          amountSatang: 6500,
+          transactionDate: "2026-12-06",
+          merchant: "AI Slip Coffee",
+          categoryId: null,
+        }),
+        makeTx({
+          id: "tx-uncat-2",
+          type: "REFUND",
+          amountSatang: 2000,
+          transactionDate: "2026-12-06",
+          merchant: "Friend Split",
+          categoryId: null,
+        }),
+        makeTx({
+          id: "tx-transfer",
+          type: "TRANSFER",
+          amountSatang: 50_000,
+          transactionDate: "2026-12-06",
+          merchant: "Card Bill Payment",
+          categoryId: null,
+        }),
+        makeTx({
+          id: "tx-cat-1",
+          type: "EXPENSE",
+          amountSatang: 12_000,
+          transactionDate: "2026-12-05",
+          merchant: "Lunch",
+          categoryId: CAT_FOOD.id,
+        }),
+      ],
+      monthlyTotals: {
+        incomeSatang: 0,
+        expenseSatang: 16_500,
+        transferSatang: 50_000,
+        netCashFlowSatang: -16_500,
+      },
+      walletBalances: { [WALLET_BANK.id]: 83_500 },
+      creditCardSummaries: [],
+      upcomingManualBills: [],
+    };
+
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView initialOverview={overview} locale="en" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain("2 uncategorized transaction(s)");
+    expect(enHtml).toContain(enMessages.ledger.uncategorizedBannerReview);
+    expect(enHtml).toContain("Uncategorized (2)");
+    // Only the 2 uncategorized non-TRANSFER rows should render warning accent and needsCategoryBadge
+    expect(
+      enHtml.split("border-l-4 border-l-status-warning bg-status-warning-surface"),
+    ).toHaveLength(3);
+    expect(
+      enHtml.split(`<span>${enMessages.ledger.needsCategoryBadge}</span>`),
+    ).toHaveLength(3);
+    expect(enHtml).not.toContain("backdrop-blur");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <LedgerView initialOverview={overview} locale="th" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain("มี 2 รายการที่ยังไม่ระบุหมวดหมู่");
+    expect(thHtml).toContain(thMessages.ledger.uncategorizedBannerReview);
+    expect(thHtml).toContain("ยังไม่ระบุหมวดหมู่ (2)");
+    expect(
+      thHtml.split("border-l-4 border-l-status-warning bg-status-warning-surface"),
+    ).toHaveLength(3);
+    expect(
+      thHtml.split(`<span>${thMessages.ledger.needsCategoryBadge}</span>`),
+    ).toHaveLength(3);
   });
 });
