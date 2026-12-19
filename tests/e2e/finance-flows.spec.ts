@@ -342,4 +342,143 @@ test.describe.serial("@requires-db Mobile Finance & Passkey Flows", () => {
     });
     expect(fakePdfRes.status()).toBe(400);
   });
+
+  test("5. Ledger search, unified category filter, and flicker-free Save & Next triage on iPhone 15", async ({
+    page,
+    baseURL,
+  }) => {
+    const resolvedBaseUrl = baseURL ?? "http://localhost:3098";
+    await injectAuthenticatedCookies(
+      page.context(),
+      resolvedBaseUrl,
+      fixture.sessionToken,
+    );
+
+    const todayIso = getTodayIsoBangkok();
+    for (const seed of [
+      {
+        merchant: "Uncat Latte",
+        note: "oat milk",
+        amountSatang: 6500,
+        walletId: fixture.bankWalletId,
+      },
+      {
+        merchant: "Uncat Noodles",
+        note: "lunch break",
+        amountSatang: 9000,
+        walletId: fixture.cardWalletId,
+      },
+    ]) {
+      const res = await page.request.post("/api/transactions", {
+        headers: {
+          "content-type": "application/json",
+          origin: resolvedBaseUrl,
+        },
+        data: {
+          type: "EXPENSE",
+          amountSatang: seed.amountSatang,
+          walletId: seed.walletId,
+          toWalletId: null,
+          categoryId: null,
+          merchant: seed.merchant,
+          note: seed.note,
+          transactionDate: todayIso,
+          source: "MANUAL",
+        },
+      });
+      expect(res.status()).toBe(201);
+    }
+
+    await page.goto("/", { waitUntil: "networkidle" });
+
+    // Search input ergonomics: >=16px font-size, zero horizontal overflow, >=44px clear button
+    const searchInput = page.locator("#ledger-search");
+    await expect(searchInput).toBeVisible();
+    const searchFontSize = await searchInput.evaluate((el) =>
+      Number.parseFloat(window.getComputedStyle(el).fontSize),
+    );
+    expect(searchFontSize).toBeGreaterThanOrEqual(16);
+
+    const overflowCheck = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflowCheck.scrollWidth).toBeLessThanOrEqual(overflowCheck.innerWidth);
+
+    await searchInput.fill("oat milk");
+    await expect(page.getByText("Uncat Latte")).toBeVisible();
+    await expect(page.getByText("Uncat Noodles")).toBeHidden();
+    await expect(page.getByText(/Showing 1 of \d+ transactions/)).toBeVisible();
+
+    const clearSearchButton = page.getByRole("button", { name: "Clear search" });
+    await expect(clearSearchButton).toBeVisible();
+    const clearRect = await clearSearchButton.boundingBox();
+    expect(clearRect?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(clearRect?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await clearSearchButton.click();
+    await expect(searchInput).toHaveValue("");
+    await expect(page.getByText("Uncat Noodles")).toBeVisible();
+
+    // Unified Category filter syncs with Uncategorized pill & banner
+    const categorySelect = page.getByRole("combobox", { name: "Category" });
+    await categorySelect.selectOption("UNCATEGORIZED");
+    await expect(
+      page.getByRole("button", { name: /Uncategorized \(\d+\)/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Show all" })).toBeVisible();
+
+    // Open Uncat Latte and triage via Save & Next without closing BottomSheet
+    await page.getByRole("button", { name: /Uncat Latte/ }).click();
+    const txDialog = page.getByRole("dialog");
+    await expect(txDialog).toBeVisible();
+    await expect(txDialog.locator("#tx-merchant")).toHaveValue("Uncat Latte");
+
+    const saveAndNextButton = txDialog.getByRole("button", {
+      name: /Save & Next \(\d+ left\)/,
+    });
+    await expect(saveAndNextButton).toBeVisible();
+    const beforeLabel = (await saveAndNextButton.textContent()) ?? "";
+    const beforeMatch = beforeLabel.match(/\((\d+) left\)/);
+    const initialRemaining = Number(beforeMatch?.[1] ?? "0");
+    expect(initialRemaining).toBeGreaterThanOrEqual(1);
+
+    await txDialog
+      .locator('#tx-category [role="radio"]', { hasText: "Food" })
+      .click();
+    await saveAndNextButton.click();
+
+    // BottomSheet stays continuously open and advances to the next uncategorized item
+    await expect(txDialog).toBeVisible();
+    await expect(txDialog.locator("#tx-merchant")).not.toHaveValue(
+      "Uncat Latte",
+    );
+
+    if (initialRemaining > 1) {
+      await expect(
+        txDialog.getByRole("button", {
+          name: `Save & Next (${initialRemaining - 1} left)`,
+        }),
+      ).toBeVisible();
+      await txDialog
+        .locator('#tx-category [role="radio"]', { hasText: "Food" })
+        .click();
+      await txDialog.getByRole("button", { name: "Save & Close" }).click();
+    } else {
+      await txDialog
+        .locator('#tx-category [role="radio"]', { hasText: "Food" })
+        .click();
+      await txDialog.getByRole("button", { name: "Save", exact: true }).click();
+    }
+
+    await expect(txDialog).toBeHidden();
+    await expect(page.getByText("Transaction updated")).toBeVisible();
+
+    // Reload and confirm DB persistence for Uncat Latte
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("#ledger-search").fill("Uncat Latte");
+    const latteRow = page.getByRole("button", { name: /Uncat Latte/ });
+    await expect(latteRow).toBeVisible();
+    await expect(latteRow).toContainText("Food");
+    await expect(latteRow).not.toContainText("Needs category");
+  });
 });

@@ -142,6 +142,10 @@ describe("QuickInputBar", () => {
       expect(enHtml).toContain("bg-elevated");
       expect(enHtml).toContain("text-base");
       expect(enHtml).toContain("min-h-11");
+      expect(enHtml).toContain("h-12 min-h-12");
+      expect(enHtml).toContain("h-12 w-12");
+      expect(enHtml).toContain("h-7 w-7");
+      expect(enHtml).toContain("hover:border-brand-accent");
 
       const thHtml = renderToString(
         <NextIntlClientProvider
