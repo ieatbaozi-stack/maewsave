@@ -1544,8 +1544,8 @@ export function EditableReconcileFields({
     draft.type !== "TRANSFER" && draft.categoryId.trim().length === 0;
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className="min-w-0 space-y-1.5 lg:col-span-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="min-w-0 space-y-1.5 lg:col-span-4">
         <label
           htmlFor={`reconcile-merchant-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1564,7 +1564,7 @@ export function EditableReconcileFields({
         />
       </div>
 
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1.5 lg:col-span-2">
         <label
           htmlFor={`reconcile-amount-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1583,7 +1583,7 @@ export function EditableReconcileFields({
         />
       </div>
 
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1.5 lg:col-span-3">
         <label
           htmlFor={`reconcile-date-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1602,7 +1602,7 @@ export function EditableReconcileFields({
         />
       </div>
 
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1.5 lg:col-span-3">
         <label
           htmlFor={`reconcile-type-${draft.candidateId}`}
           className="block text-[12px] font-medium text-text-secondary"
@@ -1660,7 +1660,7 @@ export function EditableReconcileFields({
       </div>
 
       {draft.type === "TRANSFER" ? (
-        <div className="min-w-0 space-y-3 sm:col-span-2 lg:col-span-5">
+        <div className="min-w-0 space-y-3 sm:col-span-2 lg:col-span-12">
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <label
@@ -1774,7 +1774,7 @@ export function EditableReconcileFields({
           )}
         </div>
       ) : (
-        <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-5">
+        <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-12">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <label
               htmlFor={`reconcile-category-${draft.candidateId}`}

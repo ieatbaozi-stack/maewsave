@@ -8,7 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { DateField } from "@/components/ui/form-fields";
@@ -50,6 +50,77 @@ export function resolveCategoryAfterTypeSwitch(
   )
     ? currentCategoryId
     : "";
+}
+
+export function resolveRadioKeyIndex(
+  currentIndex: number,
+  count: number,
+  key: string,
+): number | null {
+  if (count <= 0) {
+    return null;
+  }
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      return currentIndex < 0 ? 0 : (currentIndex + 1) % count;
+    case "ArrowLeft":
+    case "ArrowUp":
+      return currentIndex < 0 ? count - 1 : (currentIndex - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+function getActiveRadioIndex(
+  values: readonly string[],
+  selectedValue: string,
+): number {
+  const idx = values.indexOf(selectedValue);
+  return idx >= 0 ? idx : 0;
+}
+
+function handleRadioGroupKeyDown(
+  event: KeyboardEvent<HTMLDivElement>,
+  selectedValue: string,
+  onSelect: (nextValue: string) => void,
+) {
+  const radios = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role="radio"]:not(:disabled)',
+    ),
+  );
+  if (radios.length === 0) {
+    return;
+  }
+
+  const focusedIndex = radios.findIndex(
+    (radio) => radio === document.activeElement,
+  );
+  const currentIndex =
+    focusedIndex >= 0
+      ? focusedIndex
+      : radios.findIndex(
+          (radio) => (radio.dataset.radioValue ?? "") === selectedValue,
+        );
+
+  const nextIndex = resolveRadioKeyIndex(currentIndex, radios.length, event.key);
+  if (nextIndex === null) {
+    return;
+  }
+
+  const nextRadio = radios[nextIndex];
+  if (!nextRadio) {
+    return;
+  }
+
+  event.preventDefault();
+  onSelect(nextRadio.dataset.radioValue ?? "");
+  nextRadio.focus();
 }
 
 function WalletTypeIcon({
@@ -158,9 +229,15 @@ export function TransactionSheet({
   const [toWalletId, setToWalletId] = useState(
     editingTransaction?.toWalletId ?? draftToWalletId,
   );
-  const [categoryId, setCategoryId] = useState(
-    editingTransaction?.categoryId ?? draftCategoryId,
-  );
+  const initialCategoryId = editingTransaction
+    ? resolveCategoryAfterTypeSwitch(
+        editingTransaction.categoryId ?? "",
+        initialType,
+        categories,
+      )
+    : draftCategoryId;
+
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [transactionDate, setTransactionDate] = useState(
     editingTransaction?.transactionDate ??
       initialDraft?.transactionDate ??
@@ -293,6 +370,18 @@ export function TransactionSheet({
 
   const walletGroupLabel =
     type === "TRANSFER" ? t("fromWalletLabel") : t("walletLabel");
+  const activeSourceWalletIndex = getActiveRadioIndex(
+    sourceWallets.map((w) => w.id),
+    walletId,
+  );
+  const activeDestinationWalletIndex = getActiveRadioIndex(
+    destinationWallets.map((w) => w.id),
+    toWalletId,
+  );
+  const activeCategoryIndex = getActiveRadioIndex(
+    ["", ...filteredCategories.map((c) => c.id)],
+    categoryId,
+  );
 
   return (
     <BottomSheet
@@ -423,10 +512,12 @@ export function TransactionSheet({
               id="tx-wallet"
               role="radiogroup"
               aria-labelledby="tx-wallet-label"
-              aria-label={walletGroupLabel}
+              onKeyDown={(event) =>
+                handleRadioGroupKeyDown(event, walletId, handleWalletChange)
+              }
               className="grid min-w-0 grid-cols-2 gap-2"
             >
-              {sourceWallets.map((wallet) => {
+              {sourceWallets.map((wallet, index) => {
                 const selected = walletId === wallet.id;
                 return (
                   <button
@@ -434,6 +525,8 @@ export function TransactionSheet({
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={index === activeSourceWalletIndex ? 0 : -1}
+                    data-radio-value={wallet.id}
                     data-wallet-id={wallet.id}
                     onClick={() => handleWalletChange(wallet.id)}
                     className={`flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] font-medium transition-colors ${
@@ -473,10 +566,12 @@ export function TransactionSheet({
                 id="tx-to-wallet"
                 role="radiogroup"
                 aria-labelledby="tx-to-wallet-label"
-                aria-label={t("toWalletLabel")}
+                onKeyDown={(event) =>
+                  handleRadioGroupKeyDown(event, toWalletId, setToWalletId)
+                }
                 className="grid min-w-0 grid-cols-2 gap-2"
               >
-                {destinationWallets.map((wallet) => {
+                {destinationWallets.map((wallet, index) => {
                   const selected = toWalletId === wallet.id;
                   return (
                     <button
@@ -484,6 +579,12 @@ export function TransactionSheet({
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      tabIndex={
+                        canTransfer && index === activeDestinationWalletIndex
+                          ? 0
+                          : -1
+                      }
+                      data-radio-value={wallet.id}
                       data-wallet-id={wallet.id}
                       disabled={!canTransfer}
                       onClick={() => setToWalletId(wallet.id)}
@@ -527,13 +628,17 @@ export function TransactionSheet({
               id="tx-category"
               role="radiogroup"
               aria-labelledby="tx-category-label"
-              aria-label={t("categoryLabel")}
+              onKeyDown={(event) =>
+                handleRadioGroupKeyDown(event, categoryId, setCategoryId)
+              }
               className="flex min-w-0 flex-wrap gap-2"
             >
               <button
                 type="button"
                 role="radio"
                 aria-checked={categoryId === ""}
+                tabIndex={activeCategoryIndex === 0 ? 0 : -1}
+                data-radio-value=""
                 onClick={() => setCategoryId("")}
                 className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
                   categoryId === ""
@@ -545,7 +650,7 @@ export function TransactionSheet({
                 <span className="truncate">{t("noCategoryOption")}</span>
               </button>
 
-              {filteredCategories.map((cat) => {
+              {filteredCategories.map((cat, index) => {
                 const selected = categoryId === cat.id;
                 return (
                   <button
@@ -553,6 +658,8 @@ export function TransactionSheet({
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={index + 1 === activeCategoryIndex ? 0 : -1}
+                    data-radio-value={cat.id}
                     onClick={() => setCategoryId(cat.id)}
                     className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
                       selected

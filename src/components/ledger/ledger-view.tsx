@@ -819,13 +819,11 @@ export function LedgerView({
   }
 
   function handleToggleUncategorizedOnly() {
-    setUncategorizedOnly((prev) => {
-      const next = !prev;
-      if (next && typeFilter === "TRANSFER") {
-        setTypeFilter("ALL");
-      }
-      return next;
-    });
+    const next = !uncategorizedOnly;
+    setUncategorizedOnly(next);
+    if (next && typeFilter === "TRANSFER") {
+      setTypeFilter("ALL");
+    }
   }
 
   return (

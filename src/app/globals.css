@@ -147,6 +147,7 @@
     text-align: left;
     margin: 0;
     line-height: 1.5;
+    min-height: 1.5em;
   }
 
   input[type="date"]::-webkit-datetime-edit {

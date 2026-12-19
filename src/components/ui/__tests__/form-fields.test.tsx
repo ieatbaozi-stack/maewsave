@@ -95,7 +95,7 @@ describe("iOS-polished Form Field Primitives & globals.css rules", () => {
       /input\[type="date"\]\s*\{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*center;[\s\S]*?min-width:\s*0;[\s\S]*?max-width:\s*100%;[\s\S]*?line-height:\s*1\.5;/,
     );
     expect(css).toMatch(
-      /input\[type="date"\]::-webkit-date-and-time-value\s*\{[\s\S]*?text-align:\s*left;[\s\S]*?margin:\s*0;[\s\S]*?line-height:\s*1\.5;/,
+      /input\[type="date"\]::-webkit-date-and-time-value\s*\{[\s\S]*?text-align:\s*left;[\s\S]*?margin:\s*0;[\s\S]*?line-height:\s*1\.5;[\s\S]*?min-height:\s*1\.5em;/,
     );
     expect(css).toMatch(
       /input\[type="date"\]::-webkit-datetime-edit\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?align-items:\s*center;[\s\S]*?padding:\s*0;[\s\S]*?line-height:\s*1\.5;/,

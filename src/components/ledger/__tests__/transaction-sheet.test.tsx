@@ -8,6 +8,7 @@ import type { SerializedCategory, SerializedWallet } from "@/domain/ledger-types
 import {
   getCategoryTypeForTransaction,
   resolveCategoryAfterTypeSwitch,
+  resolveRadioKeyIndex,
   TransactionSheet,
 } from "../transaction-sheet";
 
@@ -294,5 +295,58 @@ describe("TransactionSheet REFUND support", () => {
     expect(html).not.toContain('id="tx-category"');
     expect(html).not.toContain(enMessages.ledger.categoryMissingHint);
     expect(html).toContain("text-status-transfer");
+  });
+
+  it("supports WAI-ARIA roving tabIndex, keyboard index wrapping, and edit-mode orphaned category normalization", () => {
+    expect(resolveRadioKeyIndex(0, 3, "ArrowRight")).toBe(1);
+    expect(resolveRadioKeyIndex(2, 3, "ArrowRight")).toBe(0);
+    expect(resolveRadioKeyIndex(0, 3, "ArrowDown")).toBe(1);
+    expect(resolveRadioKeyIndex(0, 3, "ArrowLeft")).toBe(2);
+    expect(resolveRadioKeyIndex(1, 3, "ArrowUp")).toBe(0);
+    expect(resolveRadioKeyIndex(2, 3, "Home")).toBe(0);
+    expect(resolveRadioKeyIndex(0, 3, "End")).toBe(2);
+    expect(resolveRadioKeyIndex(0, 3, "Enter")).toBeNull();
+    expect(resolveRadioKeyIndex(0, 0, "ArrowRight")).toBeNull();
+
+    const html = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={{
+            id: "tx-orphan",
+            type: "EXPENSE",
+            amountSatang: 9500,
+            walletId: WALLET_CARD.id,
+            toWalletId: null,
+            categoryId: "99999999-9999-4999-8999-999999999999",
+            merchant: "Orphaned Category Merchant",
+            note: null,
+            transactionDate: "2026-12-06",
+            source: "MANUAL",
+            isReconciled: false,
+            createdAt: "2026-12-06T00:00:00.000Z",
+            updatedAt: "2026-12-06T00:00:00.000Z",
+          }}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    // Exactly 1 tabindex="0" in #tx-wallet (Card A) and 1 in #tx-category (Uncategorized) = 2 total
+    expect(html.split('tabindex="0"')).toHaveLength(3);
+    expect(html.split('tabindex="-1"')).toHaveLength(3);
+    // Orphaned categoryId is normalized to "" in edit mode so warning cue matches LedgerView
+    expect(html).toContain(enMessages.ledger.categoryMissingHint);
+    // No redundant aria-label on radiogroups that already use aria-labelledby
+    expect(html).not.toMatch(/role="radiogroup"[^>]*aria-label=/);
   });
 });

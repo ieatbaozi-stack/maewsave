@@ -810,6 +810,11 @@ describe("ReconcileView SSR and pure review helpers", () => {
     expect(inboundHtmlEn).toContain(enMessages.reconcile.fromWalletLabel);
     expect(inboundHtmlEn).not.toContain(enMessages.reconcile.toWalletLabel);
     expect(inboundHtmlEn).toContain("min-h-12");
+    expect(inboundHtmlEn).toContain("lg:grid-cols-12");
+    expect(inboundHtmlEn).toContain("lg:col-span-4");
+    expect(inboundHtmlEn).toContain("lg:col-span-2");
+    expect(inboundHtmlEn).toContain("lg:col-span-3");
+    expect(inboundHtmlEn).toContain("lg:col-span-12");
     expect(inboundHtmlEn).toContain("text-base");
     expect(inboundHtmlEn).toContain("lucide-calendar");
     expect(inboundHtmlEn).toContain("lucide-chevron-down");
