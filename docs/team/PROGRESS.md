@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `0848491` (PR #29 `0848491` merged — `P4_5`) และ branch `feat/p4-6-uncategorized-ux-polish` (PR #30, `P4_6` Pending `boss` Merge — contract `7ce91e5`, frontend `575d0af` + `436d6cc`, Tech Lead `53b952d`, E2E `a085632`, QA `2b22de0`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `cf51bd8` (PR #30 `cf51bd8` merged — `P4_6`) และ branch `feat/p4-7-ledger-search-triage` (`P4_7` Ready for PR / Pending `boss` Merge — contract `42352a5`, frontend `02b3490` + `03ec8cc`, Tech Lead `2293663`, E2E `85042ac`, QA `110a573`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -25,19 +25,20 @@
 | **Phase 4.3 (`P4_3`)** | Credit Card Bill Payment & Inbound Transfer Reconciliation | **Merged** | PR #27 (`7ad1e49`) | Merge เข้า `main` เรียบร้อย (`StatementCandidateRow.transferDirection`, `getCandidateDirection` `INFLOW`, `parseCsvStatementTransactions` + `STATEMENT_SYSTEM_INSTRUCTION` `walletType` context, XOR `fromWalletId`/`toWalletId` validation & atomic `{ walletId: fromWalletId, toWalletId }`, `ReconcileView` direction selector & pickers, 100% TH/EN parity, 59 files / 374 tests) |
 | **Phase 4.4 (`P4_4`)** | Real-Life Starter Categories (13 Templates) & `REFUND` (Split-Bill / Expense Offset) | **Merged** | PR #28 (`59f5c58`) | Merge เข้า `main` เรียบร้อย (`TRANSACTION_TYPES` + `"REFUND"`, 13 bilingual `STARTER_CATEGORY_TEMPLATES`, pure `REFUND` math, `EXPENSE`-only category check, AI split-bill/refund prompts, `TransactionSheet`/`LedgerView`/`ReconcileView` UI, 100% TH/EN parity `437` keys, 61 files / 391 tests) |
 | **Phase 4.5 (`P4_5`)** | iOS Sheet Scroll Lock, Date Input Containment & Whole-App Responsive UI Polish | **Merged** | PR #29 (`0848491`) | Merge เข้า `main` เรียบร้อย (Global WebKit `input[type="date"]` containment (`globals.css`), `BottomSheet` horizontal scroll-lock & `computeVerticalDragOffset`, solid opaque `bg-canvas`/`bg-surface` & non-truncated `grid-cols-2 sm:grid-cols-3` summary row, responsive wrapping & `>= 44px` controls across Ledger/Bills/Wallets/Settings/Reconcile/Invites, `61` test files / `395` tests, `8/8` DB-free mobile E2E) |
-| **Phase 4.6 (`P4_6`)** | Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish | **PR #30 Open / Pending `boss` Merge** | PR #30 (`feat/p4-6-uncategorized-ux-polish`: contract `7ce91e5`, frontend `575d0af` + `436d6cc`, Tech Lead `53b952d`, E2E `a085632`, QA `2b22de0`) | Solid opaque `--status-warning-surface`/`--status-warning-border` (Light/Dark), normalized `<select>` & centered `input[type="date"]` (`globals.css`) + reusable `SelectField`/`DateField` (`form-fields.tsx`) across Ledger/TransactionSheet/RecurringRuleSheet/Reconcile/Invites, `isTransactionUncategorized` + Ledger amber row highlight, attention banner, 1-tap filter & completion empty state, `MiniSummaryWidget` warning bar, `ReconcileView` warning `SelectField` + `confirmUncategorizedHint` + `lg:grid-cols-12` (`4/2/3/3` + `12`) desktop layout, `TransactionSheet` Hero Amount + segmented type bar + 1-tap `role="radiogroup"` Wallet/Category pickers with WAI-ARIA roving `tabIndex` & keyboard nav + `DateField`, 100% TH/EN parity (`448` keys), `62` test files / `406` unit tests, `8/8` DB-free & `12/12` full Playwright Mobile E2E (`iphone-15-chromium`), Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` |
+| **Phase 4.6 (`P4_6`)** | Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish | **Merged** | PR #30 (`cf51bd8`) | Merge เข้า `main` เรียบร้อย (solid `--status-warning-surface`/`--status-warning-border`, reusable `SelectField`/`DateField`, `isTransactionUncategorized` + Ledger amber row highlight & banner, `MiniSummaryWidget` warning bar, `ReconcileView` warning `SelectField` + `lg:grid-cols-12`, `TransactionSheet` Hero Amount + 1-tap `role="radiogroup"` pickers with roving `tabIndex`, 100% TH/EN `448` keys, `62` files / `406` tests, `12/12` mobile E2E) |
+| **Phase 4.7 (`P4_7`)** | Ledger Search, Category Filter, "Save & Next" Uncategorized Triage & Quick Input Polish | **Ready for PR / Pending `boss` Merge** | `feat/p4-7-ledger-search-triage` (contract `42352a5`, frontend `02b3490` + `03ec8cc`, Tech Lead `2293663`, E2E `85042ac`, QA `110a573`) | Pure `matchesLedgerSearch` / `filterLedgerTransactions` / `findNextUncategorizedTransaction` / `countRemainingUncategorized`, Ledger `#ledger-search` (`16px` `h-12`) + paired Wallet/Category `SelectField` + active-filter summary bar + synchronized Uncategorized banner/pill, flicker-free continuously mounted `<BottomSheet>` + keyed `<TransactionSheetForm>` with `Save & Next` / `Save & Close` + dual temp/resolved ID tracking + inline `externalError` alert + counter-based submission guard, cohesive `QuickInputBar` polish, 100% TH/EN parity (`455` keys), `62` test files / `413` unit tests, `8/8` DB-free & `13/13` full Playwright Mobile E2E (`iphone-15-chromium`), Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`feat/p4-6-uncategorized-ux-polish` — `P4_6` @ `2b22de0`)
+## 2. Verification Baseline ล่าสุด (`feat/p4-7-ledger-search-triage` — `P4_7` @ `110a573`)
 - `npm run typecheck`: PASS (`0 errors`)
 - `npm run lint`: PASS (`0 errors, 0 warnings`)
-- `npm run test`: PASS (`62 test files, 406 tests`)
+- `npm run test`: PASS (`62 test files, 413 tests`)
 - `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime env)
 - `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`)
-- `npx playwright test`: PASS (`12/12` full Playwright Mobile E2E tests on `iphone-15-chromium`, including all `4` `@requires-db` flows with updated `#tx-wallet`/`#tx-to-wallet` radio selectors @ `a085632`)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_6-review.md` @ `53b952d` reviewing `436d6cc` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes, E2E selector note resolved in `a085632`)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_6.md` @ `2b22de0` — 0 `CRITICAL` / 0 `HIGH` / 0 `MEDIUM`; 2 non-blocking `LOW` notes)
+- `npx playwright test`: PASS (`13/13` full Playwright Mobile E2E tests on `iphone-15-chromium`, including all `5` `@requires-db` flows with `P4_7` search, category filter & `Save & Next` triage E2E @ `85042ac`)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_7-review.md` @ `2293663` reviewing `03ec8cc` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; `MEDIUM-1` & `MEDIUM-2` + `LOW-1` & `LOW-2` from `02b3490` resolved; 2 non-blocking `LOW` notes `LOW-3`/`LOW-4`)
+- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_7.md` @ `110a573` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; 2 non-blocking `LOW` notes)
 - `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 critical/high/medium open alerts)
 
@@ -52,4 +53,7 @@
 ---
 
 ## 4. Next Step
-- **PR #30 Open (`feat/p4-6-uncategorized-ux-polish` → `main`):** PR #30 สำหรับ `P4_6` (`Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish`) เปิดเรียบร้อยแล้ว — รอ `boss` review / merge หลัง CI/CodeQL/Gitleaks/Playwright E2E ผ่านเขียวทุก check
+- **`P4_7` Ready for PR (`feat/p4-7-ledger-search-triage` → `main`):** Gates ครบทุกชั้นแล้ว — Main เตรียมเปิด PR สำหรับ `P4_7` (`Ledger Search, Category Filter, "Save & Next" Uncategorized Triage & Quick Input Polish`), ยืนยัน CI/CodeQL/Gitleaks/Playwright Mobile E2E เขียวครบ แล้วรอ `boss` review / merge
+- **Queued Next (หลัง `boss` merge `P4_7`):**
+  1. **`P4_8`:** Bills UX upgrade (`BillsView` & `RecurringRuleSheet` visual/ergonomics alignment)
+  2. **`P4_9`:** Release Prep & Hygiene (`CHANGELOG.md`, release polish, Dependabot hygiene)
