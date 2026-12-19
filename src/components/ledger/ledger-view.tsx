@@ -191,6 +191,24 @@ export function findNextUncategorizedTransaction(
   return null;
 }
 
+export function countRemainingUncategorized(
+  transactions: readonly SerializedTransaction[],
+  excludedIds: readonly (string | null | undefined)[],
+  categoryMap: ReadonlyMap<string, SerializedCategory>,
+): number {
+  const excludedSet = new Set(
+    excludedIds.filter(
+      (id): id is string => typeof id === "string" && id.length > 0,
+    ),
+  );
+  return transactions.reduce((count, tx) => {
+    if (excludedSet.has(tx.id)) {
+      return count;
+    }
+    return isTransactionUncategorized(tx, categoryMap) ? count + 1 : count;
+  }, 0);
+}
+
 export interface TransactionDateGroup {
   date: string;
   items: SerializedTransaction[];
@@ -270,7 +288,20 @@ export function LedgerView({
   );
   const [sheetKey, setSheetKey] = useState(0);
   const [editingTx, setEditingTx] = useState<SerializedTransaction | null>(null);
+  const [editingResolvedId, setEditingResolvedId] = useState<string | null>(
+    null,
+  );
   const [draftTx, setDraftTx] = useState<TransactionDraftInput | null>(null);
+  const editingTxIdRef = useRef<string | null>(null);
+
+  const setActiveEditingTx = useCallback(
+    (nextTx: SerializedTransaction | null, resolvedId: string | null = null) => {
+      editingTxIdRef.current = nextTx?.id ?? null;
+      setEditingTx(nextTx);
+      setEditingResolvedId(resolvedId);
+    },
+    [],
+  );
 
   const [toast, setToast] = useState<LedgerToast | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -304,11 +335,11 @@ export function LedgerView({
       router.push("/settings");
       return;
     }
-    setEditingTx(null);
+    setActiveEditingTx(null);
     setDraftTx(null);
     setSheetKey((prev) => prev + 1);
     setSheetOpen(true);
-  }, [activeWalletsCount, router]);
+  }, [activeWalletsCount, router, setActiveEditingTx]);
 
   function openEditSheet(tx: SerializedTransaction) {
     const resolvedId = tempToRealIdRef.current.get(tx.id) ?? tx.id;
@@ -320,7 +351,7 @@ export function LedgerView({
         id: resolvedId,
       };
     setDraftTx(null);
-    setEditingTx(latest);
+    setActiveEditingTx(latest);
     setSheetKey((prev) => prev + 1);
     setSheetOpen(true);
   }
@@ -379,7 +410,7 @@ export function LedgerView({
       return;
     }
 
-    setEditingTx(null);
+    setActiveEditingTx(null);
     setDraftTx(draft);
     setSheetKey((prev) => prev + 1);
     setSheetOpen(true);
@@ -391,7 +422,7 @@ export function LedgerView({
       return;
     }
     const trimmed = initialText.trim().slice(0, 120);
-    setEditingTx(null);
+    setActiveEditingTx(null);
     setDraftTx(
       trimmed.length > 0
         ? {
@@ -574,6 +605,10 @@ export function LedgerView({
           setToast(null);
         }
         return;
+      }
+
+      if (editingTxIdRef.current === tempId && !wasUndone) {
+        setEditingResolvedId(created.id);
       }
 
       // Handle deferred Undo in its own isolated try/catch so failed DELETE restores truth without double-rollback
@@ -899,15 +934,22 @@ export function LedgerView({
     payload: TransactionPayloadInput,
     editingId: string,
   ) {
-    const mappedId = tempToRealIdRef.current.get(editingId) ?? editingId;
+    const mappedId =
+      editingResolvedId ?? tempToRealIdRef.current.get(editingId) ?? editingId;
     const currentTx = overview.transactions.find(
       (item) => item.id === mappedId || item.id === editingId,
     );
-    const nextTx = findNextUncategorizedTransaction(
+    const nextCandidate = findNextUncategorizedTransaction(
       overview.transactions,
-      currentTx?.id ?? editingId,
+      currentTx?.id ?? mappedId,
       categoryMap,
     );
+    const nextTx =
+      nextCandidate &&
+      nextCandidate.id !== editingId &&
+      nextCandidate.id !== mappedId
+        ? nextCandidate
+        : null;
 
     const savePromise = handleSaveTransaction(payload, editingId, {
       keepSheetOpen: Boolean(nextTx),
@@ -915,7 +957,7 @@ export function LedgerView({
 
     if (nextTx) {
       setDraftTx(null);
-      setEditingTx(nextTx);
+      setActiveEditingTx(nextTx);
       setSheetKey((prev) => prev + 1);
       void savePromise;
       return;
@@ -938,13 +980,12 @@ export function LedgerView({
     if (!editingTx) {
       return 0;
     }
-    return overview.transactions.reduce((count, tx) => {
-      if (tx.id === editingTx.id) {
-        return count;
-      }
-      return isTransactionUncategorized(tx, categoryMap) ? count + 1 : count;
-    }, 0);
-  }, [editingTx, overview.transactions, categoryMap]);
+    return countRemainingUncategorized(
+      overview.transactions,
+      [editingTx.id, editingResolvedId],
+      categoryMap,
+    );
+  }, [editingTx, editingResolvedId, overview.transactions, categoryMap]);
 
   const isUncategorizedFilterActive = categoryFilter === "UNCATEGORIZED";
 
@@ -1556,9 +1597,12 @@ export function LedgerView({
         categories={overview.categories}
         defaultDateIso={overview.referenceDateIso}
         remainingUncategorizedCount={remainingUncategorizedCount}
+        externalError={mutationError}
+        onDismissExternalError={() => setMutationError(null)}
         onClose={() => {
           setSheetOpen(false);
           setDraftTx(null);
+          setActiveEditingTx(null);
         }}
         onSave={handleSaveTransaction}
         onSaveAndNext={handleSaveAndNext}

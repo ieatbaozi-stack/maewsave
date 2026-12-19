@@ -12,6 +12,7 @@ import type {
   SerializedWallet,
 } from "@/domain/ledger-types";
 import {
+  countRemainingUncategorized,
   filterLedgerTransactions,
   findNextUncategorizedTransaction,
   groupTransactionsByDate,
@@ -614,6 +615,65 @@ describe("P4_7 Ledger search, unified category filter & triage queue helpers", (
     expect(
       findNextUncategorizedTransaction([txs[1]!, txs[2]!], "c-1", categoryMap),
     ).toBeNull();
+  });
+
+  it("countRemainingUncategorized excludes both temp IDs and resolved real UUIDs while ignoring null/empty IDs and TRANSFER", () => {
+    const resolvedUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const txs: SerializedTransaction[] = [
+      makeTx({
+        id: resolvedUuid,
+        type: "EXPENSE",
+        amountSatang: 6500,
+        transactionDate: "2026-12-06",
+        merchant: "Resolved Quick Input Coffee",
+        categoryId: null,
+      }),
+      makeTx({
+        id: "tx-other-uncat",
+        type: "REFUND",
+        amountSatang: 2000,
+        transactionDate: "2026-12-06",
+        merchant: "Other Uncat",
+        categoryId: null,
+      }),
+      makeTx({
+        id: "tx-transfer",
+        type: "TRANSFER",
+        amountSatang: 50_000,
+        transactionDate: "2026-12-06",
+        merchant: "Card Payment",
+        walletId: WALLET_BANK.id,
+        toWalletId: WALLET_CARD.id,
+        categoryId: null,
+      }),
+      makeTx({
+        id: "tx-categorized",
+        type: "EXPENSE",
+        amountSatang: 12_000,
+        transactionDate: "2026-12-05",
+        merchant: "Lunch",
+        categoryId: CAT_FOOD.id,
+      }),
+    ];
+
+    // While editing temp-1 after POST resolved to resolvedUuid, excluding both prevents off-by-one
+    expect(
+      countRemainingUncategorized(txs, ["temp-1", resolvedUuid], categoryMap),
+    ).toBe(1);
+    // If only temp-1 were excluded (stale), resolvedUuid would still be counted
+    expect(
+      countRemainingUncategorized(txs, ["temp-1", null, undefined, ""], categoryMap),
+    ).toBe(2);
+    // Excluding all uncategorized items yields 0
+    expect(
+      countRemainingUncategorized(
+        txs,
+        [resolvedUuid, "tx-other-uncat"],
+        categoryMap,
+      ),
+    ).toBe(0);
+    // Empty exclusion list counts all uncategorized non-transfer items
+    expect(countRemainingUncategorized(txs, [], categoryMap)).toBe(2);
   });
 
   it("renders search input, paired Wallet + Category selects, filtered results summary, and isAllUncategorizedDone state", () => {

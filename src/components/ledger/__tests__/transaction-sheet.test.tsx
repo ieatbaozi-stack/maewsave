@@ -347,9 +347,10 @@ describe("TransactionSheet REFUND support", () => {
       </NextIntlClientProvider>,
     );
 
-    // Exactly 1 tabindex="0" in #tx-wallet (Card A) and 1 in #tx-category (Uncategorized) = 2 total
-    expect(html.split('tabindex="0"')).toHaveLength(3);
-    expect(html.split('tabindex="-1"')).toHaveLength(3);
+    // Exactly 1 tabindex="0" in #tx-wallet (Card A) and 1 in #tx-category (Uncategorized) = 2 radio tabindex="0", 2 radio tabindex="-1" (+1 tabindex="-1" on focusable <form>)
+    expect(html.match(/role="radio"[^>]*tabindex="0"/g)).toHaveLength(2);
+    expect(html.match(/role="radio"[^>]*tabindex="-1"/g)).toHaveLength(2);
+    expect(html).toContain('<form tabindex="-1"');
     // Orphaned categoryId is normalized to "" in edit mode so warning cue matches LedgerView
     expect(html).toContain(enMessages.ledger.categoryMissingHint);
     // No redundant aria-label on radiogroups that already use aria-labelledby
@@ -547,5 +548,61 @@ describe("TransactionSheet REFUND support", () => {
     expect(source).not.toMatch(/\btext-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
     expect(source).toContain("<TransactionSheetForm");
     expect(source).toContain("key={resolvedFormKey}");
+    expect(source).toContain("activeSubmissionsRef");
+    expect(source).toContain("focus({ preventScroll: true })");
+  });
+
+  it("renders inline role=alert banner when externalError is provided and omits it when null", () => {
+    const withErrorHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          wallets={[WALLET_BANK]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          externalError={enMessages.ledger.actionError}
+          onDismissExternalError={vi.fn()}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(withErrorHtml).toContain('role="alert"');
+    expect(withErrorHtml).toContain(enMessages.ledger.actionError);
+    expect(withErrorHtml).toContain(enMessages.common.close);
+    expect(withErrorHtml).toContain("min-h-11 min-w-11");
+    expect(withErrorHtml).toContain("border-status-expense");
+    expect(withErrorHtml).toContain('tabindex="-1"');
+
+    const withoutErrorHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          wallets={[WALLET_BANK]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          externalError={null}
+          onDismissExternalError={vi.fn()}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(withoutErrorHtml).not.toContain('role="alert"');
+    expect(withoutErrorHtml).not.toContain(enMessages.ledger.actionError);
   });
 });

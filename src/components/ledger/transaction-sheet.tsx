@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   ArrowRight,
   CreditCard,
   Landmark,
@@ -155,6 +156,8 @@ interface TransactionSheetProps {
   categories: SerializedCategory[];
   defaultDateIso: string;
   remainingUncategorizedCount?: number;
+  externalError?: string | null;
+  onDismissExternalError?: () => void;
   onClose: () => void;
   onSave: (
     payload: TransactionPayloadInput,
@@ -183,7 +186,9 @@ interface TransactionSheetFormProps {
     editingId: string,
   ) => Promise<void>;
   onDelete: (transaction: SerializedTransaction) => Promise<void>;
-  onSubmittingChange: (submitting: boolean) => void;
+  onSubmissionStart: () => void;
+  onSubmissionEnd: () => void;
+  getIsAlreadyOpen: () => boolean;
 }
 
 function TransactionSheetForm({
@@ -196,24 +201,44 @@ function TransactionSheetForm({
   onSave,
   onSaveAndNext,
   onDelete,
-  onSubmittingChange,
+  onSubmissionStart,
+  onSubmissionEnd,
+  getIsAlreadyOpen,
 }: TransactionSheetFormProps) {
   const t = useTranslations("ledger");
   const tCommon = useTranslations("common");
   const formRef = useRef<HTMLFormElement | null>(null);
+  const hasActiveSubmissionRef = useRef(false);
+
+  const markSubmissionStart = useCallback(() => {
+    if (!hasActiveSubmissionRef.current) {
+      hasActiveSubmissionRef.current = true;
+      onSubmissionStart();
+    }
+  }, [onSubmissionStart]);
+
+  const markSubmissionEnd = useCallback(() => {
+    if (hasActiveSubmissionRef.current) {
+      hasActiveSubmissionRef.current = false;
+      onSubmissionEnd();
+    }
+  }, [onSubmissionEnd]);
 
   useEffect(() => {
     const scrollContainer = formRef.current?.parentElement;
     if (scrollContainer && scrollContainer.scrollTop > 0) {
       scrollContainer.scrollTop = 0;
     }
-  }, []);
+    if (getIsAlreadyOpen()) {
+      formRef.current?.focus({ preventScroll: true });
+    }
+  }, [getIsAlreadyOpen]);
 
   useEffect(() => {
     return () => {
-      onSubmittingChange(false);
+      markSubmissionEnd();
     };
-  }, [onSubmittingChange]);
+  }, [markSubmissionEnd]);
 
   const activeWallets = wallets.filter((w) => w.isActive);
 
@@ -380,7 +405,7 @@ function TransactionSheetForm({
     };
 
     setIsSubmitting(true);
-    onSubmittingChange(true);
+    markSubmissionStart();
     setFormError(null);
     try {
       if (mode === "save_and_next" && editingTransaction && onSaveAndNext) {
@@ -392,7 +417,7 @@ function TransactionSheetForm({
       setFormError(t("actionError"));
     } finally {
       setIsSubmitting(false);
-      onSubmittingChange(false);
+      markSubmissionEnd();
     }
   }
 
@@ -406,7 +431,7 @@ function TransactionSheetForm({
       return;
     }
     setIsSubmitting(true);
-    onSubmittingChange(true);
+    markSubmissionStart();
     setFormError(null);
     try {
       await onDelete(editingTransaction);
@@ -414,7 +439,7 @@ function TransactionSheetForm({
       setFormError(t("actionError"));
     } finally {
       setIsSubmitting(false);
-      onSubmittingChange(false);
+      markSubmissionEnd();
     }
   }
 
@@ -466,9 +491,10 @@ function TransactionSheetForm({
   return (
     <form
       ref={formRef}
+      tabIndex={-1}
       onSubmit={handleSubmit}
       noValidate
-      className="min-w-0 space-y-3"
+      className="min-w-0 space-y-3 outline-none"
     >
         {!editingTransaction &&
           initialDraft &&
@@ -886,20 +912,34 @@ export function TransactionSheet({
   categories,
   defaultDateIso,
   remainingUncategorizedCount = 0,
+  externalError = null,
+  onDismissExternalError,
   onClose,
   onSave,
   onSaveAndNext,
   onDelete,
 }: TransactionSheetProps) {
   const t = useTranslations("ledger");
-  const isSubmittingRef = useRef(false);
+  const tCommon = useTranslations("common");
+  const activeSubmissionsRef = useRef(0);
+  const wasOpenRef = useRef(false);
 
-  const handleSubmittingChange = useCallback((submitting: boolean) => {
-    isSubmittingRef.current = submitting;
+  useEffect(() => {
+    wasOpenRef.current = open;
+  }, [open]);
+
+  const getIsAlreadyOpen = useCallback(() => wasOpenRef.current, []);
+
+  const handleSubmissionStart = useCallback(() => {
+    activeSubmissionsRef.current += 1;
+  }, []);
+
+  const handleSubmissionEnd = useCallback(() => {
+    activeSubmissionsRef.current = Math.max(0, activeSubmissionsRef.current - 1);
   }, []);
 
   const handleSafeClose = useCallback(() => {
-    if (isSubmittingRef.current) {
+    if (activeSubmissionsRef.current > 0) {
       return;
     }
     onClose();
@@ -915,6 +955,26 @@ export function TransactionSheet({
       onClose={handleSafeClose}
       title={editingTransaction ? t("editTitle") : t("createTitle")}
     >
+      {externalError && (
+        <div
+          role="alert"
+          className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-status-expense bg-elevated px-3.5 py-2.5 text-[13px] text-status-expense"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">{externalError}</span>
+          </div>
+          {onDismissExternalError && (
+            <button
+              type="button"
+              onClick={onDismissExternalError}
+              className="min-h-11 min-w-11 shrink-0 rounded-xl px-3 text-[13px] font-semibold text-text-primary transition-colors hover:bg-surface"
+            >
+              {tCommon("close")}
+            </button>
+          )}
+        </div>
+      )}
       <TransactionSheetForm
         key={resolvedFormKey}
         editingTransaction={editingTransaction}
@@ -926,7 +986,9 @@ export function TransactionSheet({
         onSave={onSave}
         onSaveAndNext={onSaveAndNext}
         onDelete={onDelete}
-        onSubmittingChange={handleSubmittingChange}
+        onSubmissionStart={handleSubmissionStart}
+        onSubmissionEnd={handleSubmissionEnd}
+        getIsAlreadyOpen={getIsAlreadyOpen}
       />
     </BottomSheet>
   );
