@@ -1,10 +1,16 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import thMessages from "../../../../messages/th.json";
-import type { SerializedCategory, SerializedWallet } from "@/domain/ledger-types";
+import type {
+  SerializedCategory,
+  SerializedTransaction,
+  SerializedWallet,
+} from "@/domain/ledger-types";
 import {
   getCategoryTypeForTransaction,
   resolveCategoryAfterTypeSwitch,
@@ -348,5 +354,198 @@ describe("TransactionSheet REFUND support", () => {
     expect(html).toContain(enMessages.ledger.categoryMissingHint);
     // No redundant aria-label on radiogroups that already use aria-labelledby
     expect(html).not.toMatch(/role="radiogroup"[^>]*aria-label=/);
+  });
+
+  it("renders Save & Next + Save & Close only when editing an uncategorized non-transfer transaction with remaining items", () => {
+    const uncategorizedTx: SerializedTransaction = {
+      id: "tx-uncat-edit",
+      type: "EXPENSE",
+      amountSatang: 8500,
+      walletId: WALLET_BANK.id,
+      toWalletId: null,
+      categoryId: null,
+      merchant: "Corner Coffee",
+      note: null,
+      transactionDate: "2026-12-06",
+      source: "MANUAL",
+      isReconciled: false,
+      createdAt: "2026-12-06T00:00:00.000Z",
+      updatedAt: "2026-12-06T00:00:00.000Z",
+    };
+
+    const enTriageHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          formInstanceKey={2}
+          editingTransaction={uncategorizedTx}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={3}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enTriageHtml).toContain("Save &amp; Next (3 left)");
+    expect(enTriageHtml).toContain("Save &amp; Close");
+    expect(enTriageHtml).toContain("lucide-arrow-right");
+    expect(enTriageHtml).toContain("min-h-12");
+    expect(enTriageHtml).toContain("tabular-nums");
+
+    const thTriageHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <TransactionSheet
+          open={true}
+          formInstanceKey={2}
+          editingTransaction={{
+            ...uncategorizedTx,
+            id: "tx-uncat-refund",
+            type: "REFUND",
+            categoryId: "orphaned-cat-id",
+          }}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={2}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thTriageHtml).toContain("บันทึกและไปรายการถัดไป (เหลือ 2)");
+    expect(thTriageHtml).toContain(thMessages.ledger.saveAndCloseButton);
+
+    // Omitted when remainingUncategorizedCount is 0
+    const zeroRemainingHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={uncategorizedTx}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={0}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(zeroRemainingHtml).not.toContain("Save &amp; Next");
+    expect(zeroRemainingHtml).not.toContain("Save &amp; Close");
+    expect(zeroRemainingHtml).toContain(enMessages.common.save);
+
+    // Omitted when editing an already-categorized transaction
+    const categorizedHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={{
+            ...uncategorizedTx,
+            id: "tx-cat-edit",
+            categoryId: CAT_FOOD.id,
+          }}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={4}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(categorizedHtml).not.toContain("Save &amp; Next");
+    expect(categorizedHtml).not.toContain("Save &amp; Close");
+
+    // Omitted when editing a TRANSFER transaction
+    const transferHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={{
+            ...uncategorizedTx,
+            id: "tx-trf-edit",
+            type: "TRANSFER",
+            toWalletId: WALLET_CARD.id,
+            categoryId: null,
+          }}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={4}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(transferHtml).not.toContain("Save &amp; Next");
+    expect(transferHtml).not.toContain("Save &amp; Close");
+
+    // Omitted in create mode (editingTransaction is null)
+    const createHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          remainingUncategorizedCount={4}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onSaveAndNext={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(createHtml).not.toContain("Save &amp; Next");
+
+    // Static DESIGN.md & flicker-free inner keyed form guardrails
+    const source = readFileSync(
+      resolve(__dirname, "../transaction-sheet.tsx"),
+      "utf8",
+    );
+    expect(source).not.toContain("backdrop-blur");
+    expect(source).not.toMatch(/\bbg-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
+    expect(source).not.toMatch(/\btext-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
+    expect(source).toContain("<TransactionSheetForm");
+    expect(source).toContain("key={resolvedFormKey}");
   });
 });

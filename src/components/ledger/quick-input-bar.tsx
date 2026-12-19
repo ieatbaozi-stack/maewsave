@@ -213,27 +213,29 @@ export function QuickInputBar({
   return (
     <section
       aria-label={t("quickInputLabel")}
-      className="rounded-2xl border border-border-subtle bg-surface p-3.5 space-y-2.5"
+      className="rounded-2xl border border-border-subtle bg-surface p-4 space-y-3"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center justify-between gap-2">
         <label
           htmlFor="quick-input-text"
-          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary"
+          className="inline-flex min-w-0 items-center gap-2 text-[13px] font-semibold text-text-primary"
         >
-          <Sparkles className="h-3.5 w-3.5 text-brand-accent" aria-hidden="true" />
-          <span>{t("quickInputLabel")}</span>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-elevated text-brand-accent">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t("quickInputLabel")}</span>
         </label>
 
         <Link
           href="/reconcile"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-brand-accent transition-colors hover:bg-elevated"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border-subtle bg-elevated px-3 text-[13px] font-semibold text-brand-accent transition-colors hover:border-brand-accent"
         >
-          <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+          <FileSpreadsheet className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("quickInputReconcileLink")}</span>
         </Link>
       </div>
 
-      <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
+      <form onSubmit={handleFormSubmit} className="flex min-w-0 items-center gap-2">
         <input
           id="quick-input-text"
           type="text"
@@ -242,7 +244,7 @@ export function QuickInputBar({
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder={t("quickInputPlaceholder")}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-border-subtle bg-elevated px-3.5 text-base text-text-primary placeholder:text-text-muted disabled:opacity-60"
+          className="h-12 min-h-12 min-w-0 flex-1 rounded-xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-base text-text-primary placeholder:text-text-muted transition-colors disabled:opacity-60"
         />
 
         <input
@@ -261,7 +263,7 @@ export function QuickInputBar({
           onClick={() => fileInputRef.current?.click()}
           aria-label={t("quickInputSlipButton")}
           title={t("quickInputSlipButton")}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-text-primary transition-colors hover:text-brand-accent disabled:opacity-50"
+          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-text-primary transition-colors hover:border-brand-accent hover:text-brand-accent disabled:opacity-50"
         >
           <Camera className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -269,7 +271,7 @@ export function QuickInputBar({
         <button
           type="submit"
           disabled={isBusy || disabled || text.trim().length === 0}
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-accent px-3.5 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-50"
+          className="inline-flex h-12 min-h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-accent px-4 text-[14px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-50"
         >
           <span>{t("quickInputSubmit")}</span>
         </button>

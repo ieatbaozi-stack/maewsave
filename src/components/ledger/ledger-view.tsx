@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Plus,
   RotateCcw,
+  Search,
   Tag,
   Wallet,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,14 +41,25 @@ import type {
   QuickParseDraft,
   SerializedCategory,
   SerializedTransaction,
+  SerializedWallet,
 } from "@/domain/ledger-types";
 import { formatSatang } from "@/domain/money";
 import type { TransactionPayloadInput } from "@/lib/validation/finance";
+
+export type LedgerCategoryFilter = "ALL" | "UNCATEGORIZED" | string;
+
+export interface LedgerFilterState {
+  typeFilter: "ALL" | TransactionType;
+  walletFilter: string;
+  categoryFilter: LedgerCategoryFilter;
+  searchQuery: string;
+}
 
 interface LedgerViewProps {
   initialOverview: LedgerOverview;
   locale: "th" | "en";
   initialOpenCompose?: boolean;
+  initialFilters?: Partial<LedgerFilterState>;
 }
 
 type TypeFilter = "ALL" | TransactionType;
@@ -72,6 +85,110 @@ export function isTransactionUncategorized(
     return !categoryMap.has(tx.categoryId);
   }
   return false;
+}
+
+export function matchesLedgerSearch(
+  tx: Pick<
+    SerializedTransaction,
+    "merchant" | "note" | "categoryId" | "walletId" | "toWalletId"
+  >,
+  query: string,
+  categoryMap: ReadonlyMap<string, SerializedCategory>,
+  walletMap: ReadonlyMap<string, SerializedWallet>,
+): boolean {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length === 0) {
+    return true;
+  }
+
+  const categoryName = tx.categoryId
+    ? (categoryMap.get(tx.categoryId)?.name ?? "")
+    : "";
+  const walletAlias = walletMap.get(tx.walletId)?.alias ?? "";
+  const toWalletAlias = tx.toWalletId
+    ? (walletMap.get(tx.toWalletId)?.alias ?? "")
+    : "";
+
+  return (
+    tx.merchant.toLowerCase().includes(normalizedQuery) ||
+    (tx.note ?? "").toLowerCase().includes(normalizedQuery) ||
+    categoryName.toLowerCase().includes(normalizedQuery) ||
+    walletAlias.toLowerCase().includes(normalizedQuery) ||
+    toWalletAlias.toLowerCase().includes(normalizedQuery)
+  );
+}
+
+export function filterLedgerTransactions(
+  transactions: readonly SerializedTransaction[],
+  filters: LedgerFilterState,
+  categoryMap: ReadonlyMap<string, SerializedCategory>,
+  walletMap: ReadonlyMap<string, SerializedWallet>,
+): SerializedTransaction[] {
+  return transactions.filter((tx) => {
+    if (filters.typeFilter !== "ALL" && tx.type !== filters.typeFilter) {
+      return false;
+    }
+    if (
+      filters.walletFilter !== "ALL" &&
+      tx.walletId !== filters.walletFilter &&
+      tx.toWalletId !== filters.walletFilter
+    ) {
+      return false;
+    }
+    if (filters.categoryFilter === "UNCATEGORIZED") {
+      if (!isTransactionUncategorized(tx, categoryMap)) {
+        return false;
+      }
+    } else if (filters.categoryFilter !== "ALL") {
+      if (tx.categoryId !== filters.categoryFilter) {
+        return false;
+      }
+    }
+    if (!matchesLedgerSearch(tx, filters.searchQuery, categoryMap, walletMap)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function findNextUncategorizedTransaction(
+  transactions: readonly SerializedTransaction[],
+  currentTxId: string,
+  categoryMap: ReadonlyMap<string, SerializedCategory>,
+): SerializedTransaction | null {
+  const currentIndex = transactions.findIndex((tx) => tx.id === currentTxId);
+  if (currentIndex === -1) {
+    return (
+      transactions.find(
+        (tx) =>
+          tx.id !== currentTxId && isTransactionUncategorized(tx, categoryMap),
+      ) ?? null
+    );
+  }
+
+  for (let i = currentIndex + 1; i < transactions.length; i += 1) {
+    const candidate = transactions[i];
+    if (
+      candidate &&
+      candidate.id !== currentTxId &&
+      isTransactionUncategorized(candidate, categoryMap)
+    ) {
+      return candidate;
+    }
+  }
+
+  for (let i = 0; i < currentIndex; i += 1) {
+    const candidate = transactions[i];
+    if (
+      candidate &&
+      candidate.id !== currentTxId &&
+      isTransactionUncategorized(candidate, categoryMap)
+    ) {
+      return candidate;
+    }
+  }
+
+  return null;
 }
 
 export interface TransactionDateGroup {
@@ -117,6 +234,7 @@ export function LedgerView({
   initialOverview,
   locale,
   initialOpenCompose = false,
+  initialFilters,
 }: LedgerViewProps) {
   const router = useRouter();
   const t = useTranslations("ledger");
@@ -129,9 +247,18 @@ export function LedgerView({
   const [failedMonth, setFailedMonth] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
-  const [walletFilter, setWalletFilter] = useState<string>("ALL");
-  const [uncategorizedOnly, setUncategorizedOnly] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(
+    initialFilters?.typeFilter ?? "ALL",
+  );
+  const [walletFilter, setWalletFilter] = useState<string>(
+    initialFilters?.walletFilter ?? "ALL",
+  );
+  const [categoryFilter, setCategoryFilter] = useState<LedgerCategoryFilter>(
+    initialFilters?.categoryFilter ?? "ALL",
+  );
+  const [searchQuery, setSearchQuery] = useState<string>(
+    initialFilters?.searchQuery ?? "",
+  );
 
   const activeWalletsCount = useMemo(
     () => overview.wallets.filter((w) => w.isActive).length,
@@ -367,6 +494,7 @@ export function LedgerView({
   async function handleSaveTransaction(
     payload: TransactionPayloadInput,
     editingId: string | null,
+    options?: { keepSheetOpen?: boolean },
   ) {
     setMutationError(null);
     const startedEpoch = overviewEpochRef.current;
@@ -538,7 +666,9 @@ export function LedgerView({
     setOverview((prev) =>
       applyTransactionMutationToOverview(prev, previousTx, optimisticUpdated),
     );
-    setSheetOpen(false);
+    if (!options?.keepSheetOpen) {
+      setSheetOpen(false);
+    }
     showToast({
       message: t("toastUpdated"),
       transaction: optimisticUpdated,
@@ -765,6 +895,35 @@ export function LedgerView({
     [overview.categories],
   );
 
+  async function handleSaveAndNext(
+    payload: TransactionPayloadInput,
+    editingId: string,
+  ) {
+    const mappedId = tempToRealIdRef.current.get(editingId) ?? editingId;
+    const currentTx = overview.transactions.find(
+      (item) => item.id === mappedId || item.id === editingId,
+    );
+    const nextTx = findNextUncategorizedTransaction(
+      overview.transactions,
+      currentTx?.id ?? editingId,
+      categoryMap,
+    );
+
+    const savePromise = handleSaveTransaction(payload, editingId, {
+      keepSheetOpen: Boolean(nextTx),
+    });
+
+    if (nextTx) {
+      setDraftTx(null);
+      setEditingTx(nextTx);
+      setSheetKey((prev) => prev + 1);
+      void savePromise;
+      return;
+    }
+
+    await savePromise;
+  }
+
   const uncategorizedCount = useMemo(
     () =>
       overview.transactions.reduce(
@@ -775,54 +934,88 @@ export function LedgerView({
     [overview.transactions, categoryMap],
   );
 
-  const filteredTransactions = useMemo(() => {
-    return overview.transactions.filter((tx) => {
-      if (uncategorizedOnly && !isTransactionUncategorized(tx, categoryMap)) {
-        return false;
+  const remainingUncategorizedCount = useMemo(() => {
+    if (!editingTx) {
+      return 0;
+    }
+    return overview.transactions.reduce((count, tx) => {
+      if (tx.id === editingTx.id) {
+        return count;
       }
-      if (typeFilter !== "ALL" && tx.type !== typeFilter) {
-        return false;
-      }
-      if (
-        walletFilter !== "ALL" &&
-        tx.walletId !== walletFilter &&
-        tx.toWalletId !== walletFilter
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [
-    overview.transactions,
-    uncategorizedOnly,
-    categoryMap,
-    typeFilter,
-    walletFilter,
-  ]);
+      return isTransactionUncategorized(tx, categoryMap) ? count + 1 : count;
+    }, 0);
+  }, [editingTx, overview.transactions, categoryMap]);
+
+  const isUncategorizedFilterActive = categoryFilter === "UNCATEGORIZED";
+
+  const filteredTransactions = useMemo(
+    () =>
+      filterLedgerTransactions(
+        overview.transactions,
+        {
+          typeFilter,
+          walletFilter,
+          categoryFilter,
+          searchQuery,
+        },
+        categoryMap,
+        walletMap,
+      ),
+    [
+      overview.transactions,
+      typeFilter,
+      walletFilter,
+      categoryFilter,
+      searchQuery,
+      categoryMap,
+      walletMap,
+    ],
+  );
 
   const groupedByDate = useMemo(
     () => groupTransactionsByDate(filteredTransactions),
     [filteredTransactions],
   );
 
+  const trimmedSearchQuery = searchQuery.trim();
   const hasActiveFilters =
-    typeFilter !== "ALL" || walletFilter !== "ALL" || uncategorizedOnly;
+    typeFilter !== "ALL" ||
+    walletFilter !== "ALL" ||
+    categoryFilter !== "ALL" ||
+    trimmedSearchQuery.length > 0;
   const isAllUncategorizedDone =
-    uncategorizedOnly &&
+    isUncategorizedFilterActive &&
     uncategorizedCount === 0 &&
-    filteredTransactions.length === 0;
+    walletFilter === "ALL" &&
+    trimmedSearchQuery.length === 0;
 
   function clearFilters() {
     setTypeFilter("ALL");
     setWalletFilter("ALL");
-    setUncategorizedOnly(false);
+    setCategoryFilter("ALL");
+    setSearchQuery("");
   }
 
   function handleToggleUncategorizedOnly() {
-    const next = !uncategorizedOnly;
-    setUncategorizedOnly(next);
-    if (next && typeFilter === "TRANSFER") {
+    const next: LedgerCategoryFilter =
+      categoryFilter === "UNCATEGORIZED" ? "ALL" : "UNCATEGORIZED";
+    setCategoryFilter(next);
+    if (next === "UNCATEGORIZED" && typeFilter === "TRANSFER") {
       setTypeFilter("ALL");
+    }
+  }
+
+  function handleCategoryFilterChange(nextValue: LedgerCategoryFilter) {
+    setCategoryFilter(nextValue);
+    if (nextValue !== "ALL" && typeFilter === "TRANSFER") {
+      setTypeFilter("ALL");
+    }
+  }
+
+  function handleTypeFilterChange(nextType: TypeFilter) {
+    setTypeFilter(nextType);
+    if (nextType === "TRANSFER" && categoryFilter !== "ALL") {
+      setCategoryFilter("ALL");
     }
   }
 
@@ -927,15 +1120,15 @@ export function LedgerView({
           </div>
           <button
             type="button"
-            aria-pressed={uncategorizedOnly}
+            aria-pressed={isUncategorizedFilterActive}
             onClick={handleToggleUncategorizedOnly}
             className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-3.5 text-[13px] font-semibold transition-colors ${
-              uncategorizedOnly
+              isUncategorizedFilterActive
                 ? "bg-brand-accent text-brand-accent-fg"
                 : "border border-status-warning-border bg-surface text-status-warning hover:bg-elevated"
             }`}
           >
-            {uncategorizedOnly
+            {isUncategorizedFilterActive
               ? t("uncategorizedBannerShowAll")
               : t("uncategorizedBannerReview")}
           </button>
@@ -944,6 +1137,34 @@ export function LedgerView({
 
       {overview.wallets.length > 0 && (
         <section className="min-w-0 space-y-3">
+          <div className="relative min-w-0 w-full">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+              aria-hidden="true"
+            />
+            <input
+              id="ledger-search"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label={t("searchLabel")}
+              placeholder={t("searchPlaceholder")}
+              className="h-12 min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-surface py-2.5 pl-11 pr-11 text-base text-text-primary placeholder:text-text-muted transition-colors"
+            />
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label={t("clearSearch")}
+                className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-xl text-text-secondary transition-colors hover:text-text-primary"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-wrap gap-2">
             {(
               [
@@ -960,7 +1181,7 @@ export function LedgerView({
                   key={option.value}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setTypeFilter(option.value)}
+                  onClick={() => handleTypeFilterChange(option.value)}
                   className={`min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors ${
                     selected
                       ? "bg-brand-accent text-brand-accent-fg"
@@ -971,13 +1192,13 @@ export function LedgerView({
                 </button>
               );
             })}
-            {(uncategorizedCount > 0 || uncategorizedOnly) && (
+            {(uncategorizedCount > 0 || isUncategorizedFilterActive) && (
               <button
                 type="button"
-                aria-pressed={uncategorizedOnly}
+                aria-pressed={isUncategorizedFilterActive}
                 onClick={handleToggleUncategorizedOnly}
                 className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-[13px] font-semibold tabular-nums transition-colors ${
-                  uncategorizedOnly
+                  isUncategorizedFilterActive
                     ? "border-brand-accent bg-brand-accent text-brand-accent-fg"
                     : "border-status-warning-border bg-status-warning-surface text-status-warning hover:bg-elevated"
                 }`}
@@ -990,20 +1211,61 @@ export function LedgerView({
             )}
           </div>
 
-          <SelectField
-            aria-label={t("walletLabel")}
-            surface="surface"
-            leadingIcon={<Wallet className="h-4 w-4" />}
-            value={walletFilter}
-            onChange={(event) => setWalletFilter(event.target.value)}
-          >
-            <option value="ALL">{t("filterAllWallets")}</option>
-            {overview.wallets.map((wallet) => (
-              <option key={wallet.id} value={wallet.id}>
-                {wallet.alias}
-              </option>
-            ))}
-          </SelectField>
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+            <SelectField
+              aria-label={t("walletLabel")}
+              surface="surface"
+              leadingIcon={<Wallet className="h-4 w-4" />}
+              value={walletFilter}
+              onChange={(event) => setWalletFilter(event.target.value)}
+            >
+              <option value="ALL">{t("filterAllWallets")}</option>
+              {overview.wallets.map((wallet) => (
+                <option key={wallet.id} value={wallet.id}>
+                  {wallet.alias}
+                </option>
+              ))}
+            </SelectField>
+
+            <SelectField
+              aria-label={t("categoryLabel")}
+              surface="surface"
+              tone={isUncategorizedFilterActive ? "warning" : "default"}
+              leadingIcon={<Tag className="h-4 w-4" />}
+              value={categoryFilter}
+              onChange={(event) => handleCategoryFilterChange(event.target.value)}
+            >
+              <option value="ALL">{t("filterAllCategories")}</option>
+              {(uncategorizedCount > 0 || isUncategorizedFilterActive) && (
+                <option value="UNCATEGORIZED">
+                  {t("uncategorizedFilterPill", { count: uncategorizedCount })}
+                </option>
+              )}
+              {overview.categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 py-2">
+              <p className="text-[13px] font-medium tabular-nums text-text-secondary">
+                {t("filteredResultsSummary", {
+                  shown: filteredTransactions.length,
+                  total: overview.transactions.length,
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex min-h-11 items-center rounded-xl px-3 text-[13px] font-semibold text-brand-accent transition-colors hover:bg-elevated"
+              >
+                {t("clearFilters")}
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -1286,18 +1548,20 @@ export function LedgerView({
       )}
 
       <TransactionSheet
-        key={sheetKey}
         open={sheetOpen}
+        formInstanceKey={sheetKey}
         editingTransaction={editingTx}
         initialDraft={draftTx}
         wallets={overview.wallets}
         categories={overview.categories}
         defaultDateIso={overview.referenceDateIso}
+        remainingUncategorizedCount={remainingUncategorizedCount}
         onClose={() => {
           setSheetOpen(false);
           setDraftTx(null);
         }}
         onSave={handleSaveTransaction}
+        onSaveAndNext={handleSaveAndNext}
         onDelete={handleDeleteTransaction}
       />
     </div>

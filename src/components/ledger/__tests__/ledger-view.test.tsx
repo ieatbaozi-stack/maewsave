@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -10,9 +12,12 @@ import type {
   SerializedWallet,
 } from "@/domain/ledger-types";
 import {
+  filterLedgerTransactions,
+  findNextUncategorizedTransaction,
   groupTransactionsByDate,
   isTransactionUncategorized,
   LedgerView,
+  matchesLedgerSearch,
 } from "../ledger-view";
 
 vi.mock("next/navigation", () => ({
@@ -29,6 +34,17 @@ const WALLET_BANK: SerializedWallet = {
   statementDay: null,
   dueDay: null,
   initialBalanceSatang: 100_000,
+  isActive: true,
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+const WALLET_CARD: SerializedWallet = {
+  id: "22222222-2222-4222-8222-222222222222",
+  alias: "Card B",
+  type: "CREDIT_CARD",
+  statementDay: 15,
+  dueDay: 5,
+  initialBalanceSatang: 0,
   isActive: true,
   createdAt: "2026-12-01T00:00:00.000Z",
 };
@@ -353,5 +369,411 @@ describe("LedgerView uncategorized highlighting & 1-tap triage", () => {
     expect(
       thHtml.split(`<span>${thMessages.ledger.needsCategoryBadge}</span>`),
     ).toHaveLength(3);
+  });
+});
+
+describe("P4_7 Ledger search, unified category filter & triage queue helpers", () => {
+  const catThai: SerializedCategory = {
+    id: "55555555-5555-4555-8555-555555555555",
+    name: "อาหารและเครื่องดื่ม",
+    type: "EXPENSE",
+    icon: "coffee",
+    createdAt: "2026-12-01T00:00:00.000Z",
+  };
+  const categoryMap = new Map<string, SerializedCategory>([
+    [CAT_FOOD.id, CAT_FOOD],
+    [CAT_SALARY.id, CAT_SALARY],
+    [catThai.id, catThai],
+  ]);
+  const walletMap = new Map<string, SerializedWallet>([
+    [WALLET_BANK.id, WALLET_BANK],
+    [WALLET_CARD.id, WALLET_CARD],
+  ]);
+
+  it("matchesLedgerSearch performs case-insensitive EN/TH substring checks across merchant, note, category, wallet, and toWallet", () => {
+    const coffeeTx = makeTx({
+      id: "tx-coffee",
+      type: "EXPENSE",
+      amountSatang: 6500,
+      transactionDate: "2026-12-06",
+      merchant: "Morning Latte",
+      note: "กาแฟเย็น หวานน้อย",
+      walletId: WALLET_BANK.id,
+      categoryId: catThai.id,
+    });
+    const transferTx = makeTx({
+      id: "tx-trf",
+      type: "TRANSFER",
+      amountSatang: 50_000,
+      transactionDate: "2026-12-06",
+      merchant: "Monthly Card Payment",
+      note: null,
+      walletId: WALLET_BANK.id,
+      toWalletId: WALLET_CARD.id,
+      categoryId: null,
+    });
+
+    expect(matchesLedgerSearch(coffeeTx, "", categoryMap, walletMap)).toBe(true);
+    expect(matchesLedgerSearch(coffeeTx, "   ", categoryMap, walletMap)).toBe(true);
+    expect(matchesLedgerSearch(coffeeTx, "  LATTE ", categoryMap, walletMap)).toBe(
+      true,
+    );
+    expect(matchesLedgerSearch(coffeeTx, "หวานน้อย", categoryMap, walletMap)).toBe(
+      true,
+    );
+    expect(matchesLedgerSearch(coffeeTx, "อาหาร", categoryMap, walletMap)).toBe(
+      true,
+    );
+    expect(matchesLedgerSearch(coffeeTx, "bank a", categoryMap, walletMap)).toBe(
+      true,
+    );
+    expect(matchesLedgerSearch(coffeeTx, "card b", categoryMap, walletMap)).toBe(
+      false,
+    );
+    expect(matchesLedgerSearch(transferTx, "card b", categoryMap, walletMap)).toBe(
+      true,
+    );
+    expect(matchesLedgerSearch(transferTx, "nonexistent", categoryMap, walletMap)).toBe(
+      false,
+    );
+  });
+
+  it("filterLedgerTransactions combines type, wallet (source or destination), unified categoryFilter, and searchQuery", () => {
+    const txs: SerializedTransaction[] = [
+      makeTx({
+        id: "tx-1",
+        type: "EXPENSE",
+        amountSatang: 6500,
+        transactionDate: "2026-12-06",
+        merchant: "AI Slip Coffee",
+        note: "oat milk",
+        walletId: WALLET_BANK.id,
+        categoryId: null,
+      }),
+      makeTx({
+        id: "tx-2",
+        type: "EXPENSE",
+        amountSatang: 12_000,
+        transactionDate: "2026-12-06",
+        merchant: "Lunch Bowl",
+        walletId: WALLET_CARD.id,
+        categoryId: CAT_FOOD.id,
+      }),
+      makeTx({
+        id: "tx-3",
+        type: "INCOME",
+        amountSatang: 500_000,
+        transactionDate: "2026-12-05",
+        merchant: "Payroll",
+        walletId: WALLET_BANK.id,
+        categoryId: CAT_SALARY.id,
+      }),
+      makeTx({
+        id: "tx-4",
+        type: "TRANSFER",
+        amountSatang: 50_000,
+        transactionDate: "2026-12-05",
+        merchant: "Pay Card B",
+        walletId: WALLET_BANK.id,
+        toWalletId: WALLET_CARD.id,
+        categoryId: null,
+      }),
+      makeTx({
+        id: "tx-5",
+        type: "REFUND",
+        amountSatang: 3000,
+        transactionDate: "2026-12-04",
+        merchant: "Coffee Split",
+        walletId: WALLET_CARD.id,
+        categoryId: "orphaned-category-id",
+      }),
+    ];
+
+    expect(
+      filterLedgerTransactions(
+        txs,
+        {
+          typeFilter: "ALL",
+          walletFilter: "ALL",
+          categoryFilter: "UNCATEGORIZED",
+          searchQuery: "",
+        },
+        categoryMap,
+        walletMap,
+      ).map((tx) => tx.id),
+    ).toEqual(["tx-1", "tx-5"]);
+
+    expect(
+      filterLedgerTransactions(
+        txs,
+        {
+          typeFilter: "ALL",
+          walletFilter: "ALL",
+          categoryFilter: CAT_FOOD.id,
+          searchQuery: "",
+        },
+        categoryMap,
+        walletMap,
+      ).map((tx) => tx.id),
+    ).toEqual(["tx-2"]);
+
+    expect(
+      filterLedgerTransactions(
+        txs,
+        {
+          typeFilter: "ALL",
+          walletFilter: WALLET_CARD.id,
+          categoryFilter: "ALL",
+          searchQuery: "",
+        },
+        categoryMap,
+        walletMap,
+      ).map((tx) => tx.id),
+    ).toEqual(["tx-2", "tx-4", "tx-5"]);
+
+    expect(
+      filterLedgerTransactions(
+        txs,
+        {
+          typeFilter: "EXPENSE",
+          walletFilter: WALLET_BANK.id,
+          categoryFilter: "UNCATEGORIZED",
+          searchQuery: "OAT",
+        },
+        categoryMap,
+        walletMap,
+      ).map((tx) => tx.id),
+    ).toEqual(["tx-1"]);
+  });
+
+  it("findNextUncategorizedTransaction advances sequentially, wraps around, skips categorized & TRANSFER, and excludes currentTxId", () => {
+    const txs: SerializedTransaction[] = [
+      makeTx({
+        id: "u-1",
+        type: "EXPENSE",
+        amountSatang: 5000,
+        transactionDate: "2026-12-06",
+        merchant: "First Uncat",
+        categoryId: null,
+      }),
+      makeTx({
+        id: "c-1",
+        type: "EXPENSE",
+        amountSatang: 8000,
+        transactionDate: "2026-12-06",
+        merchant: "Categorized",
+        categoryId: CAT_FOOD.id,
+      }),
+      makeTx({
+        id: "t-1",
+        type: "TRANSFER",
+        amountSatang: 10_000,
+        transactionDate: "2026-12-06",
+        merchant: "Transfer",
+        walletId: WALLET_BANK.id,
+        toWalletId: WALLET_CARD.id,
+        categoryId: null,
+      }),
+      makeTx({
+        id: "u-2",
+        type: "REFUND",
+        amountSatang: 2000,
+        transactionDate: "2026-12-05",
+        merchant: "Second Uncat",
+        categoryId: "missing-cat-id",
+      }),
+      makeTx({
+        id: "u-3",
+        type: "INCOME",
+        amountSatang: 15_000,
+        transactionDate: "2026-12-04",
+        merchant: "Third Uncat",
+        categoryId: null,
+      }),
+    ];
+
+    expect(findNextUncategorizedTransaction(txs, "u-1", categoryMap)?.id).toBe(
+      "u-2",
+    );
+    expect(findNextUncategorizedTransaction(txs, "u-2", categoryMap)?.id).toBe(
+      "u-3",
+    );
+    // Wraps around from tail to earlier item
+    expect(findNextUncategorizedTransaction(txs, "u-3", categoryMap)?.id).toBe(
+      "u-1",
+    );
+    // Unknown current id returns first uncategorized item
+    expect(
+      findNextUncategorizedTransaction(txs, "unknown-id", categoryMap)?.id,
+    ).toBe("u-1");
+    // Only one uncategorized item (matching currentTxId) -> null
+    expect(
+      findNextUncategorizedTransaction([txs[0]!, txs[1]!, txs[2]!], "u-1", categoryMap),
+    ).toBeNull();
+    // Only TRANSFER and categorized -> null
+    expect(
+      findNextUncategorizedTransaction([txs[1]!, txs[2]!], "c-1", categoryMap),
+    ).toBeNull();
+  });
+
+  it("renders search input, paired Wallet + Category selects, filtered results summary, and isAllUncategorizedDone state", () => {
+    const overview: LedgerOverview = {
+      month: "2026-12",
+      referenceDateIso: "2026-12-06",
+      wallets: [WALLET_BANK, WALLET_CARD],
+      categories: [CAT_FOOD, CAT_SALARY],
+      transactions: [
+        makeTx({
+          id: "tx-uncat-coffee",
+          type: "EXPENSE",
+          amountSatang: 6500,
+          transactionDate: "2026-12-06",
+          merchant: "AI Slip Coffee",
+          categoryId: null,
+        }),
+        makeTx({
+          id: "tx-uncat-lunch",
+          type: "EXPENSE",
+          amountSatang: 9000,
+          transactionDate: "2026-12-06",
+          merchant: "Street Noodles",
+          categoryId: null,
+        }),
+        makeTx({
+          id: "tx-cat-food",
+          type: "EXPENSE",
+          amountSatang: 12_000,
+          transactionDate: "2026-12-05",
+          merchant: "Dinner",
+          categoryId: CAT_FOOD.id,
+        }),
+      ],
+      monthlyTotals: {
+        incomeSatang: 0,
+        expenseSatang: 27_500,
+        transferSatang: 0,
+        netCashFlowSatang: -27_500,
+      },
+      walletBalances: { [WALLET_BANK.id]: 72_500, [WALLET_CARD.id]: 0 },
+      creditCardSummaries: [],
+      upcomingManualBills: [],
+    };
+
+    const defaultEnHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView initialOverview={overview} locale="en" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(defaultEnHtml).toContain('id="ledger-search"');
+    expect(defaultEnHtml).toContain('inputMode="search"');
+    expect(defaultEnHtml).toContain('enterKeyHint="search"');
+    expect(defaultEnHtml).toContain(`placeholder="${enMessages.ledger.searchPlaceholder}"`);
+    expect(defaultEnHtml).toContain(`aria-label="${enMessages.ledger.searchLabel}"`);
+    expect(defaultEnHtml).toContain("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2");
+    expect(defaultEnHtml).toContain(enMessages.ledger.filterAllCategories);
+    expect(defaultEnHtml).not.toContain(`aria-label="${enMessages.ledger.clearSearch}"`);
+    expect(defaultEnHtml).not.toContain(enMessages.ledger.clearFilters);
+
+    const activeEnHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView
+          initialOverview={overview}
+          locale="en"
+          initialFilters={{
+            categoryFilter: "UNCATEGORIZED",
+            searchQuery: "coffee",
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(activeEnHtml).toContain(`aria-label="${enMessages.ledger.clearSearch}"`);
+    expect(activeEnHtml).toContain("Showing 1 of 3 transactions");
+    expect(activeEnHtml).toContain(enMessages.ledger.clearFilters);
+    expect(activeEnHtml).toContain(enMessages.ledger.uncategorizedBannerShowAll);
+    expect(activeEnHtml).toContain("AI Slip Coffee");
+    expect(activeEnHtml).not.toContain("Street Noodles");
+
+    const activeThHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <LedgerView
+          initialOverview={overview}
+          locale="th"
+          initialFilters={{
+            categoryFilter: "UNCATEGORIZED",
+            searchQuery: "coffee",
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(activeThHtml).toContain("แสดง 1 จาก 3 รายการ");
+    expect(activeThHtml).toContain(thMessages.ledger.filterAllCategories);
+    expect(activeThHtml).toContain(thMessages.ledger.clearFilters);
+
+    // All categorized + UNCATEGORIZED filter active -> encouraging empty state when search is empty
+    const allCategorizedOverview: LedgerOverview = {
+      ...overview,
+      transactions: [overview.transactions[2]!],
+    };
+
+    const doneHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView
+          initialOverview={allCategorizedOverview}
+          locale="en"
+          initialFilters={{ categoryFilter: "UNCATEGORIZED" }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(doneHtml).toContain(enMessages.ledger.emptyUncategorizedDoneTitle);
+
+    // Same overview but with an active search query -> standard filtered empty state
+    const searchedEmptyHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView
+          initialOverview={allCategorizedOverview}
+          locale="en"
+          initialFilters={{
+            categoryFilter: "UNCATEGORIZED",
+            searchQuery: "coffee",
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(searchedEmptyHtml).toContain(enMessages.ledger.emptyFilteredTitle);
+    expect(searchedEmptyHtml).not.toContain(
+      enMessages.ledger.emptyUncategorizedDoneTitle,
+    );
+
+    // Static DESIGN.md & flicker-free mount check on ledger-view.tsx
+    const source = readFileSync(resolve(__dirname, "../ledger-view.tsx"), "utf8");
+    expect(source).not.toContain("backdrop-blur");
+    expect(source).not.toContain('type="number"');
+    expect(source).not.toMatch(/\bbg-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
+    expect(source).not.toMatch(/\btext-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
+    expect(source).toContain("formInstanceKey={sheetKey}");
+    expect(source).not.toMatch(/<TransactionSheet\s+key=\{sheetKey\}/);
   });
 });

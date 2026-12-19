@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   CreditCard,
   Landmark,
   Smartphone,
@@ -8,7 +9,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { DateField } from "@/components/ui/form-fields";
@@ -141,32 +148,72 @@ function WalletTypeIcon({
 
 interface TransactionSheetProps {
   open: boolean;
+  formInstanceKey?: number;
   editingTransaction: SerializedTransaction | null;
   initialDraft?: TransactionDraftInput | null;
   wallets: SerializedWallet[];
   categories: SerializedCategory[];
   defaultDateIso: string;
+  remainingUncategorizedCount?: number;
   onClose: () => void;
   onSave: (
     payload: TransactionPayloadInput,
     editingId: string | null,
   ) => Promise<void>;
+  onSaveAndNext?: (
+    payload: TransactionPayloadInput,
+    editingId: string,
+  ) => Promise<void>;
   onDelete: (transaction: SerializedTransaction) => Promise<void>;
 }
 
-export function TransactionSheet({
-  open,
+interface TransactionSheetFormProps {
+  editingTransaction: SerializedTransaction | null;
+  initialDraft: TransactionDraftInput | null;
+  wallets: SerializedWallet[];
+  categories: SerializedCategory[];
+  defaultDateIso: string;
+  remainingUncategorizedCount: number;
+  onSave: (
+    payload: TransactionPayloadInput,
+    editingId: string | null,
+  ) => Promise<void>;
+  onSaveAndNext?: (
+    payload: TransactionPayloadInput,
+    editingId: string,
+  ) => Promise<void>;
+  onDelete: (transaction: SerializedTransaction) => Promise<void>;
+  onSubmittingChange: (submitting: boolean) => void;
+}
+
+function TransactionSheetForm({
   editingTransaction,
-  initialDraft = null,
+  initialDraft,
   wallets,
   categories,
   defaultDateIso,
-  onClose,
+  remainingUncategorizedCount,
   onSave,
+  onSaveAndNext,
   onDelete,
-}: TransactionSheetProps) {
+  onSubmittingChange,
+}: TransactionSheetFormProps) {
   const t = useTranslations("ledger");
   const tCommon = useTranslations("common");
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useEffect(() => {
+    const scrollContainer = formRef.current?.parentElement;
+    if (scrollContainer && scrollContainer.scrollTop > 0) {
+      scrollContainer.scrollTop = 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      onSubmittingChange(false);
+    };
+  }, [onSubmittingChange]);
 
   const activeWallets = wallets.filter((w) => w.isActive);
 
@@ -286,8 +333,7 @@ export function TransactionSheet({
     }
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitTransaction(mode: "save" | "save_and_next") {
     if (isSubmitting) {
       return;
     }
@@ -334,14 +380,25 @@ export function TransactionSheet({
     };
 
     setIsSubmitting(true);
+    onSubmittingChange(true);
     setFormError(null);
     try {
-      await onSave(payload, editingTransaction?.id ?? null);
+      if (mode === "save_and_next" && editingTransaction && onSaveAndNext) {
+        await onSaveAndNext(payload, editingTransaction.id);
+      } else {
+        await onSave(payload, editingTransaction?.id ?? null);
+      }
     } catch {
       setFormError(t("actionError"));
     } finally {
       setIsSubmitting(false);
+      onSubmittingChange(false);
     }
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitTransaction("save");
   }
 
   async function handleConfirmDelete() {
@@ -349,6 +406,7 @@ export function TransactionSheet({
       return;
     }
     setIsSubmitting(true);
+    onSubmittingChange(true);
     setFormError(null);
     try {
       await onDelete(editingTransaction);
@@ -356,8 +414,30 @@ export function TransactionSheet({
       setFormError(t("actionError"));
     } finally {
       setIsSubmitting(false);
+      onSubmittingChange(false);
     }
   }
+
+  const editingCategoryType = editingTransaction
+    ? getCategoryTypeForTransaction(editingTransaction.type)
+    : null;
+  const canSaveAndNext = Boolean(
+    editingTransaction &&
+      onSaveAndNext &&
+      remainingUncategorizedCount > 0 &&
+      editingTransaction.type !== "TRANSFER" &&
+      editingCategoryType !== null &&
+      (!editingTransaction.categoryId ||
+        !categories.some(
+          (c) =>
+            c.id === editingTransaction.categoryId &&
+            c.type === editingCategoryType,
+        )),
+  );
+  const isSubmitDisabled =
+    isSubmitting ||
+    sourceWallets.length === 0 ||
+    (type === "TRANSFER" && !canTransfer);
 
   const amountAccentClass =
     amountInput.trim().length === 0
@@ -384,12 +464,12 @@ export function TransactionSheet({
   );
 
   return (
-    <BottomSheet
-      open={open}
-      onClose={isSubmitting ? () => undefined : onClose}
-      title={editingTransaction ? t("editTitle") : t("createTitle")}
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      noValidate
+      className="min-w-0 space-y-3"
     >
-      <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-3">
         {!editingTransaction &&
           initialDraft &&
           initialDraft.source !== "MANUAL" && (
@@ -722,17 +802,42 @@ export function TransactionSheet({
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={
-            isSubmitting ||
-            sourceWallets.length === 0 ||
-            (type === "TRANSFER" && !canTransfer)
-          }
-          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-accent px-4 text-[15px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-60"
-        >
-          {isSubmitting ? tCommon("saving") : tCommon("save")}
-        </button>
+        {canSaveAndNext ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={isSubmitDisabled}
+              onClick={() => void submitTransaction("save_and_next")}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-accent px-4 text-[15px] font-semibold tabular-nums text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-60"
+            >
+              <span>
+                {isSubmitting
+                  ? tCommon("saving")
+                  : t("saveAndNextButton", {
+                      count: remainingUncategorizedCount,
+                    })}
+              </span>
+              {!isSubmitting && (
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitDisabled}
+              className="flex min-h-12 w-full items-center justify-center rounded-xl border border-border-subtle bg-elevated px-4 text-[14px] font-semibold text-text-primary transition-colors hover:bg-surface active:opacity-85 disabled:opacity-60"
+            >
+              {isSubmitting ? tCommon("saving") : t("saveAndCloseButton")}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="submit"
+            disabled={isSubmitDisabled}
+            className="flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-accent px-4 text-[15px] font-semibold text-brand-accent-fg transition-opacity active:opacity-85 disabled:opacity-60"
+          >
+            {isSubmitting ? tCommon("saving") : tCommon("save")}
+          </button>
+        )}
 
         {editingTransaction && (
           <div className="border-t border-border-subtle pt-4">
@@ -769,6 +874,60 @@ export function TransactionSheet({
           </div>
         )}
       </form>
+  );
+}
+
+export function TransactionSheet({
+  open,
+  formInstanceKey = 0,
+  editingTransaction,
+  initialDraft = null,
+  wallets,
+  categories,
+  defaultDateIso,
+  remainingUncategorizedCount = 0,
+  onClose,
+  onSave,
+  onSaveAndNext,
+  onDelete,
+}: TransactionSheetProps) {
+  const t = useTranslations("ledger");
+  const isSubmittingRef = useRef(false);
+
+  const handleSubmittingChange = useCallback((submitting: boolean) => {
+    isSubmittingRef.current = submitting;
+  }, []);
+
+  const handleSafeClose = useCallback(() => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+    onClose();
+  }, [onClose]);
+
+  const resolvedFormKey = `${formInstanceKey}:${
+    editingTransaction?.id ?? (initialDraft ? "draft" : "new")
+  }`;
+
+  return (
+    <BottomSheet
+      open={open}
+      onClose={handleSafeClose}
+      title={editingTransaction ? t("editTitle") : t("createTitle")}
+    >
+      <TransactionSheetForm
+        key={resolvedFormKey}
+        editingTransaction={editingTransaction}
+        initialDraft={initialDraft}
+        wallets={wallets}
+        categories={categories}
+        defaultDateIso={defaultDateIso}
+        remainingUncategorizedCount={remainingUncategorizedCount}
+        onSave={onSave}
+        onSaveAndNext={onSaveAndNext}
+        onDelete={onDelete}
+        onSubmittingChange={handleSubmittingChange}
+      />
     </BottomSheet>
   );
 }
