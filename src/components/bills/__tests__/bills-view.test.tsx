@@ -28,12 +28,20 @@ const WALLET_BANK = {
   createdAt: "2026-12-01T00:00:00.000Z",
 };
 
+const CAT_UTILITIES = {
+  id: "dddd4444-4444-4444-8444-444444444444",
+  name: "Utilities",
+  type: "EXPENSE" as const,
+  icon: "zap",
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
 const RULE_MANUAL_OVERDUE: SerializedRecurringRule = {
   id: "aaaa1111-1111-4111-8111-111111111111",
   title: "Home Internet",
   amountSatang: 59_900,
   walletId: WALLET_BANK.id,
-  categoryId: null,
+  categoryId: CAT_UTILITIES.id,
   frequency: "MONTHLY",
   billingDay: 3,
   billingMonth: null,
@@ -107,9 +115,10 @@ describe("BillsView and RecurringRuleSheet", () => {
     expect(html).toContain(enMessages.bills.emptyNoWalletsTitle);
     expect(html).toContain('href="/settings"');
     expect(html).toContain(enMessages.bills.goToSettings);
+    expect(html).not.toContain(enMessages.bills.monthlyBurnLabel);
   });
 
-  it("renders empty-bills CTA when wallets exist but rules are empty", () => {
+  it("renders empty-bills CTA and hides Monthly Recurring Burn Summary Card when rules are empty", () => {
     const overview: BillsOverview = {
       referenceDateIso: "2026-12-06",
       rules: [],
@@ -130,18 +139,19 @@ describe("BillsView and RecurringRuleSheet", () => {
 
     expect(html).toContain(thMessages.bills.emptyTitle);
     expect(html).toContain(thMessages.bills.addFirstButton);
+    expect(html).not.toContain(thMessages.bills.monthlyBurnLabel);
   });
 
-  it("renders separated Manual Pay (with overdue badge + Mark as Paid) and Auto-Charge sections", () => {
+  it("renders Monthly Recurring Burn Summary Card with active/paused counts, yearly proration hint, and CategoryIcon", () => {
     const overview: BillsOverview = {
       referenceDateIso: "2026-12-06",
-      rules: [RULE_MANUAL_OVERDUE, RULE_AUTO_ACTIVE],
+      rules: [RULE_MANUAL_OVERDUE, RULE_AUTO_ACTIVE, RULE_PAUSED],
       upcomingManualBills: [],
       wallets: [WALLET_BANK],
-      categories: [],
+      categories: [CAT_UTILITIES],
     };
 
-    const html = renderToString(
+    const enHtml = renderToString(
       <NextIntlClientProvider
         locale="en"
         timeZone="Asia/Bangkok"
@@ -151,21 +161,96 @@ describe("BillsView and RecurringRuleSheet", () => {
       </NextIntlClientProvider>,
     );
 
-    expect(html).toContain(enMessages.bills.manualSectionTitle);
-    expect(html).toContain(enMessages.bills.autoSectionTitle);
-    expect(html).toContain("flex flex-wrap gap-2");
-    expect(html).toContain("min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium");
-    expect(html).toContain("Home Internet");
-    expect(html).toContain("Overdue (3d)");
-    expect(html).toContain("฿599.00");
-    expect(html).toContain(enMessages.bills.markAsPaidButton);
-    expect(html).toContain("Cloud Storage");
-    expect(html).toContain("฿99.00");
-    expect(html).toContain("tabular-nums");
-    expect(html).not.toContain("backdrop-blur");
+    // Monthly Recurring Burn Summary Card: 59_900 + (9_900 / 12 = 825) = 60_725 (฿607.25); paused excluded
+    expect(enHtml).toContain(enMessages.bills.monthlyBurnLabel);
+    expect(enHtml).toContain("฿607.25");
+    expect(enHtml).toContain("฿599.00");
+    expect(enHtml).toContain("฿8.25");
+    expect(enHtml).toContain("2 active · 1 paused");
+    expect(enHtml).toContain(enMessages.bills.monthlyBurnYearlyHint);
+    expect(enHtml).toContain(enMessages.bills.monthlyBurnManualLabel);
+    expect(enHtml).toContain(enMessages.bills.monthlyBurnAutoLabel);
+    expect(enHtml).toContain("1 bill(s)");
+    expect(enHtml).toContain("text-[32px] font-bold tracking-tight tabular-nums");
+
+    // CategoryIcon rendered on rule card when category exists
+    expect(enHtml).toContain("lucide-zap");
+    expect(enHtml).toContain("Utilities");
+
+    // Existing Manual Pay & Auto-Charge sections intact
+    expect(enHtml).toContain(enMessages.bills.manualSectionTitle);
+    expect(enHtml).toContain(enMessages.bills.autoSectionTitle);
+    expect(enHtml).toContain("flex flex-wrap gap-2");
+    expect(enHtml).toContain(
+      "min-h-11 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium",
+    );
+    expect(enHtml).toContain("Home Internet");
+    expect(enHtml).toContain("Overdue (3d)");
+    expect(enHtml).toContain(enMessages.bills.markAsPaidButton);
+    expect(enHtml).toContain("Cloud Storage");
+    expect(enHtml).toContain("฿99.00");
+    expect(enHtml).toContain("tabular-nums");
+    expect(enHtml).not.toContain("backdrop-blur");
+
+    // Thai locale parity
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <BillsView initialOverview={overview} locale="th" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain(thMessages.bills.monthlyBurnLabel);
+    expect(thHtml).toContain("เปิดใช้งาน 2 · หยุดชั่วคราว 1");
+    expect(thHtml).toContain(thMessages.bills.monthlyBurnYearlyHint);
+    expect(thHtml).toContain("1 รายการ");
   });
 
-  it("enforces P1_8 numeric input invariants and non-retroactive hint in RecurringRuleSheet", () => {
+  it("omits monthlyBurnYearlyHint and paused count when only active monthly rules exist", () => {
+    const overview: BillsOverview = {
+      referenceDateIso: "2026-12-06",
+      rules: [RULE_MANUAL_OVERDUE],
+      upcomingManualBills: [],
+      wallets: [WALLET_BANK],
+      categories: [CAT_UTILITIES],
+    };
+
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <BillsView initialOverview={overview} locale="en" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain(enMessages.bills.monthlyBurnLabel);
+    expect(enHtml).toContain("฿599.00");
+    expect(enHtml).toContain("฿0.00");
+    expect(enHtml).toContain("1 active");
+    expect(enHtml).not.toContain("paused");
+    expect(enHtml).not.toContain(enMessages.bills.monthlyBurnYearlyHint);
+    expect(enHtml).toContain("0 bill(s)");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <BillsView initialOverview={overview} locale="th" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain("เปิดใช้งาน 1 รายการ");
+    expect(thHtml).not.toContain(thMessages.bills.monthlyBurnYearlyHint);
+  });
+
+  it("enforces P1_8 numeric input invariants, radiogroups, and non-retroactive hint in RecurringRuleSheet", () => {
     const sheetSource = readFileSync(
       resolve(ROOT, "src/components/bills/recurring-rule-sheet.tsx"),
       "utf8",
@@ -173,7 +258,7 @@ describe("BillsView and RecurringRuleSheet", () => {
 
     expect(sheetSource).not.toContain('type="number"');
     expect(sheetSource).toMatch(
-      /id="recurring-amount"[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-\[24px\][\s\S]*?tabular-nums/,
+      /id="recurring-amount"[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-\[28px\][\s\S]*?tabular-nums/,
     );
     expect(sheetSource).toMatch(
       /id="recurring-billing-day"[\s\S]*?type="text"[\s\S]*?inputMode="numeric"[\s\S]*?pattern="\[0-9\]\*"[\s\S]*?maxLength=\{2\}[\s\S]*?text-base tabular-nums/,
@@ -181,7 +266,21 @@ describe("BillsView and RecurringRuleSheet", () => {
     expect(sheetSource).toContain("nonRetroactiveHint");
     expect(sheetSource).toContain("<BottomSheet");
     expect(sheetSource).toContain("<SelectField");
+    expect(sheetSource).toContain('role="radiogroup"');
     expect(sheetSource).not.toContain("<select");
-    expect(sheetSource).toContain("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2");
+    expect(sheetSource).not.toContain("backdrop-blur");
+    expect(sheetSource).toContain("grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2");
+
+    const viewSource = readFileSync(
+      resolve(ROOT, "src/components/bills/bills-view.tsx"),
+      "utf8",
+    );
+    expect(viewSource).not.toContain("backdrop-blur");
+    expect(viewSource).not.toMatch(
+      /\bbg-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/,
+    );
+    expect(viewSource).not.toMatch(
+      /\btext-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/,
+    );
   });
 });
