@@ -39,6 +39,17 @@ const WALLET_BANK: SerializedWallet = {
   createdAt: "2026-12-01T00:00:00.000Z",
 };
 
+const WALLET_CARD: SerializedWallet = {
+  id: "22222222-2222-4222-8222-222222222222",
+  alias: "Card A",
+  type: "CREDIT_CARD",
+  statementDay: 15,
+  dueDay: 5,
+  initialBalanceSatang: 0,
+  isActive: true,
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
 const CAT_FOOD: SerializedCategory = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Food & Drink",
@@ -112,16 +123,22 @@ describe("TransactionSheet REFUND support", () => {
       </NextIntlClientProvider>,
     );
 
-    expect(enHtml).toContain("grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4");
+    expect(enHtml).toContain("grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-4");
     expect(enHtml).toContain("min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug");
     expect(enHtml).toContain("min-w-0 space-y-3");
+    expect(enHtml).toContain("text-[28px]");
+    expect(enHtml).toContain("฿");
     expect(enHtml).toMatch(
       /id="tx-date"[^>]*class="[^"]*min-w-0 max-w-full appearance-none[^"]*text-base tabular-nums/,
     );
+    expect(enHtml).toContain("lucide-calendar");
     expect(enHtml).toContain(enMessages.ledger.typeRefund);
     expect(enHtml).toContain(enMessages.ledger.refundCategoryHint);
     expect(enHtml).toContain("Food &amp; Drink");
     expect(enHtml).not.toContain("Salary");
+    expect(enHtml).not.toContain(enMessages.ledger.categoryMissingHint);
+    expect(enHtml).not.toContain("<select");
+    expect(enHtml).not.toContain("backdrop-blur");
 
     const thHtml = renderToString(
       <NextIntlClientProvider
@@ -179,5 +196,103 @@ describe("TransactionSheet REFUND support", () => {
 
     expect(html).not.toContain(enMessages.ledger.refundCategoryHint);
     expect(html).toContain(enMessages.ledger.typeRefund);
+  });
+
+  it("renders 1-tap Wallet picker, 1-tap Category picker, and categoryMissingHint when categoryId is empty", () => {
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain('id="tx-wallet"');
+    expect(enHtml).toContain('role="radiogroup"');
+    expect(enHtml).toContain('role="radio"');
+    expect(enHtml).toContain("Bank A");
+    expect(enHtml).toContain("Card A");
+    expect(enHtml).toContain("lucide-landmark");
+    expect(enHtml).toContain("lucide-credit-card");
+    expect(enHtml).toContain('id="tx-category"');
+    expect(enHtml).toContain(enMessages.ledger.noCategoryOption);
+    expect(enHtml).toContain(enMessages.ledger.categoryMissingHint);
+    expect(enHtml).toContain("border-status-warning-border bg-status-warning-surface");
+    expect(enHtml).toContain("lucide-utensils");
+    expect(enHtml).not.toContain("<select");
+    expect(enHtml).not.toContain("backdrop-blur");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain(thMessages.ledger.categoryMissingHint);
+    expect(thHtml).toContain(thMessages.ledger.noCategoryOption);
+  });
+
+  it("renders 1-tap destination wallet picker and hides category picker for TRANSFER", () => {
+    const html = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <TransactionSheet
+          open={true}
+          editingTransaction={null}
+          initialDraft={{
+            type: "TRANSFER",
+            amountSatang: 250_000,
+            walletId: WALLET_BANK.id,
+            toWalletId: WALLET_CARD.id,
+            categoryId: null,
+            merchant: "Pay Card A bill",
+            note: null,
+            transactionDate: "2026-12-06",
+            source: "MANUAL",
+          }}
+          wallets={[WALLET_BANK, WALLET_CARD]}
+          categories={[CAT_FOOD, CAT_SALARY]}
+          defaultDateIso="2026-12-06"
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(html).toContain('id="tx-wallet"');
+    expect(html).toContain('id="tx-to-wallet"');
+    expect(html).toContain(enMessages.ledger.fromWalletLabel);
+    expect(html).toContain(enMessages.ledger.toWalletLabel);
+    expect(html).not.toContain('id="tx-category"');
+    expect(html).not.toContain(enMessages.ledger.categoryMissingHint);
+    expect(html).toContain("text-status-transfer");
   });
 });

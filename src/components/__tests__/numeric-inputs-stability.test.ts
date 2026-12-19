@@ -77,7 +77,7 @@ describe("P1_8 numeric input & iOS PWA viewport stability invariants", () => {
       );
       expect(txSheet).not.toContain('type="number"');
       expect(txSheet).toMatch(
-        /id="tx-amount"[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-\[24px\][\s\S]*?tabular-nums/,
+        /id="tx-amount"[\s\S]*?type="text"[\s\S]*?inputMode="decimal"[\s\S]*?text-\[28px\][\s\S]*?tabular-nums/,
       );
     });
 

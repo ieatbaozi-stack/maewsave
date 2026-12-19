@@ -1,9 +1,17 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import {
+  CreditCard,
+  Landmark,
+  Smartphone,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { CategoryIcon } from "@/components/ui/category-icon";
+import { DateField } from "@/components/ui/form-fields";
 import type { CategoryType, TransactionType } from "@/db/finance-schema";
 import { isValidIsoDate } from "@/domain/billing-cycle";
 import type {
@@ -42,6 +50,22 @@ export function resolveCategoryAfterTypeSwitch(
   )
     ? currentCategoryId
     : "";
+}
+
+function WalletTypeIcon({
+  type,
+  className = "h-4 w-4 shrink-0",
+}: {
+  type: SerializedWallet["type"];
+  className?: string;
+}) {
+  if (type === "CREDIT_CARD") {
+    return <CreditCard className={className} aria-hidden="true" />;
+  }
+  if (type === "EWALLET") {
+    return <Smartphone className={className} aria-hidden="true" />;
+  }
+  return <Landmark className={className} aria-hidden="true" />;
 }
 
 interface TransactionSheetProps {
@@ -258,6 +282,18 @@ export function TransactionSheet({
     }
   }
 
+  const amountAccentClass =
+    amountInput.trim().length === 0
+      ? "text-text-primary"
+      : type === "EXPENSE"
+        ? "text-status-expense"
+        : type === "INCOME" || type === "REFUND"
+          ? "text-status-income"
+          : "text-status-transfer";
+
+  const walletGroupLabel =
+    type === "TRANSFER" ? t("fromWalletLabel") : t("walletLabel");
+
   return (
     <BottomSheet
       open={open}
@@ -273,35 +309,37 @@ export function TransactionSheet({
             </div>
           )}
 
-        <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-          {(["EXPENSE", "INCOME", "REFUND", "TRANSFER"] as const).map(
-            (optionType) => {
-              const selected = type === optionType;
-              const label =
-                optionType === "EXPENSE"
-                  ? t("typeExpense")
-                  : optionType === "INCOME"
-                    ? t("typeIncome")
-                    : optionType === "REFUND"
-                      ? t("typeRefund")
-                      : t("typeTransfer");
-              return (
-                <button
-                  key={optionType}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => handleTypeSwitch(optionType)}
-                  className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
-                    selected
-                      ? "bg-brand-accent text-brand-accent-fg"
-                      : "bg-elevated text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            },
-          )}
+        <div className="min-w-0 rounded-2xl border border-border-subtle bg-elevated p-1.5">
+          <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {(["EXPENSE", "INCOME", "REFUND", "TRANSFER"] as const).map(
+              (optionType) => {
+                const selected = type === optionType;
+                const label =
+                  optionType === "EXPENSE"
+                    ? t("typeExpense")
+                    : optionType === "INCOME"
+                      ? t("typeIncome")
+                      : optionType === "REFUND"
+                        ? t("typeRefund")
+                        : t("typeTransfer");
+                return (
+                  <button
+                    key={optionType}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleTypeSwitch(optionType)}
+                    className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug transition-colors ${
+                      selected
+                        ? "bg-brand-accent text-brand-accent-fg"
+                        : "bg-transparent text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              },
+            )}
+          </div>
         </div>
 
         {formError && (
@@ -314,28 +352,36 @@ export function TransactionSheet({
         )}
 
         {type === "TRANSFER" && !canTransfer && (
-          <div className="rounded-xl bg-elevated px-4 py-3 text-[13px] text-status-warning">
+          <div className="rounded-xl border border-status-warning-border bg-status-warning-surface px-4 py-3 text-[13px] text-status-warning">
             {t("needTwoWalletsHint")}
           </div>
         )}
 
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0 space-y-1.5 rounded-2xl border border-border-subtle bg-elevated px-4 py-3">
           <label
             htmlFor="tx-amount"
-            className="block text-[13px] font-medium text-text-secondary"
+            className="block text-[12px] font-semibold uppercase tracking-wider text-text-secondary"
           >
             {t("amountLabel")}
           </label>
-          <input
-            id="tx-amount"
-            type="text"
-            inputMode="decimal"
-            required
-            value={amountInput}
-            onChange={(event) => setAmountInput(event.target.value)}
-            placeholder={t("amountPlaceholder")}
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-[24px] font-bold tabular-nums text-text-primary placeholder:text-text-muted"
-          />
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span
+              aria-hidden="true"
+              className={`shrink-0 text-[24px] font-bold tabular-nums ${amountAccentClass}`}
+            >
+              ฿
+            </span>
+            <input
+              id="tx-amount"
+              type="text"
+              inputMode="decimal"
+              required
+              value={amountInput}
+              onChange={(event) => setAmountInput(event.target.value)}
+              placeholder={t("amountPlaceholder")}
+              className={`min-h-12 w-full min-w-0 rounded-lg bg-transparent text-[28px] font-bold leading-tight tabular-nums placeholder:text-text-muted ${amountAccentClass}`}
+            />
+          </div>
         </div>
 
         <div className="min-w-0 space-y-1.5">
@@ -357,82 +403,175 @@ export function TransactionSheet({
                 ? t("merchantTransferPlaceholder")
                 : t("merchantPlaceholder")
             }
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+            className="h-12 min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 py-2.5 text-base text-text-primary placeholder:text-text-muted"
           />
         </div>
 
-        <div className="min-w-0 space-y-1.5">
-          <label
-            htmlFor="tx-wallet"
-            className="block text-[13px] font-medium text-text-secondary"
+        <div className="min-w-0 space-y-2">
+          <p
+            id="tx-wallet-label"
+            className="text-[13px] font-medium text-text-secondary"
           >
-            {type === "TRANSFER" ? t("fromWalletLabel") : t("walletLabel")}
-          </label>
-          <select
-            id="tx-wallet"
-            value={walletId}
-            onChange={(event) => handleWalletChange(event.target.value)}
-            className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
-          >
-            {sourceWallets.length === 0 ? (
-              <option value="">{t("selectWalletPlaceholder")}</option>
-            ) : (
-              sourceWallets.map((wallet) => (
-                <option key={wallet.id} value={wallet.id}>
-                  {wallet.alias}
-                </option>
-              ))
-            )}
-          </select>
+            {walletGroupLabel}
+          </p>
+          {sourceWallets.length === 0 ? (
+            <div className="rounded-xl border border-border-subtle bg-elevated px-4 py-3 text-[14px] text-text-muted">
+              {t("selectWalletPlaceholder")}
+            </div>
+          ) : (
+            <div
+              id="tx-wallet"
+              role="radiogroup"
+              aria-labelledby="tx-wallet-label"
+              aria-label={walletGroupLabel}
+              className="grid min-w-0 grid-cols-2 gap-2"
+            >
+              {sourceWallets.map((wallet) => {
+                const selected = walletId === wallet.id;
+                return (
+                  <button
+                    key={wallet.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    data-wallet-id={wallet.id}
+                    onClick={() => handleWalletChange(wallet.id)}
+                    className={`flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] font-medium transition-colors ${
+                      selected
+                        ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                        : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <WalletTypeIcon
+                      type={wallet.type}
+                      className={`h-4 w-4 shrink-0 ${
+                        selected ? "text-brand-accent" : "text-text-secondary"
+                      }`}
+                    />
+                    <span className="min-w-0 truncate">{wallet.alias}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {type === "TRANSFER" ? (
-          <div className="min-w-0 space-y-1.5">
-            <label
-              htmlFor="tx-to-wallet"
-              className="block text-[13px] font-medium text-text-secondary"
+          <div className="min-w-0 space-y-2">
+            <p
+              id="tx-to-wallet-label"
+              className="text-[13px] font-medium text-text-secondary"
             >
               {t("toWalletLabel")}
-            </label>
-            <select
-              id="tx-to-wallet"
-              value={toWalletId}
-              onChange={(event) => setToWalletId(event.target.value)}
-              disabled={!canTransfer}
-              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary disabled:opacity-60"
-            >
-              {destinationWallets.length === 0 ? (
-                <option value="">{t("selectWalletPlaceholder")}</option>
-              ) : (
-                destinationWallets.map((wallet) => (
-                  <option key={wallet.id} value={wallet.id}>
-                    {wallet.alias}
-                  </option>
-                ))
-              )}
-            </select>
+            </p>
+            {destinationWallets.length === 0 ? (
+              <div className="rounded-xl border border-border-subtle bg-elevated px-4 py-3 text-[14px] text-text-muted">
+                {t("selectWalletPlaceholder")}
+              </div>
+            ) : (
+              <div
+                id="tx-to-wallet"
+                role="radiogroup"
+                aria-labelledby="tx-to-wallet-label"
+                aria-label={t("toWalletLabel")}
+                className="grid min-w-0 grid-cols-2 gap-2"
+              >
+                {destinationWallets.map((wallet) => {
+                  const selected = toWalletId === wallet.id;
+                  return (
+                    <button
+                      key={wallet.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-wallet-id={wallet.id}
+                      disabled={!canTransfer}
+                      onClick={() => setToWalletId(wallet.id)}
+                      className={`flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] font-medium transition-colors disabled:opacity-60 ${
+                        selected
+                          ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                          : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                      }`}
+                    >
+                      <WalletTypeIcon
+                        type={wallet.type}
+                        className={`h-4 w-4 shrink-0 ${
+                          selected ? "text-brand-accent" : "text-text-secondary"
+                        }`}
+                      />
+                      <span className="min-w-0 truncate">{wallet.alias}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : (
-          <div className="min-w-0 space-y-1.5">
-            <label
-              htmlFor="tx-category"
-              className="block text-[13px] font-medium text-text-secondary"
-            >
-              {t("categoryLabel")}
-            </label>
-            <select
+          <div className="min-w-0 space-y-2">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <p
+                id="tx-category-label"
+                className="text-[13px] font-medium text-text-secondary"
+              >
+                {t("categoryLabel")}
+              </p>
+              {categoryId === "" && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-status-warning-border bg-status-warning-surface px-2 py-0.5 text-[12px] font-semibold text-status-warning">
+                  <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{t("categoryMissingHint")}</span>
+                </span>
+              )}
+            </div>
+
+            <div
               id="tx-category"
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary"
+              role="radiogroup"
+              aria-labelledby="tx-category-label"
+              aria-label={t("categoryLabel")}
+              className="flex min-w-0 flex-wrap gap-2"
             >
-              <option value="">{t("noCategoryOption")}</option>
-              {filteredCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={categoryId === ""}
+                onClick={() => setCategoryId("")}
+                className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
+                  categoryId === ""
+                    ? "border-status-warning-border bg-status-warning-surface text-status-warning ring-1 ring-status-warning-border"
+                    : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                <Tag className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t("noCategoryOption")}</span>
+              </button>
+
+              {filteredCategories.map((cat) => {
+                const selected = categoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setCategoryId(cat.id)}
+                    className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-medium transition-colors ${
+                      selected
+                        ? "border-brand-accent bg-surface text-text-primary ring-1 ring-brand-accent"
+                        : "border-border-subtle bg-elevated text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <CategoryIcon
+                      icon={cat.icon}
+                      className={`h-4 w-4 shrink-0 ${
+                        selected ? "text-brand-accent" : "text-text-secondary"
+                      }`}
+                    />
+                    <span className="truncate">{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {type === "REFUND" && (
               <p className="text-[12px] text-text-secondary">
                 {t("refundCategoryHint")}
@@ -449,13 +588,11 @@ export function TransactionSheet({
             >
               {t("dateLabel")}
             </label>
-            <input
+            <DateField
               id="tx-date"
-              type="date"
               required
               value={transactionDate}
               onChange={(event) => setTransactionDate(event.target.value)}
-              className="min-h-12 w-full min-w-0 max-w-full appearance-none rounded-xl border border-border-subtle bg-elevated px-4 text-base tabular-nums text-text-primary"
             />
           </div>
 
@@ -473,7 +610,7 @@ export function TransactionSheet({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t("notePlaceholder")}
-              className="min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 text-base text-text-primary placeholder:text-text-muted"
+              className="h-12 min-h-12 w-full min-w-0 rounded-xl border border-border-subtle bg-elevated px-4 py-2.5 text-base text-text-primary placeholder:text-text-muted"
             />
           </div>
         </div>

@@ -20,6 +20,7 @@ import {
   applyConfirmedBatchToState,
   buildInitialReviewDrafts,
   classifySelectedFiles,
+  countUncategorizedCreateDrafts,
   EditableReconcileFields,
   mapReconcileParseError,
   ReconcileView,
@@ -808,8 +809,11 @@ describe("ReconcileView SSR and pure review helpers", () => {
     expect(inboundHtmlEn).toContain(enMessages.reconcile.transferDirectionOutbound);
     expect(inboundHtmlEn).toContain(enMessages.reconcile.fromWalletLabel);
     expect(inboundHtmlEn).not.toContain(enMessages.reconcile.toWalletLabel);
-    expect(inboundHtmlEn).toContain("min-h-11");
+    expect(inboundHtmlEn).toContain("min-h-12");
     expect(inboundHtmlEn).toContain("text-base");
+    expect(inboundHtmlEn).toContain("lucide-calendar");
+    expect(inboundHtmlEn).toContain("lucide-chevron-down");
+    expect(inboundHtmlEn).not.toContain(enMessages.reconcile.needsCategoryBadge);
     expect(inboundHtmlEn).toMatch(
       /id="reconcile-date-cand-in-ui"[^>]*class="[^"]*min-w-0 max-w-full appearance-none[^"]*text-base tabular-nums/,
     );
@@ -981,5 +985,96 @@ describe("ReconcileView SSR and pure review helpers", () => {
     );
 
     expect(thHtml).toContain(thMessages.reconcile.typeRefund);
+  });
+
+  it("highlights uncategorized non-TRANSFER drafts and counts uncategorized CREATE rows accurately", () => {
+    expect(
+      countUncategorizedCreateDrafts([
+        { action: "CREATE", type: "EXPENSE", categoryId: "" },
+        { action: "CREATE", type: "REFUND", categoryId: "" },
+        { action: "CREATE", type: "EXPENSE", categoryId: CAT_FOOD.id },
+        { action: "CREATE", type: "TRANSFER", categoryId: "" },
+        { action: "LINK", type: "EXPENSE", categoryId: "" },
+        { action: "SKIP", type: "EXPENSE", categoryId: "" },
+      ]),
+    ).toBe(2);
+
+    const uncatDraft = {
+      candidateId: "cand-uncat",
+      status: "NEW" as const,
+      action: "CREATE" as const,
+      selectedTransactionId: "",
+      type: "EXPENSE" as const,
+      transferDirection: "OUTBOUND" as const,
+      amountInput: "95.00",
+      merchant: "Corner Cafe",
+      transactionDate: "2026-12-06",
+      categoryId: "",
+      fromWalletId: "",
+      toWalletId: "",
+      note: "",
+    };
+
+    const uncatHtmlEn = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <EditableReconcileFields
+          draft={uncatDraft}
+          categories={[CAT_FOOD]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(uncatHtmlEn).toContain(enMessages.reconcile.needsCategoryBadge);
+    expect(uncatHtmlEn).toContain(
+      "border-status-warning-border bg-status-warning-surface",
+    );
+    expect(uncatHtmlEn).not.toContain("backdrop-blur");
+
+    const uncatHtmlTh = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <EditableReconcileFields
+          draft={uncatDraft}
+          categories={[CAT_FOOD]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(uncatHtmlTh).toContain(thMessages.reconcile.needsCategoryBadge);
+
+    const categorizedHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <EditableReconcileFields
+          draft={{ ...uncatDraft, categoryId: CAT_FOOD.id }}
+          categories={[CAT_FOOD]}
+          destinationWallets={[WALLET_BANK]}
+          selectedWalletType="CREDIT_CARD"
+          canTransfer={true}
+          onChange={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(categorizedHtml).not.toContain(enMessages.reconcile.needsCategoryBadge);
+    expect(categorizedHtml).not.toContain("bg-status-warning-surface");
   });
 });

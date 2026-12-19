@@ -180,6 +180,8 @@ describe("BillsView and RecurringRuleSheet", () => {
     );
     expect(sheetSource).toContain("nonRetroactiveHint");
     expect(sheetSource).toContain("<BottomSheet");
+    expect(sheetSource).toContain("<SelectField");
+    expect(sheetSource).not.toContain("<select");
     expect(sheetSource).toContain("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2");
   });
 });
