@@ -7,7 +7,7 @@ Before planning or writing any code, you MUST read:
 - `docs/DESIGN.md`
 - `docs/ROADMAP.md`
 - `TEAM.md` (team workflow, role ownership, and Handoff Certificate rules)
-- `.agents/MODEL_ROUTING.md` (Gemini 4 model routing & lean dispatch guide)
+- `.agents/MODEL_ROUTING.md` (Dual-Harness model routing, Speed Tracks & lean dispatch guide)
 
 ## 1. Mandatory Workflow (Full-Loop Engineering)
 For every task or feature request:
@@ -52,17 +52,27 @@ For every task or feature request:
 * **AI Prompt Injection Defense:** Wrap extracted text/files as untrusted data inside clear delimiters and enforce strict Zod JSON schema output.
 * **Public Repo Hygiene (Zero PII & Zero Secrets):** NEVER hardcode API keys, DB URLs, local machine paths, personal emails, real names, real bank/insurance brand details, or production URLs anywhere in code, docs, tests, or seed files. Use `process.env` validated at startup. NEVER write unfixed vulnerability details into tracked files in this public repo.
 
-## 5. Multi-Agent Orchestration & Pre-PR Governance
+## 5. Multi-Agent Orchestration, Speed Tracks & Hot-Swap Governance (v2)
 Follow `TEAM.md` and `.agents/MODEL_ROUTING.md` strictly:
-* **Main Window = Lead / Orchestrator Only:** Main communicates with `boss` concisely and candidly in **Thai**, writes Contracts (`docs/contracts/`), delegates implementation and review to native subagents in `.agents/agents/`, re-runs mechanical quality gates independently, and opens PRs. Main MUST NOT write feature code directly (even for small features).
-* **Strict Maker ≠ Checker:**
-  * `dev-backend` and `dev-frontend` implement code + tests and deliver a real **Handoff Certificate**.
-  * `tech-lead` (no file-edit tools) MUST review against the Contract/ADR and return `APPROVE` or `APPROVE WITH NOTES` before `qa-reviewer` and `security-auditor` run. Main archives the approved review report in `docs/reviews/`.
-  * `security-auditor` is STRICT read-only and reports findings directly to Main in chat (never writes unfixed vulnerabilities to tracked files).
+* **Main Window = Lead / Orchestrator Only:** Main communicates with `boss` concisely and candidly in **Thai**, writes Contracts (`docs/contracts/`), delegates implementation and review to native subagents in `.agents/agents/` (thin wrappers pointing to `.claude/agents/`), re-runs verification gates when needed, and opens PRs. Main MUST NOT write feature code directly (even for small features).
+* **Speed Tracks (Tag Every Contract):**
+  * **Track S (Express):** ≤ 3 files, no Schema/Auth/core API → 5-line Micro-Contract → 1 Dev → `tech-lead` (quick diff review) → PR *(skip QA/Security; pure Docs skips Tech Lead)*.
+  * **Track M (Standard):** Standard feature → Full Contract → Dev(s) → `tech-lead` → `qa-reviewer` → `secretary` → PR.
+  * **Track L (Heavy):** Schema/Migration, Auth/Invite/Super Admin, Money/Reconciliation, Uploads/AI, PII, or structural refactor → `architect` (if ADR needed) → `boss`-approved Contract → Dev (escalate `Gemini Neon xhigh` on sensitive parts) → `tech-lead` → `qa-reviewer` ∥ `security-auditor` → `secretary` → PR.
+* **Strict Maker ≠ Checker, Single-Gate SHA & QA Guardrail:**
+  * `dev-backend` and `dev-frontend` implement code + tests with **Crash-Safe Micro-Commits** (1 sub-task = `git commit` + tick `[x]` in Contract Checkpoint), run the full gate on their latest commit, and deliver a real **Handoff Certificate** with the exact verified **Commit SHA**.
+  * `tech-lead` (no file-edit tools) checks `HEAD` against Dev's verified Commit SHA (deep diff + targeted tests if matching & green; full gate if mismatch/suspicious) and MUST return `APPROVE` or `APPROVE WITH NOTES` before `qa-reviewer` and `security-auditor` run. Main archives approved reports in `docs/reviews/`.
+  * `qa-reviewer` obeys the **QA Strict Guardrail**: tiny clear fixes only (`qa:`), NEVER `waitForTimeout`/sleep to mask flakes, NEVER skipping/disabling tests, NEVER editing complex business logic/API contracts/state management, and 1-round self-fix cap before returning `FAIL`.
+  * `security-auditor` is **STRICT read-only** and reports findings directly to Main in chat (never writes unfixed vulnerabilities to tracked files).
+* **Two-Strike Escalation Policy:** If Dev is rejected (`REQUEST CHANGES` / `FAIL`) **2 consecutive rounds on the same issue**, NEVER loop a 3rd time at the same tier — checker flags `[ESCALATION REQUIRED]` → Main immediately upgrades model/effort (`Gemini Helium`→`Gemini Neon high`→`Gemini Neon xhigh`/`Gemini Carbon high` or `sonnet`→`opus`) or stops to consult `boss` (hard cap at 3 loops).
+* **Strict Sequential Relay & Hot-Swap (Claude Code ↔ Antigravity):**
+  * Run **strictly 1 harness at a time** (never concurrent).
+  * **Crash-Safe Micro-Commits:** Commit each completed sub-task immediately, tick `[x]`, and update Commit SHA + status in the Contract's `## Execution Log & Checkpoint`.
+  * **4-Step Takeover Protocol (Session Start / Sudden Limit Switch):** Before touching code, ALWAYS (1) run `git status`, `git diff`, `git log -n 5 --stat` to inspect dirty/partial work; (2) read the active Contract (`docs/contracts/*_CONTRACT.md`) and `docs/team/HANDOFF.md`; (3) run a Targeted Test or Gate to verify current baseline health; (4) summarize status + dirty-file plan + next step concisely for `boss`, then resume from the next `[ ]` task.
 * **Feature Branch & Git Attribution:** `1 Contract = 1 Feature Branch = 1 PR`. NEVER push or commit directly to `main`. Commits use conventional format with role attribution (`git -c user.name=<role> commit -m "<type>: ..."`) and the repository's configured `@users.noreply.github.com` email.
 * **Mandatory `pre-pr-gate` Skill:** Before finalizing any phase or opening a pull request, Main MUST run `.agents/skills/pre-pr-gate/SKILL.md`:
-  1. Verify Dev Handoff Certificate and run mechanical checks (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`).
-  2. Run `tech-lead` review gate, then spawn `qa-reviewer` and `security-auditor` in parallel against the git diff.
-  3. Delegate every `CRITICAL`, `HIGH`, and `MEDIUM` finding back to the owning Dev and re-verify (maximum 2–3 retry loops; escalate to `boss` if still blocked).
-  4. Have `secretary` sync `docs/team/PROGRESS.md` and daily reports, and verify `git status` is clean of `.env*`, `.pdf`, `.csv`, keys, or temp files.
+  1. Verify Dev Handoff Certificate + Commit SHA (Single-Gate SHA Verification; re-run full mechanical gate if code changed after Tech Lead/QA or lacks green SHA evidence).
+  2. Run `tech-lead` review gate, then spawn `qa-reviewer` and `security-auditor` in parallel per Speed Track.
+  3. Delegate every `CRITICAL`, `HIGH`, and `MEDIUM` finding back to the owning Dev under the Two-Strike Escalation Policy (hard cap 3 loops; escalate to `boss` if still blocked).
+  4. Have `secretary` sync `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, and daily reports, and verify `git status` is clean of `.env*`, `.pdf`, `.csv`, keys, or temp files.
 * **Zero Manual Handoff & Human Review Gate (`boss` Only):** Every operational step executable locally by the team (including `npm run db:migrate`, fixing CI/Gitleaks/CodeQL failures, and doc-sync) MUST be finished before handing over the PR. NEVER ask `boss` to run local commands or reconfigure existing env vars (e.g., `CRON_SECRET`); only surface strictly external 100%-manual web actions (e.g., adding brand-new env vars in Vercel Dashboard). Only Main pushes feature branches, opens Pull Requests after all gates pass cleanly, and confirms green CI checks → then **STOP**. NEVER merge PRs, NEVER create git tags, and NEVER run releases; `boss` performs merges and releases manually.

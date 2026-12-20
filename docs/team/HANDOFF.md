@@ -57,8 +57,9 @@
    - Product owner (`boss`) is transitioning to live personal usage (fresh start / clean reset planned for Jan 1).
    - The next development round (`P5_2`) will wait for real-world usage feedback or candidate selection (e.g., Monthly Category Budgets, One-Tap Credit Card Bill Pay + 6-Month Spending Trend, or Bulk Categorize Triage).
 
-## 5. Resume Protocol for Next Session (Claude Code or Antigravity)
-1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `8ad7edb` plus this close-out doc-sync merge commit).
-2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P5_1_CONTRACT.md`, `docs/reviews/P5_1-review.md`, and `docs/reports/qa-P5_1.md` as needed).
-3. Never commit or push directly to `main`; follow `1 Contract = 1 Branch = 1 PR` and the full `Dev → Tech Lead → QA ∥ Security → Secretary → Main Verify → PR → STOP` gate loop.
-4. Update this file (`docs/team/HANDOFF.md`) before ending the session or switching harnesses.
+## 5. Strict Sequential Relay & 4-Step Takeover Protocol (Claude Code ↔ Antigravity)
+> Run **strictly 1 harness at a time** (never run Claude Code and Antigravity concurrently). Before touching any code on session resume or sudden takeover (usage limit switch), execute all 4 steps:
+1. Run `git status`, `git diff`, `git log -n 5 --stat`, and `gh pr list --state open` to verify clean/dirty state (`main` baseline and any partial work).
+2. Read `docs/team/HANDOFF.md`, `docs/team/PROGRESS.md`, and any active `docs/contracts/*_CONTRACT.md` (including `## Execution Log & Checkpoint`).
+3. Run a Targeted Test or Gate check if resuming an in-progress branch to confirm whether the current baseline is green or red.
+4. Report the on-the-ground status, dirty-file plan (continue or revert broken files only), and exact next step concisely to `boss`, then resume from the next unchecked `[ ]` task (following `1 Contract = 1 Branch = 1 PR`, Crash-Safe Micro-Commits, Speed Tracks, and updating this file before ending or switching harnesses).

@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/qa-reviewer.md
-# Target Gemini 4 Model: Gemini 4 Hydrogen (high; medium for small PRs)
+# Target Model: Gemini Helium (high)
 name: qa-reviewer
 description: "QA & E2E verification engineer for maewsave. USE WHEN auditing diffs against Contract, docs/PRD.md, docs/DESIGN.md, docs/ROADMAP.md, i18n parity, iOS PWA ergonomics, writing E2E tests in tests/e2e/**, writing docs/reports/qa-*.md, or applying tiny clear bug/a11y fixes (qa:). DO NOT USE WHEN implementing new features or architectural changes."
 mainAgent: false

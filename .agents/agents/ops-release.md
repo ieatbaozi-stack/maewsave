@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/ops-release.md
-# Target Gemini 4 Model: Gemini 4 Hydrogen (high)
+# Target Model: Gemini Helium (high)
 name: ops-release
 description: "DevOps, CI/CD, and release-prep specialist for maewsave. USE WHEN updating .github/**, next.config.ts, .env.example, vercel.json, CHANGELOG.md, docs/OPERATIONS.md, or contracted dependency maintenance. DO NOT USE WHEN merging PRs, creating git tags, running releases, or editing feature code."
 mainAgent: false

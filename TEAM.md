@@ -1,8 +1,8 @@
 # TEAM.md — คู่มือทีม Multi-Agent (`maewsave` / แมวอ้วนเฮง)
 
-เอกสารฉบับนี้คือ Single Source of Truth สำหรับกระบวนการทำงานของทีมวิศวกรรมแบบ **Dual-Harness (Claude Code Primary ↔ Antigravity Thin Wrapper)** บนโปรเจกต์ **maewsave (แมวอ้วนเฮง)** โดยใช้หลัก **Scrum-lite Engineering Discipline**:
+เอกสารฉบับนี้คือ Single Source of Truth สำหรับกระบวนการทำงานของทีมวิศวกรรมแบบ **v2 (Dual-Harness Relay + Hot-Swap + Gemini Helium · Claude Code Primary ↔ Antigravity Thin Wrapper)** บนโปรเจกต์ **maewsave (แมวอ้วนเฮง)** โดยใช้หลัก **Scrum-lite Engineering Discipline**:
 
-> **No Contract, No Code · Maker ≠ Checker · Real Command Evidence (Handoff Certificate) · 1 Contract = 1 Branch = 1 PR · Shared `HANDOFF.md` · Boss Merges & Releases**
+> **No Contract, No Code · Speed Tracks (S/M/L) · Maker ≠ Checker · Single-Gate SHA Verification · Two-Strike Escalation · Crash-Safe Relay & Hot-Swap · 1 Contract = 1 Branch = 1 PR · Boss Merges & Releases**
 
 ---
 
@@ -29,15 +29,15 @@
 
 | # | บทบาท | Primary (`.claude/agents/`) | Claude Model | Antigravity Wrapper (`.agents/agents/`) | Antigravity Target & YAML | สิทธิ์เครื่องมือ / การแก้ไฟล์ | ขอบเขตความเป็นเจ้าของไฟล์ (File Ownership) |
 |---|---|---|---|---|---|---|---|
-| 0 | **Main / Lead (Orchestrator)** | `CLAUDE.md` *(Main session)* | `opus` | `AGENTS.md` *(Main window)* | Gemini 4 Neon (`high`–`xhigh`) | **ไม่เขียน feature code เอง** | `docs/contracts/**`, `docs/reviews/**` (archive), `docs/team/HANDOFF.md`, `TEAM.md`, `CLAUDE.md`, `AGENTS.md` |
-| 1 | **Backend Dev** *(Core)* | `.claude/agents/dev-backend.md` | `opus` | `.agents/agents/dev-backend.md` | Gemini 4 Neon (`high`–`xhigh`) · `inherit` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/db/**`, `drizzle/**`, `src/domain/**`, `src/services/**`, `src/lib/**`, `src/app/api/**`, `scripts/**` + unit/integration tests |
-| 2 | **Frontend Dev** *(Core)* | `.claude/agents/dev-frontend.md` | `sonnet` | `.agents/agents/dev-frontend.md` | Gemini 4 Neon (`high`) · `inherit` | แก้โค้ด + รัน test เต็มรูปแบบ | `src/app/**` (non-API), `src/components/**`, `messages/{th,en}.json`, CSS tokens + UI tests |
-| 3 | **Tech Lead** *(Core Gate)* | `.claude/agents/tech-lead.md` | `opus` | `.agents/agents/tech-lead.md` | Gemini 4 Carbon (`medium`–`high`) · `pro` | **ห้ามมี Edit/Write** (`Read, Grep, Glob, Bash` เท่านั้น) | รีวิว diff เทียบ Contract/ADR ส่ง Review Report (`APPROVE` / `APPROVE WITH NOTES` / `REQUEST CHANGES`) ให้ Main archive ลง `docs/reviews/` |
-| 4 | **QA & E2E** *(Core Gate)* | `.claude/agents/qa-reviewer.md` | `sonnet` | `.agents/agents/qa-reviewer.md` | Gemini 4 Hydrogen (`high`) · `flash` | อ่าน + รัน test + E2E + แก้บั๊กเล็กที่ชัดเจน (`qa:`) | `tests/e2e/**`, `docs/reports/qa-*.md` (+ small clear bug/a11y fixes เฉพาะที่ชัดเจน) |
-| 5 | **Security Auditor** *(Core on sensitive PRs)* | `.claude/agents/security-auditor.md` | `opus` | `.agents/agents/security-auditor.md` | Gemini 4 Carbon (`medium`–`high`) · `pro` | **STRICT Read-Only** (`Read, Grep, Glob` เท่านั้น) | ตรวจ AppSec แบบ read-only และรายงานผลตรงให้ Main ในแชตเท่านั้น *(ห้ามเขียนช่องโหว่ที่ยังไม่แก้ลงไฟล์ที่ track บน public repo)* |
-| 6 | **Secretary** *(Support)* | `.claude/agents/secretary.md` | `haiku` | `.agents/agents/secretary.md` | Gemini 4 Hydrogen (`medium`) · `flash` | แก้เอกสารเท่านั้น (`*.md`, `docs/**`) + git/test read-only | `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, `docs/reports/YYYY-MM-DD.md`, doc-sync audit |
-| 7 | **Architect** *(Specialist)* | `.claude/agents/architect.md` | `opus` | `.agents/agents/architect.md` | Gemini 4 Carbon (`medium`) · `pro` | เอกสาร + ค้นคว้าเว็บเท่านั้น (ห้ามแก้ app code) | `docs/adr/**`, `docs/research/**`, `docs/ARCHITECTURE.md` |
-| 8 | **Ops & Release** *(Specialist)* | `.claude/agents/ops-release.md` | `sonnet` | `.agents/agents/ops-release.md` | Gemini 4 Hydrogen (`high`) · `flash` | CI/config/docs *(ห้าม merge, tag, หรือ release เอง)* | `.github/**`, `next.config.ts`, `.env.example`, `vercel.json`, `CHANGELOG.md`, `docs/OPERATIONS.md`, contracted deps |
+| 0 | **Main / Lead (Orchestrator)** | `CLAUDE.md` *(Main session)* | `opus` | `AGENTS.md` *(Main window)* | `Gemini Neon (high–xhigh)` | **ไม่เขียน feature code เอง** | `docs/contracts/**`, `docs/reviews/**` (archive), `docs/team/HANDOFF.md`, `TEAM.md`, `CLAUDE.md`, `AGENTS.md` |
+| 1 | **Backend Dev** *(Core)* | `.claude/agents/dev-backend.md` | `sonnet` *(escalate `opus` เมื่อแตะ Auth/Schema/Transaction หรือโดนตีกลับ 2 รอบ)* | `.agents/agents/dev-backend.md` | `Gemini Neon (high)` · `inherit` *(escalate `xhigh` ตามเงื่อนไขเดียวกัน)* | แก้โค้ดตามขอบเขต + รัน test เต็มรูปแบบ | `src/db/**`, `drizzle/**`, `src/domain/**`, `src/services/**`, `src/lib/**`, `src/app/api/**`, `scripts/**` + unit/integration tests |
+| 2 | **Frontend Dev** *(Core)* | `.claude/agents/dev-frontend.md` | `sonnet` | `.agents/agents/dev-frontend.md` | `Gemini Neon (medium–high)` · `inherit` *(`medium` UI/i18n ทั่วไป · `high` State ซับซ้อน)* | แก้โค้ดตามขอบเขต + รัน test เต็มรูปแบบ | `src/app/**` (non-API), `src/components/**`, `messages/{th,en}.json`, CSS tokens + UI tests |
+| 3 | **Tech Lead** *(Core Gate)* | `.claude/agents/tech-lead.md` | `opus` | `.agents/agents/tech-lead.md` | `Gemini Carbon (medium–high)` · `pro` | **ห้ามมี Edit/Write** (`Read, Grep, Glob, Bash` เท่านั้น) | รีวิว diff เทียบ Contract/ADR ส่ง Review Report (`APPROVE` / `APPROVE WITH NOTES` / `REQUEST CHANGES`) ให้ Main archive ลง `docs/reviews/` |
+| 4 | **QA & E2E** *(Core Gate)* | `.claude/agents/qa-reviewer.md` | `sonnet` | `.agents/agents/qa-reviewer.md` | `Gemini Helium (high)` · `flash` | อ่าน + รัน E2E + แก้บั๊กเล็กชัดเจนเท่านั้น (`qa:`) | `tests/e2e/**`, `docs/reports/qa-*.md` (+ small clear bug/a11y fixes เฉพาะที่ชัดเจนตาม QA Strict Guardrail) |
+| 5 | **Security Auditor** *(Core on Track L / sensitive PRs)* | `.claude/agents/security-auditor.md` | `opus` | `.agents/agents/security-auditor.md` | `Gemini Carbon (medium–high)` · `pro` | **STRICT Read-Only** (`Read, Grep, Glob` เท่านั้น) | ตรวจ AppSec แบบ read-only และรายงานผลตรงให้ Main ในแชตเท่านั้น *(ห้ามเขียนช่องโหว่ที่ยังไม่แก้ลงไฟล์ที่ track บน public repo)* |
+| 6 | **Secretary** *(Support)* | `.claude/agents/secretary.md` | `haiku` | `.agents/agents/secretary.md` | `Gemini Helium (medium)` · `flash` | แก้เอกสารเท่านั้น (`*.md`, `docs/**`) + git/test read-only | `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, `docs/reports/YYYY-MM-DD.md`, doc-sync audit |
+| 7 | **Architect** *(Specialist)* | `.claude/agents/architect.md` | `opus` | `.agents/agents/architect.md` | `Gemini Carbon (high)` · `pro` | เอกสาร + ค้นคว้าเว็บเท่านั้น (ห้ามแก้ app code) | `docs/adr/**`, `docs/research/**`, `docs/ARCHITECTURE.md` |
+| 8 | **Ops & Release** *(Specialist)* | `.claude/agents/ops-release.md` | `sonnet` | `.agents/agents/ops-release.md` | `Gemini Helium (high)` · `flash` | CI/config/docs *(ห้าม merge, tag, หรือ release เอง)* | `.github/**`, `next.config.ts`, `.env.example`, `vercel.json`, `CHANGELOG.md`, `docs/OPERATIONS.md`, contracted deps |
 
 ---
 
@@ -51,9 +51,13 @@
    * TypeScript `strict: true` — ห้ามใช้ `any`, `@ts-ignore`, `@ts-expect-error`
    * ฐานข้อมูลใช้ `drizzle-orm/neon-http` (stateless HTTP) — ห้ามใช้ interactive `db.transaction()` ให้ใช้ single-statement atomic SQL หรือ `db.batch([...])`
    * ห้ามติดตั้ง npm package ใหม่โดยไม่ได้ชี้แจงเหตุผลและได้รับอนุมัติจาก `boss` ก่อน
-4. **Mandatory Handoff Certificate & Zero Manual Handoff:** Dev ทุกคนต้องรันคำสั่งตรวจสอบจริงและแนบผลลัพธ์จริงลงใน Handoff Certificate ก่อนส่งต่องาน — ห้ามเดา ห้ามข้าม และห้ามสร้างผลลัพธ์ปลอม และทุกขั้นตอนที่รันจบในเครื่องนี้ได้ (เช่น `npm run db:migrate` เมื่อมี migration ใหม่และ `.env.local` ตั้ง `DATABASE_URL` ไว้แล้ว, การแก้ CI/Gitleaks/CodeQL ให้เขียวจริง) **ทีมต้องทำให้เสร็จก่อนเปิด PR** ห้ามโยนคำสั่ง terminal หรือขั้นตอนที่ทำเองได้ไปให้ `boss` ทำมือ (แจ้งเฉพาะสิ่งที่ระบบภายนอกบังคับ 100% เช่น เพิ่ม Env Var ใหม่บน Vercel Dashboard โดยตรวจไม่สั่งซ้ำตัวที่มีอยู่แล้ว เช่น `CRON_SECRET`)
-5. **Maker ≠ Checker:** `tech-lead` ต้องส่งผล `APPROVE` หรือ `APPROVE WITH NOTES` ก่อนจึงจะส่งต่อไปยัง `qa-reviewer` และ `security-auditor` ได้ ทั้ง `tech-lead` และ `security-auditor` ห้ามแก้ไข feature code เองเด็ดขาด
-6. **Feedback Loop Cap:** หากวนแก้ปัญหาเดิมเกิน **2–3 รอบ** แล้วยังไม่ผ่าน ให้ Main หยุดทันทีแล้ว escalate ให้ `boss` ตัดสินใจ (เช่น อัปเกรด effort ของ Dev เป็น `xhigh` หรือทบทวน Contract ใหม่)
+4. **Mandatory Handoff Certificate, Single-Gate SHA Verification & Zero Manual Handoff:**
+   * **Single-Gate SHA Verification:** Dev รัน Gate เต็มบน commit ล่าสุดแล้วแนบ **Commit SHA + ผลลัพธ์จริง** ใน Handoff Certificate และ `## Execution Log & Checkpoint` ท้าย Contract → `tech-lead` ตรวจว่า `HEAD` ตรงกับ Commit SHA ที่ Dev รัน Gate แล้วหรือไม่ (ถ้าตรงและเขียวให้เน้นอ่าน Diff เชิงลึก + รันเฉพาะ **Targeted Test** ในจุดที่สงสัย; ถ้าไม่ตรงหรือสงสัยว่าเทสต์หลอก/ถูกข้ามให้รัน Full Gate เองทันที) → Main รัน Full Gate รอบสุดท้ายก่อน Push PR เฉพาะเมื่อมีการแก้โค้ดเพิ่มหลัง `tech-lead`/`qa-reviewer` (หรือเมื่อยังไม่มีผล Gate เขียวของ `HEAD` ปัจจุบัน)
+   * **Zero Manual Handoff:** ห้ามเดา ห้ามข้าม และห้ามสร้างผลลัพธ์ปลอม และทุกขั้นตอนที่รันจบในเครื่องนี้ได้ (เช่น `npm run db:migrate` เมื่อมี migration ใหม่และ `.env.local` ตั้ง `DATABASE_URL` ไว้แล้ว, การแก้ CI/Gitleaks/CodeQL ให้เขียวจริง) **ทีมต้องทำให้เสร็จก่อนเปิด PR** ห้ามโยนคำสั่ง terminal หรือขั้นตอนที่ทำเองได้ไปให้ `boss` ทำมือ (แจ้งเฉพาะสิ่งที่ระบบภายนอกบังคับ 100% เช่น เพิ่ม Env Var ใหม่บน Vercel Dashboard โดยตรวจไม่สั่งซ้ำตัวที่มีอยู่แล้ว เช่น `CRON_SECRET`)
+5. **Maker ≠ Checker & QA Strict Guardrail:**
+   * `tech-lead` (ไม่มี `Edit`/`Write`) ต้องส่งผล `APPROVE` หรือ `APPROVE WITH NOTES` ก่อนจึงจะส่งต่อไปยัง `qa-reviewer` และ `security-auditor` ได้ ทั้ง `tech-lead` และ `security-auditor` ห้ามแก้ไข feature code เองเด็ดขาด
+   * **QA Strict Guardrail:** `qa-reviewer` แก้เองได้เฉพาะบั๊กเล็กที่ชัดเจน (selector, typo, a11y, layout overflow เล็กน้อย) โดย commit `qa: ...` — **ห้ามเด็ดขาด:** ห้ามใส่ `waitForTimeout`/sleep กลบ flaky test, ห้าม skip/ปิด test, ห้ามแก้ business logic/API contract/state management ซับซ้อน และถ้าแก้เองแล้วไม่ผ่านใน **1 รอบ** ให้หยุดแก้แล้วส่ง `FAIL` กลับ Main ให้ Dev แก้ทันที
+6. **Two-Strike Escalation Policy:** หาก Dev ถูก `tech-lead` หรือ `qa-reviewer` (หรือ `security-auditor`) ตีกลับ (`REQUEST CHANGES` / `FAIL`) **2 รอบติดในประเด็นเดิม** → ห้ามวนรอบที่ 3 ด้วยโมเดล/Effort เดิม ให้ `tech-lead`/checker ระบุ `[ESCALATION REQUIRED]` ในรายงาน → Main อัปเกรดโมเดลทันที (`sonnet`→`opus` หรือ `Gemini Helium`→`Gemini Neon high`→`Gemini Neon xhigh`/`Gemini Carbon high`) หรือหยุดถาม `boss` (และหากครบ 3 รอบแล้วยังติดปัญหาให้ STOP เพื่อ escalate ให้ `boss` ตัดสินใจ)
 7. **Zero-Trust FinTech & Public Repo Hygiene:**
    * **Passwordless Invite-Only Auth (Better Auth):** รองรับ Google OAuth (`openid`, `email`, `profile`, `prompt=select_account`, ห้ามเก็บ OAuth tokens ใน DB) + Email 6-digit OTP (HMAC-SHA256 hash, TTL 10 นาที, ผิดได้สูงสุด 5 ครั้ง, anti-enumeration pre-gate ก่อนส่งเมล) + Bidirectional Account Linking (`Google ↔ OTP` ใช้ `user.id` เดียวกัน)
    * **Invite-Only Atomic Gate & Super Admin `404`:** โค้ดเชิญเก็บเฉพาะ `SHA-256` hash ส่งผ่าน `#invite=` hash fragment (ห้าม `?invite=`) และตัดสิทธิ์แบบ atomic ใน `databaseHooks.user.create.before`; สิทธิ์ `super_admins` จัดการผ่าน SQL Editor เท่านั้น และ `/admin/*` + `/api/admin/*` ต้องคืน `404` สำหรับผู้ที่ไม่ใช่ Super Admin
@@ -67,7 +71,15 @@
 
 ---
 
-## 3. Workflow Diagram & Handoff Table
+## 3. Speed Tracks, Workflow Diagram & Handoff Table
+
+ระบุ **Track** ที่หัวไฟล์ Contract ทุกครั้ง และเรียกเฉพาะ Agent ที่จำเป็น (Lean Dispatch):
+
+| Speed Track | เงื่อนไขขอบเขตงาน | ขั้นตอนย่อ (Dispatch Flow) | หมายเหตุ |
+|---|---|---|---|
+| **Track S (Express)** | แก้ ≤ 3 ไฟล์ ไม่แตะ Schema/Auth/API หลัก | Micro-Contract (5 บรรทัด) → Dev (1 ตัว) → `tech-lead` (quick diff review) → PR | ข้าม `qa-reviewer`/`security-auditor` ได้; งาน Docs ล้วนข้าม `tech-lead` ได้ |
+| **Track M (Standard)** | ฟีเจอร์ทั่วไป (UI/Ledger/Bills/Helpers) | Contract เต็ม → Dev (`dev-backend` ∥ `dev-frontend`) → `tech-lead` → `qa-reviewer` → `secretary` → PR | เรียก `security-auditor` เพิ่มเฉพาะเมื่อแตะ XSS/CSP/Upload/Auth |
+| **Track L (Heavy)** | แตะ Schema/Migration, Auth/Invite/Super Admin, Money/Reconciliation, Uploads/AI, PII, รื้อโครงสร้าง | `architect` *(ถ้าต้องมี ADR)* → Contract (`boss` อนุมัติ) → Dev *(escalate `opus` / `Gemini Neon xhigh` ในจุดเสี่ยง)* → `tech-lead` → `qa-reviewer` ∥ `security-auditor` → `secretary` → PR | บังคับ `security-auditor` เสมอ + รัน `db:check`/`db:migrate` เมื่อมี migration |
 
 ```text
 boss
@@ -119,8 +131,8 @@ Dev ทุกคนต้องแนบ Certificate นี้ทุกครั
 ```markdown
 ## Handoff Certificate
 - **Role:** `dev-backend` | `dev-frontend` | `ops-release`
-- **Contract:** `docs/contracts/<round>_CONTRACT.md`
-- **Branch / Commit:** `<branch-name>` @ `<short-sha>`
+- **Contract:** `docs/contracts/<round>_CONTRACT.md` (`Track S` | `Track M` | `Track L`)
+- **Branch / Verified Gate Commit SHA:** `<branch-name>` @ `<short-sha>`
 
 ### 1. Contract Acceptance Criteria
 | # | Acceptance Criterion | Status | Evidence (File / Test / Route) |
@@ -171,7 +183,7 @@ Dev ทุกคนต้องแนบ Certificate นี้ทุกครั
 - [ ] มี Handoff Certificate ของ Dev ครบถ้วน
 - [ ] `tech-lead` ให้ผล `APPROVE` / `APPROVE WITH NOTES` และ archive ลง `docs/reviews/` แล้ว
 - [ ] `qa-reviewer` และ `security-auditor` ผ่าน (0 `CRITICAL`/`HIGH`/`MEDIUM`) และไม่มีรายละเอียดช่องโหว่ที่ยังไม่แก้หลุดลงไฟล์ใน repo
-- [ ] Main รัน `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` ซ้ำด้วยตนเองแล้วผ่านจริง (และรัน `npx drizzle-kit check` + `npm run db:migrate` แล้วเมื่อมี migration ใหม่และ `.env.local` มี `DATABASE_URL`)
+- [ ] Single-Gate SHA Verified: `HEAD` ตรงกับ Commit SHA ที่ผ่าน Full Gate แล้ว (หากมีการแก้โค้ดเพิ่มหลัง `tech-lead`/`qa-reviewer` ให้ Main รัน `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` ซ้ำด้วยตนเองจนผ่านจริง พร้อม `npx drizzle-kit check` + `npm run db:migrate` เมื่อมี migration ใหม่และ `.env.local` มี `DATABASE_URL`)
 - [ ] Zero Manual Handoff: ไม่มีขั้นตอน/คำสั่งทำมือที่ทีมรันเองได้ค้างส่งต่อให้ `boss` และตรวจ `gh pr checks` ผ่านเขียวทุก check ก่อนหยุดรอ `boss` review/merge
 - [ ] `git status --short` สะอาด ไม่มี `.env*`, `.pdf`, `.csv`, `*.key`, `*.pem`, `tmp/`, `uploads/`
 - [ ] เปิด PR พร้อมสรุปผลตรวจทุก Gate → รอ CI เขียว → **STOP** ส่งให้ `boss` รีวิวและ Merge
@@ -195,12 +207,19 @@ Dev ทุกคนต้องแนบ Certificate นี้ทุกครั
 
 ---
 
-## 7. Cross-Harness Continuity (Claude Code ↔ Antigravity)
+## 7. Strict Sequential Relay & Hot-Swap (Claude Code ↔ Antigravity)
 
-เพื่อรองรับการทำงานสลับกันระหว่าง **Claude Code** และ **Antigravity** อย่างไร้รอยต่อ (เช่น เมื่อฝั่งใดฝั่งหนึ่งติด usage limit):
+ทำงานแบบ **วิ่งผลัดทีละ 1 Harness เท่านั้น (ห้ามเปิดรันซ้อนทับกัน)** รองรับทั้ง **Clean Handoff** (จบ Contract แล้วสลับ) และ **Sudden Takeover** (ชน Usage Limit กลางคัน):
 
 1. **Single Source of Truth:** นิยามบทบาทหลักอยู่ที่ `.claude/agents/<role>.md` และกติการวมอยู่ที่ `TEAM.md` + `AGENTS.md` + `CLAUDE.md` โดย `.agents/agents/<role>.md` เป็นเพียง **Thin Wrapper** ของฝั่ง Antigravity ที่ชี้กลับไปยังสเปคหลัก
-2. **Shared Handoff Center (`docs/team/HANDOFF.md`):**
-   - ทุกครั้งที่เริ่ม session ใหม่หรือสลับเครื่องมือ ให้ Main อ่าน `docs/team/HANDOFF.md` + `docs/team/PROGRESS.md` แล้วตรวจ `git status -sb` และ `gh pr list --state open` ก่อนเสมอ
-   - ทุกครั้งที่จบงานรอบหนึ่ง เปิด PR หรือเตรียมสลับเครื่องมือ ให้ Main (หรือ `secretary`) อัปเดต `docs/team/HANDOFF.md` ด้วยสถานะจริง (branch, commit SHA, PR status, ผล Gate และขั้นตอนถัดไป) โดยห้ามมี secrets, PII, local paths หรือรายละเอียดช่องโหว่ที่ยังไม่แก้
+2. **Crash-Safe Micro-Commits (ฝั่งที่กำลังทำ):**
+   - จบ 1 Task ย่อยใน Contract = `git commit` + ติ๊ก `[x]` ใน Contract ทันที ห้ามดองหลาย Task โดยไม่ commit
+   - จบแต่ละ Phase ให้อัปเดต **Commit SHA** และสถานะใน `## Execution Log & Checkpoint (Hot-Swap State)` ท้าย Contract เสมอ
+3. **4-Step Takeover Protocol (ฝั่งรับไม้เมื่ออีกฝั่งชน Limit หรือเริ่ม session ใหม่):** ก่อนแตะโค้ดทุกครั้งต้องทำครบ 4 ขั้นเสมอ:
+   1. รัน `git status`, `git diff`, `git log -n 5 --stat` *(และ `gh pr list --state open`)* ตรวจไฟล์แก้ค้างครึ่งทาง (uncommitted/dirty)
+   2. อ่าน Contract ที่เปิดอยู่ (`docs/contracts/*_CONTRACT.md`) และ `docs/team/HANDOFF.md` (+ `docs/team/PROGRESS.md`)
+   3. รัน Targeted Test หรือ Gate เช็กว่าฐานปัจจุบันเขียวหรือแดงตรงไหน
+   4. สรุปสถานะหน้างาน + แผนจัดการไฟล์ค้าง (ต่อยอดหรือ revert เฉพาะไฟล์ที่พัง) + ขั้นถัดไปให้ `boss` ดูสั้นๆ แล้วทำต่อจาก Task ที่ยังเป็น `[ ]`
+4. **Shared Handoff Center (`docs/team/HANDOFF.md`):**
+   - ทุกครั้งที่จบงานรอบหนึ่ง เปิด PR หรือเตรียมสลับเครื่องมือ ให้ Main (หรือ `secretary`) อัปเดต `docs/team/HANDOFF.md` ด้วยสถานะจริง (branch, commit SHA, Active Harness, PR status, ผล Gate และขั้นตอนถัดไป) โดยห้ามมี secrets, PII, local paths หรือรายละเอียดช่องโหว่ที่ยังไม่แก้
 
