@@ -251,6 +251,7 @@ export function groupTransactionsByDate(
 export function triggerCsvDownload(csv: string, filename: string): void {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const objectUrl = URL.createObjectURL(blob);
+  let downloadInitiated = false;
   try {
     const link = document.createElement("a");
     link.href = objectUrl;
@@ -259,11 +260,18 @@ export function triggerCsvDownload(csv: string, filename: string): void {
     document.body.appendChild(link);
     try {
       link.click();
+      downloadInitiated = true;
     } finally {
       document.body.removeChild(link);
     }
   } finally {
-    URL.revokeObjectURL(objectUrl);
+    if (downloadInitiated && typeof window !== "undefined") {
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 1000);
+    } else {
+      URL.revokeObjectURL(objectUrl);
+    }
   }
 }
 
@@ -1099,6 +1107,8 @@ export function LedgerView({
       return;
     }
 
+    setMutationError(null);
+
     const labels: LedgerCsvLabels = {
       headers: {
         date: t("csvHeaderDate"),
@@ -1130,20 +1140,24 @@ export function LedgerView({
       uncategorized: t("uncategorized"),
     };
 
-    const csv = buildLedgerCsv({
-      transactions: filteredTransactions,
-      wallets: overview.wallets,
-      categories: overview.categories,
-      labels,
-    });
+    try {
+      const csv = buildLedgerCsv({
+        transactions: filteredTransactions,
+        wallets: overview.wallets,
+        categories: overview.categories,
+        labels,
+      });
 
-    triggerCsvDownload(csv, buildLedgerCsvFilename(overview.month));
-    showToast({
-      message: t("toastExportedCsv", { count: filteredTransactions.length }),
-      transaction: null,
-      canUndo: false,
-      canEdit: false,
-    });
+      triggerCsvDownload(csv, buildLedgerCsvFilename(overview.month));
+      showToast({
+        message: t("toastExportedCsv", { count: filteredTransactions.length }),
+        transaction: null,
+        canUndo: false,
+        canEdit: false,
+      });
+    } catch {
+      setMutationError(t("actionError"));
+    }
   }
 
   return (

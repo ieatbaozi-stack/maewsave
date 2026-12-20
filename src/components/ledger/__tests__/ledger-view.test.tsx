@@ -1009,7 +1009,8 @@ describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
     expect(filteredEmptyHtml).not.toContain("Export filtered CSV");
   });
 
-  it("triggerCsvDownload performs RAM-only Blob download and always revokes object URL in finally", () => {
+  it("triggerCsvDownload defers object URL revocation for 1000ms on success (iOS WebKit) and revokes synchronously on failure", () => {
+    vi.useFakeTimers();
     const createObjectURL = vi.fn(() => "blob:maewsave-test-url");
     const revokeObjectURL = vi.fn();
     const clickMock = vi.fn();
@@ -1025,11 +1026,26 @@ describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
 
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    const originalDocument = globalThis.document;
+    const originalDocumentDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "document",
+    );
+    const originalWindowDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
 
     try {
       URL.createObjectURL = createObjectURL;
       URL.revokeObjectURL = revokeObjectURL;
+      Object.defineProperty(globalThis, "window", {
+        value: {
+          setTimeout: (...args: Parameters<typeof setTimeout>) =>
+            globalThis.setTimeout(...args),
+        },
+        configurable: true,
+        writable: true,
+      });
       Object.defineProperty(globalThis, "document", {
         value: {
           createElement,
@@ -1039,7 +1055,10 @@ describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
         writable: true,
       });
 
-      triggerCsvDownload("\uFEFFDate,Amount\r\n2026-12-06,65.00", "maewsave-2026-12.csv");
+      triggerCsvDownload(
+        "\uFEFFDate,Amount\r\n2026-12-06,65.00",
+        "maewsave-2026-12.csv",
+      );
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       const blobArg = (createObjectURL.mock.calls as unknown[][])[0]?.[0];
@@ -1052,9 +1071,16 @@ describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
       expect(appendChild).toHaveBeenCalledWith(createdAnchor);
       expect(clickMock).toHaveBeenCalledTimes(1);
       expect(removeChild).toHaveBeenCalledWith(createdAnchor);
+
+      // Must NOT revoke synchronously so iOS Safari / WebKit can read the Blob stream
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(999);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(revokeObjectURL).toHaveBeenCalledTimes(1);
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:maewsave-test-url");
 
-      // Even if click() throws, DOM node and object URL are still cleaned up
+      // If click() throws before downloadInitiated = true, DOM node and object URL are cleaned up synchronously
       clickMock.mockImplementationOnce(() => {
         throw new Error("Simulated download failure");
       });
@@ -1064,13 +1090,19 @@ describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
       expect(removeChild).toHaveBeenCalledTimes(2);
       expect(revokeObjectURL).toHaveBeenCalledTimes(2);
     } finally {
+      vi.useRealTimers();
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
-      Object.defineProperty(globalThis, "document", {
-        value: originalDocument,
-        configurable: true,
-        writable: true,
-      });
+      if (originalDocumentDescriptor) {
+        Object.defineProperty(globalThis, "document", originalDocumentDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+      if (originalWindowDescriptor) {
+        Object.defineProperty(globalThis, "window", originalWindowDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "window");
+      }
     }
   });
 });
