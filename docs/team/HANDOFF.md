@@ -6,14 +6,14 @@
 ---
 
 ## 1. Current State Snapshot
-- **Last Updated:** `2026-12-20`
+- **Last Updated:** `2026-12-21`
 - **Last Active Harness:** `Antigravity`
-- **Main Branch HEAD:** `c4f9307` (`Merge pull request #33` — `P4_9`)
-- **Active Feature Branch:** `feat/p5-1-mom-insights-csv-export` (`P5_1` — Ready for PR, branched from `main` @ `c4f9307`: contract `6238c1e`, backend `8df24cb`, frontend `ce1eef9` / `0616e3b`, Tech Lead `c633c68`, QA `6a5c5e0`, plus `secretary` doc-sync)
-- **Open PRs:** `P5_1` (`feat/p5-1-mom-insights-csv-export` → `main`) Ready for PR; `PR #33` merged as `c4f9307` (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
+- **Main Branch HEAD:** `8ad7edb` (`Merge pull request #34` — `P5_1`)
+- **Active Feature Branch:** `None (Project Cycle Closed — Ready for Live Personal Use; final close-out doc-sync PR from docs/closeout-p5-1-handoff)`
+- **Open PRs:** `0` feature PRs open; `PR #34` merged as `8ad7edb` (Dependabot version-update PRs silenced via `open-pull-requests-limit: 0`, Security Updates active)
 - **External Env Note:** Vercel Function Region aligned to `sin1` (Singapore) in `vercel.json` to match Neon PostgreSQL (`ap-southeast-1`). `CRON_SECRET` is configured since Phase 0; iOS Web Push uses `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:...`); `GEMINI_API_KEY` on Vercel is optional for live Gemini AI Quick Input & PDF/Screenshot/AI-column fallback from Phase 3 (deterministic `.csv` reconciliation works without `GEMINI_API_KEY`), and `GEMINI_MODEL` is optional (defaults to `"gemini-3.5-flash-lite"` when unset, validated against `/^[a-zA-Z0-9._-]{1,80}$/`); `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGIN` are optional on Vercel if using a custom domain (by default `src/domain/webauthn.ts` falls back cleanly from `BETTER_AUTH_URL`).
 
-## 2. Completed Phases (0–4.9) & `P5_1` Ready for PR
+## 2. Completed Phases (0–5.1)
 - **PR #4** (`f366bdd`) — Phase 0: Foundation, Passwordless Invite-Only Auth (Google + 6-digit Email OTP + Account Linking), Super Admin `404`, Multi-user isolation, CI/CodeQL/Gitleaks.
 - **PR #5** (`c94264f`) — Phase 1: Core Ledger, Virtual Wallets, Categories & Billing Cycles (Tab 1).
 - **PR #6** (`2fd036a`) — Initial Multi-Agent Team & Governance setup.
@@ -37,24 +37,28 @@
 - **PR #31** (`7236fdd`) — `P4_7` (`P4_7_CONTRACT.md`): Ledger Search, Category Filter, "Save & Next" Uncategorized Triage & Quick Input Polish (pure `matchesLedgerSearch`, `filterLedgerTransactions`, `findNextUncategorizedTransaction`, and `countRemainingUncategorized` helpers in `src/components/ledger/ledger-view.tsx`; `#ledger-search` `16px` `h-12` search bar with `>= 44px` clear button, paired Wallet/Category `SelectField` row synchronized with Uncategorized banner/pill, and active-filter summary bar; continuously mounted `<BottomSheet>` + keyed `<TransactionSheetForm>` delivering flicker-free `Save & Next` / `Save & Close` rapid categorization in `src/components/ledger/transaction-sheet.tsx` with dual temp/resolved ID tracking, inline semantic `externalError` `role="alert"` banner, `wasOpenRef` focus continuity without opening iOS soft keyboard, and counter-based `activeSubmissionsRef` guard; cohesive `h-12` solid-surface `QuickInputBar` refresh; 100% TH/EN parity across `455` keys; `62` test files / `413` unit tests, `13/13` full Playwright Mobile E2E on `iphone-15-chromium`).
 - **PR #32** (`e53ec08`) — `P4_8` (`P4_8_CONTRACT.md`): Bills Monthly Burn Summary & Elevated `RecurringRuleSheet` (pure `BigInt` half-up `prorateYearlyToMonthlySatang` & `summarizeRecurringMonthlyBurn` helpers in `src/domain/recurring.ts` with `24/24` unit tests; solid-surface Monthly Recurring Burn Summary Card in `src/components/bills/bills-view.tsx` showing hero total, active/paused counts, `monthlyBurnYearlyHint` iff `activeYearlyCount > 0`, Manual Pay vs Auto-Charge breakdown, and `CategoryIcon` pills on bill cards; elevated `src/components/bills/recurring-rule-sheet.tsx` with Hero Amount card (`฿`, `text-[28px]`, `inputMode="decimal"`, `tabular-nums`), unified segmented Action Type & Frequency trays, tactile 1-tap `role="radiogroup"` Wallet & Category pickers with roving `tabIndex` & orphaned-category normalization, `SelectField` for yearly `billingMonth`, and `P1_8` `billingDay` invariants; shared SSR-safe `src/components/ui/radio-group-keyboard.ts` helper reused by `TransactionSheet` & `RecurringRuleSheet`; E2E test #6 & hardened `Save & Next` `PATCH` sync in `tests/e2e/finance-flows.spec.ts` @ `7d2d32b`; 100% TH/EN key parity across `462` keys; `63` test files / `428` unit tests, `8/8` DB-free & `5/5` finance E2E tests 2–6 on `iphone-15-chromium`).
 - **PR #33** (`c4f9307`) — `P4_9` (`P4_9_CONTRACT.md`): Release Prep, Dependabot Alert #2 (`minimatch`) Patch, Docs Sync & Client Hygiene (`package-lock.json` lifts transitive `@typescript-eslint/typescript-estree` `minimatch` from `11.0.9` to `11.0.19` with zero `package.json` changes and `npm audit` = `0 vulnerabilities`; `CHANGELOG.md` `[Unreleased]` updated cleanly for `P4_1`–`P4_9` and `.env.example` synced with optional `GEMINI_MODEL=""` matching `src/lib/env.ts`; uniform `encodeURIComponent(...)` applied across all client dynamic `/api/` fetches in Ledger, Bills, Wallets, and Categories alongside `#ledger-search` `maxLength={120}`, `RecurringRuleSheet` `Number.isInteger(billingMonth)` guard, and `src/components/__tests__/client-fetch-hygiene.test.ts`; `README.md` refreshed for shipped Phases 0–4 + `P4_1`–`P4_8` capabilities and full `package.json` scripts in clean public English, and `docs/ROADMAP.md` line 85 updated to `(Merged: PR #23 727a26c)`; `64` test files / `431` unit tests, `8/8` DB-free Playwright Mobile E2E).
-- **`P5_1` Ready for PR (`feat/p5-1-mom-insights-csv-export`)** — `P5_1` (`P5_1_CONTRACT.md`, commits `6238c1e`, `8df24cb`, `ce1eef9`, `0616e3b`, `c633c68`, `6a5c5e0`): Month-over-Month Spending Insights & Safe Bilingual CSV Export (pure `BigInt` `compareMonthlySpending` with `UP`/`DOWN`/`FLAT`/`NO_BASELINE`, safe-integer checks, and half-up integer percentage rounding in `src/domain/money.ts`; single-batch `previousMonthlyTotals` in `getLedgerOverview` (`src/services/transactions.ts`, `src/domain/ledger-types.ts`) with `userId` scoping, shared `REFUND` netting, and incremental sync in `applyTransactionMutationToOverview` (`src/domain/ledger-optimistic.ts`); pure RFC-4180 + UTF-8 BOM `buildLedgerCsv`, formula-injection neutralization via `sanitizeCsvCell`, `satangToInputString` formatting, and `buildLedgerCsvFilename` in `src/domain/csv-export.ts`; `MiniSummaryWidget` semantic MoM Delta Pill + `LedgerView` `>= 44px` RAM-only CSV export with `1000ms` deferred `URL.revokeObjectURL` for iOS Safari reliability, error banner fallback, and localized toast; 100% TH/EN parity across `485` leaf keys; `65` test files / `454` unit tests, `8/8` DB-free Playwright Mobile E2E).
+- **PR #34** (`8ad7edb`) — `P5_1` (`P5_1_CONTRACT.md`, `CHANGELOG.md` updated in `b3f1fb6`): Month-over-Month Spending Insights & Safe Bilingual CSV Export (pure `BigInt` `compareMonthlySpending` with `UP`/`DOWN`/`FLAT`/`NO_BASELINE`, safe-integer checks, and half-up integer percentage rounding in `src/domain/money.ts`; single-batch `previousMonthlyTotals` in `getLedgerOverview` (`src/services/transactions.ts`, `src/domain/ledger-types.ts`) with `userId` scoping, shared `REFUND` netting, and incremental sync in `applyTransactionMutationToOverview` (`src/domain/ledger-optimistic.ts`); pure RFC-4180 + UTF-8 BOM `buildLedgerCsv`, formula-injection neutralization via `sanitizeCsvCell`, `satangToInputString` formatting, and `buildLedgerCsvFilename` in `src/domain/csv-export.ts`; `MiniSummaryWidget` semantic MoM Delta Pill + `LedgerView` `>= 44px` RAM-only CSV export with `1000ms` deferred `URL.revokeObjectURL` for iOS Safari reliability, error banner fallback, and localized toast; 100% TH/EN parity across `485` leaf keys; `65` test files / `454` unit tests, `8/8` DB-free Playwright Mobile E2E).
 
-## 3. Verified Baseline on `feat/p5-1-mom-insights-csv-export` (`P5_1` @ `6a5c5e0`)
-- `npm run typecheck`: PASS (`0 errors`, on `0616e3b` / `c633c68` / `6a5c5e0`)
-- `npm run lint`: PASS (`0 errors, 0 warnings`, on `0616e3b` / `c633c68` / `6a5c5e0`)
-- `npm run test`: PASS (`65` test files, `454` tests, on `0616e3b` / `c633c68` / `6a5c5e0`)
-- `npm run build`: PASS (`Next.js 16.4.6 Turbopack, 16/16 static pages, 28 routes`, on `0616e3b` / `c633c68` / `6a5c5e0`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`, on `c633c68` / `6a5c5e0`)
+## 3. Verified Baseline on `main` (`8ad7edb`)
+- `npm run typecheck`: PASS (`0 errors`)
+- `npm run lint`: PASS (`0 errors, 0 warnings`)
+- `npm run test`: PASS (`65` test files, `454` tests)
+- `npm run build`: PASS (`Next.js 16.4.6 Turbopack, 16/16 static pages, 28 routes`)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`)
+- `npm audit`: `0 vulnerabilities`
+- GitHub Security: `0` CodeQL alerts (`v4.39.5`), `0` Dependabot alerts
 - `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P5_1-review.md` @ `c633c68` reviewing `0616e3b` — `0 CRITICAL`, `0 HIGH`, `0 MEDIUM`; `6` non-blocking `LOW / NOTES`)
 - `qa-reviewer` Audit: `PASS WITH NOTES` (`docs/reports/qa-P5_1.md` @ `6a5c5e0` reviewing `c633c68` — `0 CRITICAL`, `0 HIGH`, `0 MEDIUM`; `4` non-blocking `LOW / NOTES`)
 - `security-auditor` Audit: `PASS WITH NOTES` (`0 CRITICAL`, `0 HIGH`, `0 MEDIUM`)
 
-## 4. Immediate Next Queue (`P5_1` PR Readiness)
-1. **`P5_1` (`feat/p5-1-mom-insights-csv-export` → `main`):**
-   - Main opens the `P5_1` PR, confirms green CI/CodeQL/Gitleaks/Playwright Mobile E2E checks, and stops for `boss` review & merge.
+## 4. Immediate Next Queue (Project Cycle Closed — Live Personal Use & Real-World Feedback)
+1. **Project Cycle Closed — Ready for Live Personal Use:**
+   - All planned phases (`Phase 0–4`, `P4_1–P4_9`, `P5_1`) are merged into `main`.
+   - Product owner (`boss`) is transitioning to live personal usage (fresh start / clean reset planned for Jan 1).
+   - The next development round (`P5_2`) will wait for real-world usage feedback or candidate selection (e.g., Monthly Category Budgets, One-Tap Credit Card Bill Pay + 6-Month Spending Trend, or Bulk Categorize Triage).
 
 ## 5. Resume Protocol for Next Session (Claude Code or Antigravity)
-1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `c4f9307` + `feat/p5-1-mom-insights-csv-export` PR status).
+1. Run `git status -sb`, `git log --oneline -n 5`, and `gh pr list --state open` to confirm state (`main` @ `8ad7edb` plus this close-out doc-sync merge commit).
 2. Read `docs/team/HANDOFF.md` and `docs/team/PROGRESS.md` (plus `docs/contracts/P5_1_CONTRACT.md`, `docs/reviews/P5_1-review.md`, and `docs/reports/qa-P5_1.md` as needed).
 3. Never commit or push directly to `main`; follow `1 Contract = 1 Branch = 1 PR` and the full `Dev → Tech Lead → QA ∥ Security → Secretary → Main Verify → PR → STOP` gate loop.
 4. Update this file (`docs/team/HANDOFF.md`) before ending the session or switching harnesses.
