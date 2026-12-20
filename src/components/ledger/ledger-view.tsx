@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeftRight,
   CheckCircle2,
+  Download,
   Plus,
   RotateCcw,
   Search,
@@ -35,6 +36,11 @@ import {
   isValidIsoDate,
   shiftYearMonth,
 } from "@/domain/billing-cycle";
+import {
+  buildLedgerCsv,
+  buildLedgerCsvFilename,
+  type LedgerCsvLabels,
+} from "@/domain/csv-export";
 import { applyTransactionMutationToOverview } from "@/domain/ledger-optimistic";
 import type {
   LedgerOverview,
@@ -240,6 +246,33 @@ export function groupTransactionsByDate(
     }
   }
   return groups;
+}
+
+export function triggerCsvDownload(csv: string, filename: string): void {
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const objectUrl = URL.createObjectURL(blob);
+  let downloadInitiated = false;
+  try {
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    try {
+      link.click();
+      downloadInitiated = true;
+    } finally {
+      document.body.removeChild(link);
+    }
+  } finally {
+    if (downloadInitiated && typeof window !== "undefined") {
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 1000);
+    } else {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
 }
 
 let tempIdCounter = 0;
@@ -1069,6 +1102,64 @@ export function LedgerView({
     }
   }
 
+  function handleExportCsv() {
+    if (isLoadingMonth || filteredTransactions.length === 0) {
+      return;
+    }
+
+    setMutationError(null);
+
+    const labels: LedgerCsvLabels = {
+      headers: {
+        date: t("csvHeaderDate"),
+        type: t("csvHeaderType"),
+        merchant: t("csvHeaderMerchant"),
+        amount: t("csvHeaderAmount"),
+        wallet: t("csvHeaderWallet"),
+        toWallet: t("csvHeaderToWallet"),
+        category: t("csvHeaderCategory"),
+        note: t("csvHeaderNote"),
+        reconciled: t("csvHeaderReconciled"),
+        source: t("csvHeaderSource"),
+      },
+      types: {
+        INCOME: t("typeIncome"),
+        EXPENSE: t("typeExpense"),
+        TRANSFER: t("typeTransfer"),
+        REFUND: t("typeRefund"),
+      },
+      sources: {
+        MANUAL: t("csvSourceManual"),
+        AI_TEXT: t("csvSourceAiText"),
+        AI_SLIP: t("csvSourceAiSlip"),
+        RECURRING: t("csvSourceRecurring"),
+        STATEMENT: t("csvSourceStatement"),
+      },
+      reconciledYes: t("csvYes"),
+      reconciledNo: t("csvNo"),
+      uncategorized: t("uncategorized"),
+    };
+
+    try {
+      const csv = buildLedgerCsv({
+        transactions: filteredTransactions,
+        wallets: overview.wallets,
+        categories: overview.categories,
+        labels,
+      });
+
+      triggerCsvDownload(csv, buildLedgerCsvFilename(overview.month));
+      showToast({
+        message: t("toastExportedCsv", { count: filteredTransactions.length }),
+        transaction: null,
+        canUndo: false,
+        canEdit: false,
+      });
+    } catch {
+      setMutationError(t("actionError"));
+    }
+  }
+
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -1092,6 +1183,7 @@ export function LedgerView({
         locale={locale}
         isLoadingMonth={isLoadingMonth}
         monthlyTotals={overview.monthlyTotals}
+        previousMonthlyTotals={overview.previousMonthlyTotals}
         creditCardSummaries={overview.creditCardSummaries}
         wallets={overview.wallets}
         walletBalances={overview.walletBalances}
@@ -1318,6 +1410,31 @@ export function LedgerView({
             </div>
           )}
         </section>
+      )}
+
+      {filteredTransactions.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            disabled={isLoadingMonth}
+            onClick={handleExportCsv}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 text-[13px] font-semibold tabular-nums text-text-primary transition-colors hover:bg-elevated active:opacity-85 disabled:opacity-50"
+          >
+            <Download
+              className="h-4 w-4 shrink-0 text-brand-accent"
+              aria-hidden="true"
+            />
+            <span>
+              {hasActiveFilters
+                ? t("exportCsvFilteredButton", {
+                    count: filteredTransactions.length,
+                  })
+                : t("exportCsvButton", {
+                    count: filteredTransactions.length,
+                  })}
+            </span>
+          </button>
+        </div>
       )}
 
       <AnimatePresence mode="wait" initial={false}>

@@ -1,6 +1,6 @@
 # Project Progress (`docs/team/PROGRESS.md`)
 
-> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `e53ec08` (PR #32 `e53ec08` merged — `P4_8`) และ branch `chore/p4-9-release-prep-hygiene` (`P4_9` Ready for PR / Pending `boss` Merge — contract `3507948`, ops-release `00a15c9`, frontend `06fd611`, secretary `585b9f8`, Tech Lead `fdb88cf`, QA `54eb34f`)
+> อัปเดตล่าสุดอิงจาก `git log` บน `main` ณ commit `c4f9307` (PR #33 `c4f9307` merged — `P4_9`) และ branch `feat/p5-1-mom-insights-csv-export` (`P5_1` Ready for PR — contract `6238c1e`, backend `8df24cb`, frontend `ce1eef9`, `0616e3b`, Tech Lead `c633c68`, QA `6a5c5e0`)
 
 ## 1. สถานะภาพรวมตาม Roadmap (`docs/ROADMAP.md`)
 
@@ -28,21 +28,20 @@
 | **Phase 4.6 (`P4_6`)** | Uncategorized Transaction Highlighting, iOS Form Controls & Whole-App UI/UX Polish | **Merged** | PR #30 (`cf51bd8`) | Merge เข้า `main` เรียบร้อย (solid `--status-warning-surface`/`--status-warning-border`, reusable `SelectField`/`DateField`, `isTransactionUncategorized` + Ledger amber row highlight & banner, `MiniSummaryWidget` warning bar, `ReconcileView` warning `SelectField` + `lg:grid-cols-12`, `TransactionSheet` Hero Amount + 1-tap `role="radiogroup"` pickers with roving `tabIndex`, 100% TH/EN `448` keys, `62` files / `406` tests, `12/12` mobile E2E) |
 | **Phase 4.7 (`P4_7`)** | Ledger Search, Category Filter, "Save & Next" Uncategorized Triage & Quick Input Polish | **Merged** | PR #31 (`7236fdd`) | Merge เข้า `main` เรียบร้อย (Pure `matchesLedgerSearch` / `filterLedgerTransactions` / `findNextUncategorizedTransaction` / `countRemainingUncategorized`, Ledger `#ledger-search` + paired Wallet/Category `SelectField` + Uncategorized sync, continuous `<BottomSheet>` + keyed `<TransactionSheetForm>` `Save & Next` / `Save & Close`, `QuickInputBar` polish, 100% TH/EN `455` keys, `62` files / `413` unit tests, `13/13` mobile E2E) |
 | **Phase 4.8 (`P4_8`)** | Bills Monthly Burn Summary & Elevated `RecurringRuleSheet` | **Merged** | PR #32 (`e53ec08`) | Merge เข้า `main` เรียบร้อย (Pure `BigInt` satang `prorateYearlyToMonthlySatang` & `summarizeRecurringMonthlyBurn`, `BillsView` Monthly Recurring Burn Summary Card, elevated `RecurringRuleSheet` + Hero Amount + 1-tap `role="radiogroup"` pickers, shared `radio-group-keyboard.ts`, 100% TH/EN `462` keys, `63` test files / `428` unit tests, `8/8` DB-free & `5/5` finance E2E tests 2–6) |
-| **Phase 4.9 (`P4_9`)** | Release Prep, Dependabot `minimatch` Patch, Docs Sync & Client Hygiene | **Ready for PR / Pending `boss` Merge** | `chore/p4-9-release-prep-hygiene` (contract `3507948`, ops-release `00a15c9`, frontend `06fd611`, secretary `585b9f8`, Tech Lead `fdb88cf`, QA `54eb34f`) | Transitive `minimatch` patched `11.0.9` -> `11.0.19` (`npm audit` = `0 vulnerabilities`, `package.json` `version` untouched), `CHANGELOG.md` `[Unreleased]` (`P4_1`–`P4_9`) + `.env.example` `GEMINI_MODEL=""`, uniform `encodeURIComponent(...)` across client dynamic `/api/` fetches + `#ledger-search` `maxLength={120}` + `billingMonth` integer guard + `client-fetch-hygiene.test.ts`, `README.md` shipped-feature/script refresh & `ROADMAP.md` Phase 4 PR #23 `727a26c` sync, `64` test files / `431` tests, `8/8` DB-free Playwright Mobile E2E, Tech Lead `APPROVE WITH NOTES`, QA `PASS`, Security `PASS` |
+| **Phase 4.9 (`P4_9`)** | Release Prep, Dependabot `minimatch` Patch, Docs Sync & Client Hygiene | **Merged** | PR #33 (`c4f9307`) | Merge เข้า `main` เรียบร้อย (Transitive `minimatch` `11.0.9` -> `11.0.19` & `npm audit` = `0 vulnerabilities`, `CHANGELOG.md` `[Unreleased]` & `.env.example` `GEMINI_MODEL=""`, client `encodeURIComponent(...)` + `#ledger-search` `maxLength={120}` + `billingMonth` integer guard, `README.md` & `ROADMAP.md` sync, `64` test files / `431` tests, `8/8` DB-free mobile E2E) |
+| **Phase 5.1 (`P5_1`)** | Month-over-Month Spending Insights & Safe Bilingual CSV Export | **Ready for PR** | `feat/p5-1-mom-insights-csv-export` (`6238c1e`, `8df24cb`, `ce1eef9`, `0616e3b`, `c633c68`, `6a5c5e0`) | Pure `BigInt` `compareMonthlySpending` (`src/domain/money.ts`), single-batch `previousMonthlyTotals` in `getLedgerOverview` & optimistic sync (`ledger-types.ts`, `transactions.ts`, `ledger-optimistic.ts`), pure UTF-8 BOM + RFC-4180 + formula-neutralized `buildLedgerCsv` (`src/domain/csv-export.ts`), `MiniSummaryWidget` MoM Delta Pill + `LedgerView` RAM-only CSV export with `1000ms` deferred iOS Safari blob URL revocation, 100% TH/EN `485` keys, `65` test files / `454` tests, `8/8` DB-free mobile E2E, Tech Lead `APPROVE WITH NOTES`, QA `PASS WITH NOTES`, Security `PASS WITH NOTES` |
 
 ---
 
-## 2. Verification Baseline ล่าสุด (`chore/p4-9-release-prep-hygiene` — `P4_9` @ `54eb34f`)
-- `npm ls minimatch --all`: PASS (zero `11.0.9` instances; `@typescript-eslint/typescript-estree` resolves `11.0.19`, `eslint` on `3.1.5`)
-- `npm audit` & `npm audit --audit-level=high`: PASS (`found 0 vulnerabilities`)
-- `npm run typecheck`: PASS (`0 errors`, on `585b9f8` / `fdb88cf` / `54eb34f`)
-- `npm run lint`: PASS (`0 errors, 0 warnings`, on `585b9f8` / `fdb88cf` / `54eb34f`)
-- `npm run test`: PASS (`64 test files, 431 tests`, on `585b9f8` / `fdb88cf` / `54eb34f`)
-- `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime env, on `585b9f8` / `fdb88cf` / `54eb34f`)
-- `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`, on `fdb88cf`)
-- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P4_9-review.md` @ `fdb88cf` reviewing `585b9f8` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; `5` non-blocking `LOW / NOTES`)
-- `qa-reviewer` Audit: `PASS` (`docs/reports/qa-P4_9.md` @ `54eb34f` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; `3` non-blocking `LOW` notes)
-- `security-auditor` Audit: `PASS` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
+## 2. Verification Baseline ล่าสุด (`feat/p5-1-mom-insights-csv-export` — `P5_1` @ `6a5c5e0`)
+- `npm run typecheck`: PASS (`0 errors`, on `0616e3b` / `c633c68` / `6a5c5e0`)
+- `npm run lint`: PASS (`0 errors, 0 warnings`, on `0616e3b` / `c633c68` / `6a5c5e0`)
+- `npm run test`: PASS (`65 test files, 454 tests`, on `0616e3b` / `c633c68` / `6a5c5e0`)
+- `npm run build`: PASS (Next.js 16.4.6 Turbopack clean build, 16/16 static pages, 28 routes without runtime env, on `0616e3b` / `c633c68` / `6a5c5e0`)
+- `npx playwright test --grep-invert "@requires-db"`: PASS (`8/8` DB-free mobile E2E tests on `iphone-15-chromium`, `390x844`, on `c633c68` / `6a5c5e0`)
+- `tech-lead` Review: `APPROVE WITH NOTES` (`docs/reviews/P5_1-review.md` @ `c633c68` reviewing `0616e3b` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; `6` non-blocking `LOW / NOTES`)
+- `qa-reviewer` Audit: `PASS WITH NOTES` (`docs/reports/qa-P5_1.md` @ `6a5c5e0` reviewing `c633c68` — `0 CRITICAL` / `0 HIGH` / `0 MEDIUM`; `4` non-blocking `LOW / NOTES`)
+- `security-auditor` Audit: `PASS WITH NOTES` (`0 CRITICAL` / `0 HIGH` / `0 MEDIUM`)
 - GitHub Security: Branch Ruleset `Protect main` Active (`Typecheck, Lint & Unit Tests`, `Gitleaks Secret Scanning`, `Analyze (javascript-typescript)`, plus CI `Playwright Mobile E2E`) · Secret Scanning + Push Protection ON · CodeQL ON (`v4.39.5`, 0 open alerts) · Dependabot Security Updates ON (`open-pull-requests-limit: 0`, 0 open alerts)
 
 ---
@@ -56,4 +55,4 @@
 ---
 
 ## 4. Next Step
-- **`P4_9` Ready for PR (`chore/p4-9-release-prep-hygiene` → `main`):** Gates ครบทุกชั้นแล้ว — Main เตรียม push branch และเปิด PR สำหรับ `P4_9`, ยืนยัน CI/CodeQL/Gitleaks/Playwright Mobile E2E เขียวครบ แล้วรอ `boss` review / merge (ปิดลำดับ `1 -> 2 -> 3`: `P4_7`, `P4_8`, `P4_9`) พร้อม optional manual SemVer release โดย `boss`
+- **`P5_1` Ready for PR (`feat/p5-1-mom-insights-csv-export` → `main`):** Gates ครบทุกชั้นแล้ว — Main เตรียม push branch และเปิด PR สำหรับ `P5_1`, ยืนยัน CI/CodeQL/Gitleaks/Playwright Mobile E2E เขียวครบ แล้วรอ `boss` review / merge

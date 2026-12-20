@@ -12,12 +12,14 @@ import {
   getBangkokTodayIso,
   getCreditCardBillingCycleWindow,
   getMonthRange,
+  shiftYearMonth,
   type CreditCardCycleSummary,
 } from "@/domain/billing-cycle";
 import type {
   LedgerOverview,
   SerializedTransaction,
 } from "@/domain/ledger-types";
+import type { MonthlyLedgerTotals } from "@/domain/money";
 import { summarizeUpcomingManualBills } from "@/domain/recurring";
 import type {
   LedgerQueryInput,
@@ -37,16 +39,63 @@ import {
 
 export type { LedgerOverview, SerializedTransaction };
 
-function parseBigIntSumToSafeNumber(raw: string | number | null | undefined): number {
-  if (raw === null || raw === undefined) {
-    return 0;
-  }
-  const big = typeof raw === "number" ? BigInt(Math.trunc(raw)) : BigInt(raw);
-  const num = Number(big);
+function bigIntToSafeNumber(value: bigint, label: string): number {
+  const num = Number(value);
   if (!Number.isSafeInteger(num)) {
-    throw new RangeError("Aggregated satang total exceeds safe integer bounds");
+    throw new RangeError(`${label} exceeds safe integer bounds`);
   }
   return num;
+}
+
+function buildMonthlyTotalsFromAggRows(
+  rows: ReadonlyArray<{ type: string; total: string }>,
+): MonthlyLedgerTotals {
+  let incomeBig = 0n;
+  let expenseBig = 0n;
+  let transferBig = 0n;
+
+  for (const row of rows) {
+    const amountBig = BigInt(row.total);
+    if (row.type === "INCOME") {
+      incomeBig += amountBig;
+    } else if (row.type === "EXPENSE") {
+      expenseBig += amountBig;
+    } else if (row.type === "REFUND") {
+      expenseBig -= amountBig;
+    } else if (row.type === "TRANSFER") {
+      transferBig += amountBig;
+    }
+  }
+
+  const netCashFlowBig = incomeBig - expenseBig;
+
+  return {
+    incomeSatang: bigIntToSafeNumber(incomeBig, "Monthly incomeSatang"),
+    expenseSatang: bigIntToSafeNumber(expenseBig, "Monthly expenseSatang"),
+    transferSatang: bigIntToSafeNumber(transferBig, "Monthly transferSatang"),
+    netCashFlowSatang: bigIntToSafeNumber(netCashFlowBig, "Monthly netCashFlowSatang"),
+  };
+}
+
+function buildMonthlyTypeAggQuery(
+  db: Database,
+  userId: string,
+  range: { startDate: string; endDate: string },
+) {
+  return db
+    .select({
+      type: transactions.type,
+      total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        gte(transactions.transactionDate, range.startDate),
+        lte(transactions.transactionDate, range.endDate),
+      ),
+    )
+    .groupBy(transactions.type);
 }
 
 export function serializeTransaction(row: Transaction): SerializedTransaction {
@@ -296,59 +345,91 @@ export async function getLedgerOverview(
     throw new FinanceServiceError("VALIDATION_ERROR", "Invalid month format", 400);
   }
 
+  const previousMonth = shiftYearMonth(month, -1);
+  const previousMonthRange = previousMonth ? getMonthRange(previousMonth) : null;
+
   // SQL GROUP BY aggregates avoid loading unbounded historical transactions into serverless RAM.
   // One Neon HTTP db.batch([...]) = one HTTPS round-trip (non-interactive, read-consistent snapshot).
-  const [
-    walletRows,
-    categoryRows,
-    monthTransactionRows,
-    monthAggRows,
-    walletDirectAggRows,
-    walletIncomingTransferAggRows,
-    manualRecurringRows,
-  ] = await db.batch([
-    buildListWalletsQuery(db, userId, { includeInactive: true }),
-    buildListCategoriesQuery(db, userId),
-    buildListTransactionsQuery(db, userId, { month, limit: 500 }),
-    db
-      .select({
-        type: transactions.type,
-        total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
-      })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          gte(transactions.transactionDate, monthRange.startDate),
-          lte(transactions.transactionDate, monthRange.endDate),
-        ),
-      )
-      .groupBy(transactions.type),
-    db
-      .select({
-        walletId: transactions.walletId,
-        type: transactions.type,
-        total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
-      })
-      .from(transactions)
-      .where(eq(transactions.userId, userId))
-      .groupBy(transactions.walletId, transactions.type),
-    db
-      .select({
-        toWalletId: transactions.toWalletId,
-        total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
-      })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.type, "TRANSFER"),
-          isNotNull(transactions.toWalletId),
-        ),
-      )
-      .groupBy(transactions.toWalletId),
-    buildListActiveManualRecurringRulesQuery(db, userId),
-  ]);
+  const walletsQuery = buildListWalletsQuery(db, userId, { includeInactive: true });
+  const categoriesQuery = buildListCategoriesQuery(db, userId);
+  const monthTransactionsQuery = buildListTransactionsQuery(db, userId, {
+    month,
+    limit: 500,
+  });
+  const monthAggQuery = buildMonthlyTypeAggQuery(db, userId, monthRange);
+  const walletDirectAggQuery = db
+    .select({
+      walletId: transactions.walletId,
+      type: transactions.type,
+      total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
+    })
+    .from(transactions)
+    .where(eq(transactions.userId, userId))
+    .groupBy(transactions.walletId, transactions.type);
+  const walletIncomingTransferAggQuery = db
+    .select({
+      toWalletId: transactions.toWalletId,
+      total: sql<string>`COALESCE(SUM(${transactions.amountSatang}), 0)::text`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.type, "TRANSFER"),
+        isNotNull(transactions.toWalletId),
+      ),
+    )
+    .groupBy(transactions.toWalletId);
+  const manualRecurringQuery = buildListActiveManualRecurringRulesQuery(db, userId);
+
+  let walletRows;
+  let categoryRows;
+  let monthTransactionRows;
+  let monthAggRows;
+  let walletDirectAggRows;
+  let walletIncomingTransferAggRows;
+  let manualRecurringRows;
+  let previousMonthAggRows: Array<{ type: string; total: string }> | null = null;
+
+  if (previousMonthRange) {
+    [
+      walletRows,
+      categoryRows,
+      monthTransactionRows,
+      monthAggRows,
+      walletDirectAggRows,
+      walletIncomingTransferAggRows,
+      manualRecurringRows,
+      previousMonthAggRows,
+    ] = await db.batch([
+      walletsQuery,
+      categoriesQuery,
+      monthTransactionsQuery,
+      monthAggQuery,
+      walletDirectAggQuery,
+      walletIncomingTransferAggQuery,
+      manualRecurringQuery,
+      buildMonthlyTypeAggQuery(db, userId, previousMonthRange),
+    ]);
+  } else {
+    [
+      walletRows,
+      categoryRows,
+      monthTransactionRows,
+      monthAggRows,
+      walletDirectAggRows,
+      walletIncomingTransferAggRows,
+      manualRecurringRows,
+    ] = await db.batch([
+      walletsQuery,
+      categoriesQuery,
+      monthTransactionsQuery,
+      monthAggQuery,
+      walletDirectAggQuery,
+      walletIncomingTransferAggQuery,
+      manualRecurringQuery,
+    ]);
+  }
 
   const userWallets = walletRows.map(serializeWallet);
   const userCategories = categoryRows.map(serializeCategory);
@@ -358,28 +439,10 @@ export async function getLedgerOverview(
     referenceDateIso,
   );
 
-  let incomeSatang = 0;
-  let expenseSatang = 0;
-  let transferSatang = 0;
-  for (const row of monthAggRows) {
-    const amount = parseBigIntSumToSafeNumber(row.total);
-    if (row.type === "INCOME") {
-      incomeSatang += amount;
-    } else if (row.type === "EXPENSE") {
-      expenseSatang += amount;
-    } else if (row.type === "REFUND") {
-      expenseSatang -= amount;
-    } else if (row.type === "TRANSFER") {
-      transferSatang += amount;
-    }
-  }
-  if (
-    !Number.isSafeInteger(incomeSatang) ||
-    !Number.isSafeInteger(expenseSatang) ||
-    !Number.isSafeInteger(transferSatang)
-  ) {
-    throw new RangeError("Monthly satang total exceeds safe integer bounds");
-  }
+  const monthlyTotals = buildMonthlyTotalsFromAggRows(monthAggRows);
+  const previousMonthlyTotals = previousMonthAggRows
+    ? buildMonthlyTotalsFromAggRows(previousMonthAggRows)
+    : null;
 
   const walletBalancesBig = new Map<string, bigint>();
   const walletTypeMap = new Map<string, string>();
@@ -515,12 +578,8 @@ export async function getLedgerOverview(
     wallets: userWallets,
     categories: userCategories,
     transactions: monthTransactions,
-    monthlyTotals: {
-      incomeSatang,
-      expenseSatang,
-      transferSatang,
-      netCashFlowSatang: incomeSatang - expenseSatang,
-    },
+    monthlyTotals,
+    previousMonthlyTotals,
     walletBalances,
     creditCardSummaries,
     upcomingManualBills,

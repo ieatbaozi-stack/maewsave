@@ -646,7 +646,14 @@ describe("finance services tenant isolation, caps & invariants", () => {
         [{ toWalletId: WALLET_B, total: "50000" }],
         // 7. active MANUAL_PAY recurring rules
         [],
-        // 8. bounded credit card cycle rows
+        // 8. previousMonthAggRows (2026-10)
+        [
+          { type: "INCOME", total: "100000" },
+          { type: "EXPENSE", total: "80000" },
+          { type: "REFUND", total: "10000" },
+          { type: "TRANSFER", total: "25000" },
+        ],
+        // 9. bounded credit card cycle rows
         [
           {
             type: "EXPENSE",
@@ -678,6 +685,12 @@ describe("finance services tenant isolation, caps & invariants", () => {
       transferSatang: 50_000,
       netCashFlowSatang: -50_000,
     });
+    expect(overview.previousMonthlyTotals).toEqual({
+      incomeSatang: 100_000,
+      expenseSatang: 70_000, // 80_000 - 10_000 REFUND
+      transferSatang: 25_000,
+      netCashFlowSatang: 30_000,
+    });
     expect(overview.walletBalances[WALLET_A]).toBe(950_000);
     expect(overview.walletBalances[WALLET_B]).toBe(0);
     expect(overview.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(50_000);
@@ -685,11 +698,12 @@ describe("finance services tenant isolation, caps & invariants", () => {
     expect(overview.wallets.map((w) => w.id)).toEqual([WALLET_A, WALLET_B]);
     expect(overview.wallets[0]?.createdAt).toBe(now.toISOString());
 
-    // 7 parallel reads collapse into ONE Neon HTTP batch; only the dependent card-cycle read is separate
+    // 8 parallel reads (including previousMonthAggRows) collapse into ONE Neon HTTP batch;
+    // only the dependent card-cycle read is separate.
     expect(overview.upcomingManualBills).toEqual([]);
     expect(db.batch).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(7);
-    expect(db.select).toHaveBeenCalledTimes(8);
+    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(8);
+    expect(db.select).toHaveBeenCalledTimes(9);
   });
 
   it("skips the credit-card cycle round-trip when no active credit cards exist", async () => {
@@ -715,6 +729,8 @@ describe("finance services tenant isolation, caps & invariants", () => {
         [{ walletId: WALLET_A, type: "INCOME", total: "991" }],
         [],
         [],
+        // 8. previousMonthAggRows
+        [{ type: "EXPENSE", total: "42000" }],
       ]),
       batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     } as unknown as Database;
@@ -727,9 +743,60 @@ describe("finance services tenant isolation, caps & invariants", () => {
     // BIGINT satang precision preserved near Number.MAX_SAFE_INTEGER
     expect(overview.walletBalances[WALLET_A]).toBe(9_007_199_254_740_991);
     expect(overview.monthlyTotals.incomeSatang).toBe(991);
+    expect(overview.previousMonthlyTotals).toEqual({
+      incomeSatang: 0,
+      expenseSatang: 42_000,
+      transferSatang: 0,
+      netCashFlowSatang: -42_000,
+    });
     expect(overview.creditCardSummaries).toEqual([]);
     expect(overview.upcomingManualBills).toEqual([]);
     expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(8);
+    expect(db.select).toHaveBeenCalledTimes(8);
+  });
+
+  it("returns previousMonthlyTotals: null and runs the 7-query batch at the MIN_FINANCE_YEAR (1900-01) boundary", async () => {
+    const now = new Date("1900-01-15T00:00:00.000Z");
+    const db = {
+      select: createSelectChain([
+        [
+          {
+            id: WALLET_A,
+            userId: USER_1,
+            alias: "Bank A",
+            type: "BANK_CASH",
+            statementDay: null,
+            dueDay: null,
+            initialBalanceSatang: 50_000,
+            isActive: true,
+            createdAt: now,
+          },
+        ],
+        [],
+        [],
+        [{ type: "EXPENSE", total: "12500" }],
+        [{ walletId: WALLET_A, type: "EXPENSE", total: "12500" }],
+        [],
+        [],
+      ]),
+      batch: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
+    } as unknown as Database;
+
+    const overview = await getLedgerOverview(db, USER_1, {
+      month: "1900-01",
+      referenceDateIso: "1900-01-15",
+    });
+
+    expect(overview.monthlyTotals).toEqual({
+      incomeSatang: 0,
+      expenseSatang: 12_500,
+      transferSatang: 0,
+      netCashFlowSatang: -12_500,
+    });
+    expect(overview.previousMonthlyTotals).toBeNull();
+    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(db.batch).mock.calls[0]?.[0]).toHaveLength(7);
     expect(db.select).toHaveBeenCalledTimes(7);
   });
 
@@ -1023,6 +1090,11 @@ describe("finance services tenant isolation, caps & invariants", () => {
         [],
         // recurringRules
         [],
+        // previousMonthAggRows (with REFUND netting)
+        [
+          { type: "EXPENSE", total: "60000" },
+          { type: "REFUND", total: "20000" },
+        ],
         // credit card cycle rows
         [
           {
@@ -1055,6 +1127,14 @@ describe("finance services tenant isolation, caps & invariants", () => {
       transferSatang: 0,
       netCashFlowSatang: 225_000,
     });
+    expect(overview.previousMonthlyTotals).toEqual({
+      incomeSatang: 0,
+      expenseSatang: 40_000, // 60_000 - 20_000 REFUND
+      transferSatang: 0,
+      netCashFlowSatang: -40_000,
+    });
+    expect(overviewDb.batch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(overviewDb.batch).mock.calls[0]?.[0]).toHaveLength(8);
     expect(overview.walletBalances[WALLET_A]).toBe(75_000); // 100k - 40k + 15k
     expect(overview.walletBalances[WALLET_B]).toBe(50_000); // 80k - 30k owed
     expect(overview.creditCardSummaries[0]?.currentCycleSpendSatang).toBe(50_000);

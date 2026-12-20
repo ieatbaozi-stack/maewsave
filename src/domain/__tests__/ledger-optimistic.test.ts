@@ -285,4 +285,106 @@ describe("src/domain/ledger-optimistic", () => {
     expect(state.monthlyTotals.expenseSatang).toBe(180_000);
     expect(state.monthlyTotals.incomeSatang).toBe(0);
   });
+
+  it("keeps previousMonthlyTotals synchronized when transactions are added, removed, or moved between current and previous months", () => {
+    const overviewWithPrev: LedgerOverview = {
+      ...baseOverview,
+      previousMonthlyTotals: {
+        incomeSatang: 200_000,
+        expenseSatang: 100_000,
+        transferSatang: 20_000,
+        netCashFlowSatang: 100_000,
+      },
+    };
+
+    const novExpense = makeTx({
+      id: "tx-move",
+      type: "EXPENSE",
+      amountSatang: 30_000,
+      walletId: "bank-a",
+      transactionDate: "2026-11-12",
+    });
+
+    // 1. Add expense in current month (2026-11): only monthlyTotals changes
+    let state = applyTransactionMutationToOverview(overviewWithPrev, null, novExpense);
+    expect(state.monthlyTotals.expenseSatang).toBe(30_000);
+    expect(state.previousMonthlyTotals).toEqual({
+      incomeSatang: 200_000,
+      expenseSatang: 100_000,
+      transferSatang: 20_000,
+      netCashFlowSatang: 100_000,
+    });
+
+    // 2. Edit tx date from current month (2026-11) into previous month (2026-10)
+    const movedToOct: SerializedTransaction = {
+      ...novExpense,
+      amountSatang: 35_000,
+      transactionDate: "2026-10-15",
+    };
+    state = applyTransactionMutationToOverview(state, novExpense, movedToOct);
+    expect(state.monthlyTotals.expenseSatang).toBe(0);
+    expect(state.previousMonthlyTotals).toEqual({
+      incomeSatang: 200_000,
+      expenseSatang: 135_000,
+      transferSatang: 20_000,
+      netCashFlowSatang: 65_000,
+    });
+
+    // 3. Add a REFUND in previous month (2026-10) -> reduces previous expenseSatang
+    const octRefund = makeTx({
+      id: "tx-oct-refund",
+      type: "REFUND",
+      amountSatang: 15_000,
+      walletId: "bank-a",
+      transactionDate: "2026-10-20",
+    });
+    state = applyTransactionMutationToOverview(state, null, octRefund);
+    expect(state.previousMonthlyTotals).toEqual({
+      incomeSatang: 200_000,
+      expenseSatang: 120_000,
+      transferSatang: 20_000,
+      netCashFlowSatang: 80_000,
+    });
+
+    // 4. Delete the previous-month expense -> decrements previous expenseSatang
+    state = applyTransactionMutationToOverview(state, movedToOct, null);
+    expect(state.previousMonthlyTotals).toEqual({
+      incomeSatang: 200_000,
+      expenseSatang: 85_000,
+      transferSatang: 20_000,
+      netCashFlowSatang: 115_000,
+    });
+
+    // 5. Transaction outside both months (2026-09) leaves both totals unchanged
+    const sepIncome = makeTx({
+      id: "tx-sep",
+      type: "INCOME",
+      amountSatang: 50_000,
+      walletId: "bank-a",
+      transactionDate: "2026-09-10",
+    });
+    const afterSep = applyTransactionMutationToOverview(state, null, sepIncome);
+    expect(afterSep.monthlyTotals).toEqual(state.monthlyTotals);
+    expect(afterSep.previousMonthlyTotals).toEqual(state.previousMonthlyTotals);
+  });
+
+  it("preserves null or omitted previousMonthlyTotals cleanly", () => {
+    const octTx = makeTx({
+      id: "tx-oct",
+      type: "EXPENSE",
+      amountSatang: 10_000,
+      walletId: "bank-a",
+      transactionDate: "2026-10-10",
+    });
+
+    const withNull = applyTransactionMutationToOverview(
+      { ...baseOverview, previousMonthlyTotals: null },
+      null,
+      octTx,
+    );
+    expect(withNull.previousMonthlyTotals).toBeNull();
+
+    const withUndefined = applyTransactionMutationToOverview(baseOverview, null, octTx);
+    expect(withUndefined.previousMonthlyTotals).toBeUndefined();
+  });
 });

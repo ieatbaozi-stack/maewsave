@@ -19,6 +19,7 @@ import {
   isTransactionUncategorized,
   LedgerView,
   matchesLedgerSearch,
+  triggerCsvDownload,
 } from "../ledger-view";
 
 vi.mock("next/navigation", () => ({
@@ -836,5 +837,272 @@ describe("P4_7 Ledger search, unified category filter & triage queue helpers", (
     expect(source).not.toMatch(/\btext-(?:slate|gray|zinc|emerald|red|amber|blue)-\d+/);
     expect(source).toContain("formInstanceKey={sheetKey}");
     expect(source).not.toMatch(/<TransactionSheet\s+key=\{sheetKey\}/);
+  });
+});
+
+describe("P5_1 MoM insights wiring & RAM-only bilingual CSV export", () => {
+  it("passes previousMonthlyTotals to MiniSummaryWidget and renders Export CSV button (unfiltered & filtered, EN & TH)", () => {
+    const overview: LedgerOverview = {
+      month: "2026-12",
+      referenceDateIso: "2026-12-06",
+      wallets: [WALLET_BANK],
+      categories: [CAT_FOOD],
+      transactions: [
+        makeTx({
+          id: "tx-1",
+          type: "EXPENSE",
+          amountSatang: 80_000,
+          transactionDate: "2026-12-06",
+          merchant: "Coffee Roaster",
+          categoryId: CAT_FOOD.id,
+        }),
+        makeTx({
+          id: "tx-2",
+          type: "EXPENSE",
+          amountSatang: 40_000,
+          transactionDate: "2026-12-05",
+          merchant: "Noodle Bar",
+          categoryId: CAT_FOOD.id,
+        }),
+      ],
+      monthlyTotals: {
+        incomeSatang: 500_000,
+        expenseSatang: 120_000,
+        transferSatang: 0,
+        netCashFlowSatang: 380_000,
+      },
+      previousMonthlyTotals: {
+        incomeSatang: 500_000,
+        expenseSatang: 150_000,
+        transferSatang: 0,
+        netCashFlowSatang: 350_000,
+      },
+      walletBalances: { [WALLET_BANK.id]: 480_000 },
+      creditCardSummaries: [],
+      upcomingManualBills: [],
+    };
+
+    const enHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView initialOverview={overview} locale="en" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(enHtml).toContain("20% less than last month (-฿300.00)");
+    expect(enHtml).toContain("Export CSV (2)");
+    expect(enHtml).toContain("lucide-download");
+    expect(enHtml).toContain("min-h-11");
+    expect(enHtml).not.toContain("backdrop-blur");
+
+    const thHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <LedgerView initialOverview={overview} locale="th" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(thHtml).toContain("ลดลง 20% จากเดือนก่อน (-฿300.00)");
+    expect(thHtml).toContain("ส่งออก CSV (2)");
+    expect(thHtml).toContain("lucide-download");
+
+    const filteredEnHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView
+          initialOverview={overview}
+          locale="en"
+          initialFilters={{ searchQuery: "coffee" }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(filteredEnHtml).toContain("Export filtered CSV (1)");
+
+    const filteredThHtml = renderToString(
+      <NextIntlClientProvider
+        locale="th"
+        timeZone="Asia/Bangkok"
+        messages={thMessages}
+      >
+        <LedgerView
+          initialOverview={overview}
+          locale="th"
+          initialFilters={{ searchQuery: "coffee" }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(filteredThHtml).toContain("ส่งออก CSV ที่กรอง (1)");
+  });
+
+  it("omits Export CSV button when there are no transactions or when filters return zero matches", () => {
+    const emptyOverview: LedgerOverview = {
+      month: "2026-12",
+      referenceDateIso: "2026-12-06",
+      wallets: [WALLET_BANK],
+      categories: [CAT_FOOD],
+      transactions: [],
+      monthlyTotals: {
+        incomeSatang: 0,
+        expenseSatang: 0,
+        transferSatang: 0,
+        netCashFlowSatang: 0,
+      },
+      previousMonthlyTotals: null,
+      walletBalances: { [WALLET_BANK.id]: 100_000 },
+      creditCardSummaries: [],
+      upcomingManualBills: [],
+    };
+
+    const emptyHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView initialOverview={emptyOverview} locale="en" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(emptyHtml).not.toContain("lucide-download");
+    expect(emptyHtml).not.toContain("Export CSV");
+
+    const filteredEmptyOverview: LedgerOverview = {
+      ...emptyOverview,
+      transactions: [
+        makeTx({
+          id: "tx-1",
+          type: "EXPENSE",
+          amountSatang: 5000,
+          transactionDate: "2026-12-06",
+          merchant: "Coffee",
+          categoryId: CAT_FOOD.id,
+        }),
+      ],
+    };
+
+    const filteredEmptyHtml = renderToString(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Bangkok"
+        messages={enMessages}
+      >
+        <LedgerView
+          initialOverview={filteredEmptyOverview}
+          locale="en"
+          initialFilters={{ searchQuery: "no-such-merchant" }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(filteredEmptyHtml).not.toContain("lucide-download");
+    expect(filteredEmptyHtml).not.toContain("Export filtered CSV");
+  });
+
+  it("triggerCsvDownload defers object URL revocation for 1000ms on success (iOS WebKit) and revokes synchronously on failure", () => {
+    vi.useFakeTimers();
+    const createObjectURL = vi.fn(() => "blob:maewsave-test-url");
+    const revokeObjectURL = vi.fn();
+    const clickMock = vi.fn();
+    const createdAnchor = {
+      href: "",
+      download: "",
+      rel: "",
+      click: clickMock,
+    };
+    const appendChild = vi.fn();
+    const removeChild = vi.fn();
+    const createElement = vi.fn(() => createdAnchor);
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const originalDocumentDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "document",
+    );
+    const originalWindowDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
+
+    try {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+      Object.defineProperty(globalThis, "window", {
+        value: {
+          setTimeout: (...args: Parameters<typeof setTimeout>) =>
+            globalThis.setTimeout(...args),
+        },
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "document", {
+        value: {
+          createElement,
+          body: { appendChild, removeChild },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      triggerCsvDownload(
+        "\uFEFFDate,Amount\r\n2026-12-06,65.00",
+        "maewsave-2026-12.csv",
+      );
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const blobArg = (createObjectURL.mock.calls as unknown[][])[0]?.[0];
+      expect(blobArg).toBeInstanceOf(Blob);
+      expect((blobArg as Blob).type).toBe("text/csv;charset=utf-8;");
+      expect(createElement).toHaveBeenCalledWith("a");
+      expect(createdAnchor.href).toBe("blob:maewsave-test-url");
+      expect(createdAnchor.download).toBe("maewsave-2026-12.csv");
+      expect(createdAnchor.rel).toBe("noopener");
+      expect(appendChild).toHaveBeenCalledWith(createdAnchor);
+      expect(clickMock).toHaveBeenCalledTimes(1);
+      expect(removeChild).toHaveBeenCalledWith(createdAnchor);
+
+      // Must NOT revoke synchronously so iOS Safari / WebKit can read the Blob stream
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(999);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:maewsave-test-url");
+
+      // If click() throws before downloadInitiated = true, DOM node and object URL are cleaned up synchronously
+      clickMock.mockImplementationOnce(() => {
+        throw new Error("Simulated download failure");
+      });
+      expect(() =>
+        triggerCsvDownload("\uFEFFDate\r\n2026-12-06", "maewsave-2026-12.csv"),
+      ).toThrow("Simulated download failure");
+      expect(removeChild).toHaveBeenCalledTimes(2);
+      expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      if (originalDocumentDescriptor) {
+        Object.defineProperty(globalThis, "document", originalDocumentDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+      if (originalWindowDescriptor) {
+        Object.defineProperty(globalThis, "window", originalWindowDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "window");
+      }
+    }
   });
 });
