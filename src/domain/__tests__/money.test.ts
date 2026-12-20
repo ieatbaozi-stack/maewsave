@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateCategoryBreakdown,
   calculateMonthlyLedgerTotals,
+  compareMonthlySpending,
   formatSatang,
   MAX_SAFE_SATANG,
   parseBahtToSatang,
@@ -253,6 +254,143 @@ describe("src/domain/money", () => {
           "EXPENSE",
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe("compareMonthlySpending", () => {
+    it("computes UP direction and exact BigInt half-up percentage rounding", () => {
+      expect(compareMonthlySpending(120_000, 100_000)).toEqual({
+        direction: "UP",
+        currentExpenseSatang: 120_000,
+        previousExpenseSatang: 100_000,
+        deltaSatang: 20_000,
+        deltaPercent: 20,
+      });
+
+      // Exact half-up boundary: 0.5% -> 1%, 0.4% -> 0%
+      expect(compareMonthlySpending(100_500, 100_000)).toEqual({
+        direction: "UP",
+        currentExpenseSatang: 100_500,
+        previousExpenseSatang: 100_000,
+        deltaSatang: 500,
+        deltaPercent: 1,
+      });
+      expect(compareMonthlySpending(100_400, 100_000)).toEqual({
+        direction: "UP",
+        currentExpenseSatang: 100_400,
+        previousExpenseSatang: 100_000,
+        deltaSatang: 400,
+        deltaPercent: 0,
+      });
+      expect(compareMonthlySpending(150_000, 100_000)).toEqual({
+        direction: "UP",
+        currentExpenseSatang: 150_000,
+        previousExpenseSatang: 100_000,
+        deltaSatang: 50_000,
+        deltaPercent: 50,
+      });
+
+      // Large BigInt-safe values without IEEE-754 float drift
+      expect(compareMonthlySpending(MAX_SAFE_SATANG * 3, MAX_SAFE_SATANG * 2)).toEqual({
+        direction: "UP",
+        currentExpenseSatang: MAX_SAFE_SATANG * 3,
+        previousExpenseSatang: MAX_SAFE_SATANG * 2,
+        deltaSatang: MAX_SAFE_SATANG,
+        deltaPercent: 50,
+      });
+    });
+
+    it("computes DOWN direction including zero current spending and refund-driven negative spending", () => {
+      expect(compareMonthlySpending(80_000, 100_000)).toEqual({
+        direction: "DOWN",
+        currentExpenseSatang: 80_000,
+        previousExpenseSatang: 100_000,
+        deltaSatang: -20_000,
+        deltaPercent: 20,
+      });
+      expect(compareMonthlySpending(0, 100_000)).toEqual({
+        direction: "DOWN",
+        currentExpenseSatang: 0,
+        previousExpenseSatang: 100_000,
+        deltaSatang: -100_000,
+        deltaPercent: 100,
+      });
+      expect(compareMonthlySpending(-10_000, 100_000)).toEqual({
+        direction: "DOWN",
+        currentExpenseSatang: -10_000,
+        previousExpenseSatang: 100_000,
+        deltaSatang: -110_000,
+        deltaPercent: 110,
+      });
+      // Half-up rounding on DOWN: -0.5% -> 1%, -0.4% -> 0%
+      expect(compareMonthlySpending(99_500, 100_000)).toEqual({
+        direction: "DOWN",
+        currentExpenseSatang: 99_500,
+        previousExpenseSatang: 100_000,
+        deltaSatang: -500,
+        deltaPercent: 1,
+      });
+      expect(compareMonthlySpending(99_600, 100_000)).toEqual({
+        direction: "DOWN",
+        currentExpenseSatang: 99_600,
+        previousExpenseSatang: 100_000,
+        deltaSatang: -400,
+        deltaPercent: 0,
+      });
+    });
+
+    it("computes FLAT direction when current equals positive previous", () => {
+      expect(compareMonthlySpending(100_000, 100_000)).toEqual({
+        direction: "FLAT",
+        currentExpenseSatang: 100_000,
+        previousExpenseSatang: 100_000,
+        deltaSatang: 0,
+        deltaPercent: 0,
+      });
+    });
+
+    it("returns NO_BASELINE with null deltaPercent whenever previousExpenseSatang <= 0", () => {
+      expect(compareMonthlySpending(50_000, 0)).toEqual({
+        direction: "NO_BASELINE",
+        currentExpenseSatang: 50_000,
+        previousExpenseSatang: 0,
+        deltaSatang: 50_000,
+        deltaPercent: null,
+      });
+      expect(compareMonthlySpending(0, 0)).toEqual({
+        direction: "NO_BASELINE",
+        currentExpenseSatang: 0,
+        previousExpenseSatang: 0,
+        deltaSatang: 0,
+        deltaPercent: null,
+      });
+      expect(compareMonthlySpending(25_000, -10_000)).toEqual({
+        direction: "NO_BASELINE",
+        currentExpenseSatang: 25_000,
+        previousExpenseSatang: -10_000,
+        deltaSatang: 35_000,
+        deltaPercent: null,
+      });
+    });
+
+    it("throws RangeError on non-safe integers or safe-integer overflow", () => {
+      expect(() => compareMonthlySpending(Number.NaN, 100_000)).toThrow(RangeError);
+      expect(() => compareMonthlySpending(100_000, Number.POSITIVE_INFINITY)).toThrow(
+        RangeError,
+      );
+      expect(() => compareMonthlySpending(12.5, 100_000)).toThrow(RangeError);
+      expect(() => compareMonthlySpending(100_000, 12.5)).toThrow(RangeError);
+      expect(() =>
+        compareMonthlySpending(Number.MAX_SAFE_INTEGER + 1, 100_000),
+      ).toThrow(RangeError);
+      // Delta overflow beyond MAX_SAFE_INTEGER
+      expect(() => compareMonthlySpending(Number.MAX_SAFE_INTEGER, -1)).toThrow(
+        RangeError,
+      );
+      // Percentage overflow beyond MAX_SAFE_INTEGER
+      expect(() => compareMonthlySpending(Number.MAX_SAFE_INTEGER, 1)).toThrow(
+        RangeError,
+      );
     });
   });
 });

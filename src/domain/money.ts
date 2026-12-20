@@ -36,6 +36,18 @@ export interface CategoryBreakdownEntry {
   sharePercent: number;
 }
 
+export type SpendingComparisonDirection = "UP" | "DOWN" | "FLAT" | "NO_BASELINE";
+
+export interface MonthlySpendingComparison {
+  direction: SpendingComparisonDirection;
+  currentExpenseSatang: number;
+  previousExpenseSatang: number;
+  deltaSatang: number;
+  deltaPercent: number | null;
+}
+
+const MAX_SAFE_INTEGER_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
 function assertSafeSatang(value: number, label = "satang"): void {
   if (!Number.isSafeInteger(value)) {
     throw new RangeError(`${label} must be a safe integer (minor units)`);
@@ -223,4 +235,54 @@ export function calculateCategoryBreakdown(
 
   entries.sort((a, b) => b.totalSatang - a.totalSatang);
   return entries;
+}
+
+export function compareMonthlySpending(
+  currentExpenseSatang: number,
+  previousExpenseSatang: number,
+): MonthlySpendingComparison {
+  assertSafeSatang(currentExpenseSatang, "currentExpenseSatang");
+  assertSafeSatang(previousExpenseSatang, "previousExpenseSatang");
+
+  const currentBig = BigInt(currentExpenseSatang);
+  const previousBig = BigInt(previousExpenseSatang);
+  const deltaBig = currentBig - previousBig;
+  const absDeltaBig = deltaBig < 0n ? -deltaBig : deltaBig;
+  if (absDeltaBig > MAX_SAFE_INTEGER_BIGINT) {
+    throw new RangeError("deltaSatang exceeds safe integer bounds");
+  }
+  const deltaSatang = Number(deltaBig);
+
+  if (previousBig <= 0n) {
+    return {
+      direction: "NO_BASELINE",
+      currentExpenseSatang,
+      previousExpenseSatang,
+      deltaSatang,
+      deltaPercent: null,
+    };
+  }
+
+  if (deltaBig === 0n) {
+    return {
+      direction: "FLAT",
+      currentExpenseSatang,
+      previousExpenseSatang,
+      deltaSatang: 0,
+      deltaPercent: 0,
+    };
+  }
+
+  const percentBig = (absDeltaBig * 100n + previousBig / 2n) / previousBig;
+  if (percentBig > MAX_SAFE_INTEGER_BIGINT) {
+    throw new RangeError("deltaPercent exceeds safe integer bounds");
+  }
+
+  return {
+    direction: deltaBig > 0n ? "UP" : "DOWN",
+    currentExpenseSatang,
+    previousExpenseSatang,
+    deltaSatang,
+    deltaPercent: Number(percentBig),
+  };
 }

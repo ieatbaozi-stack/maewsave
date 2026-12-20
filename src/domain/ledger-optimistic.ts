@@ -1,6 +1,7 @@
 import type { WalletType } from "@/db/finance-schema";
-import { getMonthRange } from "./billing-cycle";
+import { getMonthRange, shiftYearMonth } from "./billing-cycle";
 import type { LedgerOverview, SerializedTransaction } from "./ledger-types";
+import type { MonthlyLedgerTotals } from "./money";
 
 function walletBalanceDeltaForTransaction(
   walletId: string,
@@ -51,6 +52,39 @@ function isTxInRange(tx: SerializedTransaction, startDate: string, endDate: stri
   return tx.transactionDate >= startDate && tx.transactionDate <= endDate;
 }
 
+function applyMonthlyTotalsMutation(
+  totals: MonthlyLedgerTotals,
+  range: { startDate: string; endDate: string } | null,
+  removed: SerializedTransaction | null,
+  added: SerializedTransaction | null,
+): MonthlyLedgerTotals {
+  let { incomeSatang, expenseSatang, transferSatang } = totals;
+  const applyDelta = (tx: SerializedTransaction, sign: 1 | -1) => {
+    if (tx.type === "INCOME") {
+      incomeSatang += tx.amountSatang * sign;
+    } else if (tx.type === "EXPENSE") {
+      expenseSatang += tx.amountSatang * sign;
+    } else if (tx.type === "REFUND") {
+      expenseSatang -= tx.amountSatang * sign;
+    } else {
+      transferSatang += tx.amountSatang * sign;
+    }
+  };
+  if (removed && range && isTxInRange(removed, range.startDate, range.endDate)) {
+    applyDelta(removed, -1);
+  }
+  if (added && range && isTxInRange(added, range.startDate, range.endDate)) {
+    applyDelta(added, 1);
+  }
+
+  return {
+    incomeSatang,
+    expenseSatang,
+    transferSatang,
+    netCashFlowSatang: incomeSatang - expenseSatang,
+  };
+}
+
 function sortTransactionsDesc(
   items: readonly SerializedTransaction[],
 ): SerializedTransaction[] {
@@ -84,32 +118,23 @@ export function applyTransactionMutationToOverview(
     ]);
   }
 
-  // Incremental monthlyTotals update (keeps exact totals even if month list was capped)
-  let { incomeSatang, expenseSatang, transferSatang } = overview.monthlyTotals;
-  const applyMonthlyTotalsDelta = (tx: SerializedTransaction, sign: 1 | -1) => {
-    if (tx.type === "INCOME") {
-      incomeSatang += tx.amountSatang * sign;
-    } else if (tx.type === "EXPENSE") {
-      expenseSatang += tx.amountSatang * sign;
-    } else if (tx.type === "REFUND") {
-      expenseSatang -= tx.amountSatang * sign;
-    } else {
-      transferSatang += tx.amountSatang * sign;
-    }
-  };
-  if (
-    removed &&
-    monthRange &&
-    isTxInRange(removed, monthRange.startDate, monthRange.endDate)
-  ) {
-    applyMonthlyTotalsDelta(removed, -1);
-  }
-  if (
-    added &&
-    monthRange &&
-    isTxInRange(added, monthRange.startDate, monthRange.endDate)
-  ) {
-    applyMonthlyTotalsDelta(added, 1);
+  // Incremental monthlyTotals & previousMonthlyTotals updates (keeps exact totals even if month list was capped)
+  const nextMonthlyTotals = applyMonthlyTotalsMutation(
+    overview.monthlyTotals,
+    monthRange,
+    removed,
+    added,
+  );
+  let nextPreviousMonthlyTotals = overview.previousMonthlyTotals;
+  if (overview.previousMonthlyTotals) {
+    const previousMonth = shiftYearMonth(overview.month, -1);
+    const previousMonthRange = previousMonth ? getMonthRange(previousMonth) : null;
+    nextPreviousMonthlyTotals = applyMonthlyTotalsMutation(
+      overview.previousMonthlyTotals,
+      previousMonthRange,
+      removed,
+      added,
+    );
   }
 
   const nextWalletBalances: Record<string, number> = { ...overview.walletBalances };
@@ -163,12 +188,10 @@ export function applyTransactionMutationToOverview(
   return {
     ...overview,
     transactions: nextTransactions,
-    monthlyTotals: {
-      incomeSatang,
-      expenseSatang,
-      transferSatang,
-      netCashFlowSatang: incomeSatang - expenseSatang,
-    },
+    monthlyTotals: nextMonthlyTotals,
+    ...(overview.previousMonthlyTotals !== undefined
+      ? { previousMonthlyTotals: nextPreviousMonthlyTotals }
+      : {}),
     walletBalances: nextWalletBalances,
     creditCardSummaries: nextCreditCardSummaries,
   };

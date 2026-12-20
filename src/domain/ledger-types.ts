@@ -79,6 +79,7 @@ export interface LedgerOverview {
   categories: SerializedCategory[];
   transactions: SerializedTransaction[];
   monthlyTotals: MonthlyLedgerTotals;
+  previousMonthlyTotals?: MonthlyLedgerTotals | null;
   walletBalances: Record<string, number>;
   creditCardSummaries: CreditCardCycleSummary[];
   upcomingManualBills: UpcomingManualBillItem[];
