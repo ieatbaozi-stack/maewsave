@@ -9,7 +9,10 @@ import {
   ChevronUp,
   CreditCard,
   Landmark,
+  Minus,
   Smartphone,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -28,6 +31,7 @@ import type {
 } from "@/domain/ledger-types";
 import {
   calculateCategoryBreakdown,
+  compareMonthlySpending,
   formatSatang,
   type MonthlyLedgerTotals,
 } from "@/domain/money";
@@ -37,6 +41,7 @@ interface MiniSummaryWidgetProps {
   locale: "th" | "en";
   isLoadingMonth: boolean;
   monthlyTotals: MonthlyLedgerTotals;
+  previousMonthlyTotals?: MonthlyLedgerTotals | null;
   creditCardSummaries: CreditCardCycleSummary[];
   wallets: SerializedWallet[];
   walletBalances: Record<string, number>;
@@ -53,6 +58,7 @@ export function MiniSummaryWidget({
   locale,
   isLoadingMonth,
   monthlyTotals,
+  previousMonthlyTotals = null,
   creditCardSummaries,
   wallets,
   walletBalances,
@@ -78,6 +84,12 @@ export function MiniSummaryWidget({
   const hasOverdueBill = upcomingManualBills.some(
     (bill) => bill.status === "OVERDUE",
   );
+  const spendingComparison = previousMonthlyTotals
+    ? compareMonthlySpending(
+        monthlyTotals.expenseSatang,
+        previousMonthlyTotals.expenseSatang,
+      )
+    : null;
 
   return (
     <div className="space-y-3">
@@ -129,6 +141,52 @@ export function MiniSummaryWidget({
               {formatSatang(monthlyTotals.expenseSatang)}
             </p>
           )}
+          {!isLoadingMonth &&
+            spendingComparison &&
+            spendingComparison.direction !== "NO_BASELINE" && (
+              <div className="pt-0.5">
+                <span
+                  className={`inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-elevated px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
+                    spendingComparison.direction === "DOWN"
+                      ? "text-status-income"
+                      : spendingComparison.direction === "UP"
+                        ? "text-status-expense"
+                        : "text-text-secondary"
+                  }`}
+                >
+                  {spendingComparison.direction === "DOWN" ? (
+                    <TrendingDown
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : spendingComparison.direction === "UP" ? (
+                    <TrendingUp
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Minus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {spendingComparison.direction === "DOWN"
+                      ? t("momSpendingDown", {
+                          percent: spendingComparison.deltaPercent ?? 0,
+                          amount: formatSatang(
+                            Math.abs(spendingComparison.deltaSatang),
+                          ),
+                        })
+                      : spendingComparison.direction === "UP"
+                        ? t("momSpendingUp", {
+                            percent: spendingComparison.deltaPercent ?? 0,
+                            amount: formatSatang(
+                              Math.abs(spendingComparison.deltaSatang),
+                            ),
+                          })
+                        : t("momSpendingFlat")}
+                  </span>
+                </span>
+              </div>
+            )}
           <p className="text-[12px] text-text-muted">
             {t("transferExcludedHint")}
           </p>
