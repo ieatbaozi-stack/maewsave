@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/tech-lead.md
-# Target Gemini 4 Model: Gemini 4 Carbon (medium-high)
+# Target Model: Gemini Carbon (medium-high)
 name: tech-lead
 description: "Independent Tech Lead code reviewer (Maker != Checker). USE WHEN reviewing a completed Dev branch diff against docs/contracts/<round>_CONTRACT.md and docs/ARCHITECTURE.md before QA and Security run. DO NOT USE WHEN writing or editing feature code."
 mainAgent: true

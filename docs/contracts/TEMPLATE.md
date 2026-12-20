@@ -1,6 +1,7 @@
 # Contract: `<ROUND_ID>` — `<Short Title>`
 
-- **Status:** `DRAFT` | `APPROVED` | `COMPLETED`
+- **Track:** `Track S (Express)` | `Track M (Standard)` | `Track L (Heavy)` *(Track S may use a 5-line Micro-Contract; see `TEAM.md` Section 3)*
+- **Status:** `DRAFT` | `APPROVED` | `IN_PROGRESS` | `COMPLETED`
 - **Roadmap Alignment:** `docs/ROADMAP.md` — Phase `<N>`
 - **Branch:** `feat/<short-kebab-name>`
 - **Owner (Orchestrator):** Main
@@ -64,8 +65,29 @@
 
 ## 6. Gate Plan & Sign-Off
 1. `boss` approves this Contract (`No Contract, No Code`).
-2. Dev(s) implement + commit on feature branch + return **Handoff Certificate**.
-3. `tech-lead` returns `APPROVE` / `APPROVE WITH NOTES` (archived to `docs/reviews/<round>-review.md`).
-4. `qa-reviewer` ∥ `security-auditor` pass with 0 `CRITICAL`/`HIGH`/`MEDIUM`.
-5. `secretary` updates `docs/team/PROGRESS.md` and `docs/reports/YYYY-MM-DD.md`.
-6. Main re-runs all mechanical gates independently, opens PR, waits for green CI → **STOP** for `boss` merge.
+2. Dev(s) implement with **Crash-Safe Micro-Commits** (1 sub-task = `git commit` + tick `[x]` below), run the full gate on their latest commit, and return a **Handoff Certificate** with the exact verified Commit SHA.
+3. `tech-lead` performs **Single-Gate SHA Verification** and returns `APPROVE` / `APPROVE WITH NOTES` (archived to `docs/reviews/<round>-review.md`).
+4. Per Speed Track: `qa-reviewer` (Track M/L) ∥ `security-auditor` (Track L / sensitive PRs) pass with 0 `CRITICAL`/`HIGH`/`MEDIUM` *(Two-Strike Escalation applies if Dev fails 2 consecutive rounds on the same issue)*.
+5. `secretary` updates `docs/team/PROGRESS.md`, `docs/team/HANDOFF.md`, and `docs/reports/YYYY-MM-DD.md`.
+6. Main re-runs full mechanical gates if code changed after `tech-lead`/`qa-reviewer`, opens PR, waits for green CI → **STOP** for `boss` merge.
+
+---
+
+## 7. Execution Log & Checkpoint (Hot-Swap State)
+
+> Keep updated after every sub-task micro-commit and phase transition so Claude Code ↔ Antigravity can execute a crash-safe **4-Step Takeover** at any point.
+
+- **Track:** `Track S` | `Track M` | `Track L`
+- **Status:** `DRAFT` | `IN_PROGRESS` | `IN_REVIEW` | `READY_FOR_PR` | `COMPLETED`
+- **Active Harness:** `Claude Code` | `Antigravity` *(strictly 1 harness at a time)*
+- **Last Verified Commit SHA:** `<short-sha>` *(Gate Status: `PENDING` | `PASS` | `FAIL`)*
+
+### Task Checklist
+- [ ] Task 1: `<sub-task description>` (`<role>`)
+- [ ] Task 2: `<sub-task description>` (`<role>`)
+- [ ] Gate: `tech-lead` Review (`APPROVE` / `APPROVE WITH NOTES`)
+- [ ] Gate: `qa-reviewer` / `security-auditor` *(per Speed Track)*
+- [ ] Doc-Sync: `secretary` (`PROGRESS.md`, `HANDOFF.md`, Daily Report)
+
+### Next Action
+- `<Exact next task or command for the active/receiving harness>`

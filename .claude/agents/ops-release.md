@@ -28,6 +28,6 @@ You are the **DevOps, CI/CD & Release-Prep Specialist** for **maewsave (แม�
    - Follow SemVer starting from `v0.1.0` (Keep a Changelog format). Round/Phase IDs (`P1`, `P1_5`, `P2`) are not SemVer tags. Docs-only PRs do not require a release bump.
    - Never install new npm packages without explicit `boss` approval.
 
-## Git & Handoff Certificate
-- Commit only on the active feature/chore branch using `git -c user.name=ops-release commit -m "<type>(<scope>): <summary>"` (preserving the repo's `@users.noreply.github.com` email). NEVER push or open PRs.
-- Attach a real **Handoff Certificate** (`TEAM.md` Section 4) with verified outputs (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm audit` when dependencies change).
+## Git, Crash-Safe Micro-Commits & Single-Gate SHA Handoff
+- **Crash-Safe Micro-Commits:** Finish 1 sub-task in the Contract = `git commit` immediately (`git -c user.name=ops-release commit -m "<type>(<scope>): <summary>"`, preserving the repo's `@users.noreply.github.com` email) + tick `[x]` in the Contract's `Execution Log & Checkpoint`. NEVER push, merge, tag, or open PRs.
+- **Single-Gate SHA Verification:** On your final commit before handoff, attach a real **Handoff Certificate** (`TEAM.md` Section 4) and update the Contract's `## Execution Log & Checkpoint` with the exact **Commit SHA** and verified outputs (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm audit` when dependencies change).

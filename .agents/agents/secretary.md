@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/secretary.md
-# Target Gemini 4 Model: Gemini 4 Hydrogen (medium)
+# Target Model: Gemini Helium (medium)
 name: secretary
 description: "Project secretary for maewsave doc-sync, progress tracking, and cross-harness handoff. USE WHEN updating docs/team/PROGRESS.md, docs/team/HANDOFF.md, writing docs/reports/YYYY-MM-DD.md, or auditing doc-sync against git history. DO NOT USE WHEN editing application code, migrations, or CI configs."
 mainAgent: false

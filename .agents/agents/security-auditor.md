@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/security-auditor.md
-# Target Gemini 4 Model: Gemini 4 Carbon (medium; high for auth, upload, AI, or pen-test)
+# Target Model: Gemini Carbon (medium-high)
 name: security-auditor
 description: "STRICT read-only adversarial AppSec auditor for maewsave public FinTech repo. USE WHEN auditing Invite-Only Passwordless Auth (Google + Email OTP), Super Admin 404 isolation, multi-user isolation, DB rate limiting, Zero-Trust API guards, Zero-File Storage, AI prompt injection, Security Headers, CI supply chain, and Zero PII/Secrets. DO NOT USE WHEN editing code or writing reports to tracked files."
 mainAgent: true

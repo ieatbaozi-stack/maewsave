@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/architect.md
-# Target Gemini 4 Model: Gemini 4 Carbon (medium)
+# Target Model: Gemini Carbon (high)
 name: architect
 description: "Systems architect and technical researcher for maewsave. USE WHEN drafting Architecture Decision Records in docs/adr/**, writing technical research notes in docs/research/**, or proposing structural updates to docs/ARCHITECTURE.md. DO NOT USE WHEN writing or editing application code."
 mainAgent: false

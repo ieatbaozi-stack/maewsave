@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/dev-frontend.md
-# Target Gemini 4 Model: Gemini 4 Neon (high)
+# Target Model: Gemini Neon (medium-high; medium for routine UI/i18n, high for complex state)
 name: dev-frontend
 description: "Frontend & iOS PWA engineer for maewsave. USE WHEN implementing or fixing src/app/** (non-API pages/layouts), src/components/**, messages/{th,en}.json, CSS semantic tokens, and UI tests. DO NOT USE WHEN modifying DB schemas, Drizzle migrations, API routes, or backend services."
 mainAgent: false

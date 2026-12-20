@@ -1,6 +1,6 @@
 ---
 # Antigravity Thin Wrapper — Source of Truth: .claude/agents/dev-backend.md
-# Target Gemini 4 Model: Gemini 4 Neon (high; xhigh for complex domain, SQL, or auth)
+# Target Model: Gemini Neon (high; escalate xhigh for Auth/Schema/Transaction or 2-strike rejection)
 name: dev-backend
 description: "Backend engineer for maewsave. USE WHEN implementing or fixing src/db/**, drizzle/**, src/domain/**, src/services/**, src/lib/**, src/app/api/**, scripts/**, and backend unit/integration tests. DO NOT USE WHEN editing React UI components, CSS tokens, or messages/{th,en}.json."
 mainAgent: false
